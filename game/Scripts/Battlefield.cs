@@ -98,11 +98,21 @@ public partial class Battlefield : Node3D
         _buildingDefinitions = configuration.Buildings.ToDictionary(definition => definition.Kind);
         var layout = CreateConstructionLayout(BattlefieldNavigation.BoxBounds(groundCollision), roadblock,
             sectorBoard.Sectors, configuration.CaptureRadiusMeters);
-        var world = new WorldEntities([.. units, blueHq, orangeHq, blueBarracks, orangeBarracks, .. sectorBoard.Sectors],
-            cover, layout);
+        WorldEntity[] legacyRoster = [.. units, blueHq, orangeHq, blueBarracks, orangeBarracks, .. sectorBoard.Sectors];
+        var legacyMap = new WorldEntities(legacyRoster, cover, layout);
+        var world = legacyMap;
+        if (benchmark is null)
+        {
+            var factories = StartingFactories();
+            var roster = legacyRoster.Select(actor => actor is Building { Kind: BuildingKind.Headquarters } hq
+                ? new Building(hq.Id, hq.Owner!.Value, hq.Position, hq.Kind, hq.HitPoints) : actor);
+            world = new WorldEntities(roster.Concat(factories), legacyMap.CoverZones, layout);
+        }
         var navigation = new BattlefieldNavigation(_navigationRegion, groundCollision,
             _buildings.Values.Select(body => body.GetNode<CollisionShape3D>("Collision")).Append(roadblock).ToArray());
         _navigation = navigation;
+        foreach (var factory in world.Buildings.Where(building => _startingFactories.ContainsKey(building.Id)))
+            AddStartingFactory(factory.Id, factory.HitPoints);
         var sight = new BattlefieldSight(GetWorld3D(), _buildings);
         var fog = new BattlefieldFog(this, BattlefieldNavigation.BoxBounds(groundCollision), sight);
         _fog = fog;
@@ -118,7 +128,7 @@ public partial class Battlefield : Node3D
         {
             var save = new MatchSaveFile(ProjectSettings.GlobalizePath("user://match-save.json"), "battlefield-1", configuration);
             menu.EnablePersistence(() => SaveMatch(save, fog),
-                () => LoadMatch(save, world, configuration, navigation, sight, fog), () => save.Exists);
+                () => LoadMatch(save, world, legacyMap, configuration, navigation, sight, fog), () => save.Exists);
         }
         _matchMenu = menu;
         AddChild(menuLayer);
@@ -152,14 +162,26 @@ public partial class Battlefield : Node3D
             },
             (selected, target) => _session!.Commands.ScheduleAttack(LocalPlayer, selected, target),
             (selected, target) => _session!.Commands.ScheduleRepair(LocalPlayer, selected, target),
-            reason => feedback.Reject(reason, _session!.World.Tick));
+            reason => feedback.Reject(reason, _session!.World.Tick),
+            actor =>
+            {
+                var building = actor is StaticBody3D body
+                    ? _session!.LivingFriendlyBuilding(LocalPlayer, _buildings.FirstOrDefault(entry => entry.Value == body).Key)
+                    : null;
+                _productionPanel?.Select(building, _session!.World);
+                return building is not null;
+            });
         _productionPanel = new ProductionPanel(canvas, LocalPlayer, configuration,
-            [blueBarracks, blueHq], (producer, kind) => _session!.Commands.ScheduleTraining(LocalPlayer, producer, kind));
+            (producer, kind) => _session!.Commands.ScheduleTraining(LocalPlayer, producer, kind));
         if (benchmark is null)
         {
             var constructionMenu = new ConstructionMenu { Name = "ConstructionMenu" };
             constructionMenu.Initialize(canvas, this, configuration, LocalPlayer, _constructionGround,
-                () => _session!, _unitSelection.CancelConstructionInput);
+                () => _session!, () =>
+                {
+                    _unitSelection.CancelConstructionInput();
+                    _productionPanel.Select(null, _session!.World);
+                });
             AddChild(constructionMenu);
             _constructionMenu = constructionMenu;
             menu.CloseConstruction = constructionMenu.Cancel;

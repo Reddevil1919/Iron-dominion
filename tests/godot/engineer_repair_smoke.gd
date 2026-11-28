@@ -22,7 +22,7 @@ func _run() -> void:
 
 	var canvas := current_scene.get_node("SelectionLayer")
 	var train := canvas.find_child("TrainEngineers", true, false) as Button
-	var queue := canvas.find_child("EngineersQueue", true, false) as Label
+	var queue := canvas.find_child("TrainingQueue", true, false) as Label
 	var status := canvas.find_child("EngineeringStatus", true, false) as Label
 	var readout := canvas.find_child("SelectionHealth", true, false) as Label
 	var title := canvas.find_child("SelectionTitle", true, false) as Label
@@ -30,17 +30,19 @@ func _run() -> void:
 	var units := current_scene.get_node("Units")
 	var camera := root.get_camera_3d()
 	await process_frame
-	assert(not train.disabled and train.text.contains("150"))
+	var barracks := current_scene.get_node("BlueBarracks") as Node3D
+	await _click(camera.unproject_position(barracks.global_position + Vector3.UP * 3))
+	assert(train.is_visible_in_tree() and not train.disabled and train.text.contains("150"))
 	await _click(train.get_global_rect().get_center())
-	assert(queue.text.begins_with("1 queued"), "The engineer squad enters the barracks queue")
+	assert(queue.text.begins_with("1. Engineers ·"), "The engineer squad enters the barracks queue")
 	for tick in range(215):
-		if units.has_node("Unit14"):
+		if units.has_node("Unit16"):
 			break
 		await physics_frame
-	assert(units.has_node("Unit14") and queue.text == "Idle", "Training creates one engineer squad")
+	assert(units.has_node("Unit16") and queue.text == "Idle", "Training creates one engineer squad")
 
 	assert(await _set_damage_fixture(), "A damaged friendly tank is loaded from a real save")
-	var squad := units.get_node("Unit14") as Node3D
+	var squad := units.get_node("Unit16") as Node3D
 	var tank := units.get_node("Unit3") as Node3D
 	var rig := squad.get_node("Model/InfantryRig") as Skeleton3D
 	var gear := rig.find_bone("S0_Equipment")

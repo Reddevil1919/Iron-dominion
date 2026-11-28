@@ -20,6 +20,7 @@ public partial class UnitSelectionController : Control
     private Action<IReadOnlyList<EntityId>, EntityId> _attack = null!;
     private Action<IReadOnlyList<EntityId>, EntityId> _repair = null!;
     private Action<string> _reject = null!;
+    private Func<GodotObject?, bool> _selectBuilding = null!;
     private Vector2? _start;
     private Vector2 _pointer;
     private bool _dragging;
@@ -36,7 +37,7 @@ public partial class UnitSelectionController : Control
         StaticBody3D ground, Action<IReadOnlyList<EntityId>, SimVector, bool> move,
         Action<IReadOnlyList<EntityId>> hold,
         Func<GodotObject, EntityId?> hostile, Action<IReadOnlyList<EntityId>, EntityId> attack,
-        Action<IReadOnlyList<EntityId>, EntityId> repair, Action<string> reject)
+        Action<IReadOnlyList<EntityId>, EntityId> repair, Action<string> reject, Func<GodotObject?, bool> selectBuilding)
     {
         _selection = selection;
         _units = units;
@@ -47,6 +48,7 @@ public partial class UnitSelectionController : Control
         _attack = attack;
         _repair = repair;
         _reject = reject;
+        _selectBuilding = selectBuilding;
     }
 
     public override void _Ready()
@@ -125,7 +127,11 @@ public partial class UnitSelectionController : Control
             else
             {
                 AttackMoveArmed = false;
-                _pending.Enqueue(() => selection.RecallGroup(group));
+                _pending.Enqueue(() =>
+                {
+                    _selectBuilding(null);
+                    selection.RecallGroup(group);
+                });
             }
 
             GetViewport().SetInputAsHandled();
@@ -151,7 +157,7 @@ public partial class UnitSelectionController : Control
                 var isBox = _dragging || start.DistanceSquaredTo(pointer) >= DragThreshold * DragThreshold;
                 var toggle = button.ShiftPressed;
                 var bounds = new Rect2(start, pointer - start).Abs();
-                _pending.Enqueue(() => selection.Select(isBox ? BoxHits(bounds) : ClickHits(pointer), toggle));
+                _pending.Enqueue(() => SelectAt(selection, pointer, isBox ? bounds : null, toggle));
             }
 
             CancelGesture();
@@ -268,6 +274,22 @@ public partial class UnitSelectionController : Control
             DrawRect(bounds, BoxFill);
             DrawRect(bounds, BoxColor, filled: false, width: 1f);
         }
+    }
+
+    private void SelectAt(UnitSelection selection, Vector2 point, Rect2? box, bool toggle)
+    {
+        if (box is { } bounds)
+        {
+            _selectBuilding(null);
+            selection.Select(BoxHits(bounds), toggle);
+            return;
+        }
+
+        using var hit = RaycastOrderTarget(point);
+        if (_selectBuilding(HitActor(hit)))
+            selection.Select([]);
+        else
+            selection.Select(ClickHits(point), toggle);
     }
 
     private IEnumerable<EntityId> ClickHits(Vector2 point)

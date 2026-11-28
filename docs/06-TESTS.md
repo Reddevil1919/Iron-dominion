@@ -159,6 +159,15 @@ of a moving tank and follows the detour to its destination. The scenario
 reloads the site and the completed building, then verifies that a tank can
 cross the footprint after combat destroys the building.
 
+## Contextual production
+
+The building selection scenario orders a second barracks, checks both
+independent FIFO queues at 960 × 540, and verifies that an enemy barracks
+exposes no controls. The production scenario verifies both factory
+spawning and the wait at a blocked exit. The legacy scenario restores and
+finishes a paid HQ tank order using the former depot roster, saves it again,
+and switches back to a checkpoint with both starting factories.
+
 ## Manual smoke checklist
 Launch match; camera pan/zoom; select single/group; move around obstacle; fight; capture sector; produce infantry and tank; AI captures/attacks; destroy HQ; pause/restart; exit without errors.
 

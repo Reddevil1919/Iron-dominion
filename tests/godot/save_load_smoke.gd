@@ -29,8 +29,8 @@ func _run() -> void:
 	var load_saved := menu.find_child("LoadButton", true, false) as Button
 	var resume := menu.find_child("ResumeButton", true, false) as Button
 	var train := production.find_child("TrainInfantry", true, false) as Button
-	var queue := production.find_child("InfantryQueue", true, false) as Label
-	var credits := production.find_child("Credits", true, false) as Label
+	var queue := production.find_child("TrainingQueue", true, false) as Label
+	var credits := current_scene.get_node("SelectionLayer/EconomyPanel").find_child("Credits", true, false) as Label
 	var tank := current_scene.get_node("Units/Unit3") as Node3D
 	var marks := (current_scene.get_node("TrackMarks") as MultiMeshInstance3D).multimesh
 	var camera := root.get_camera_3d()
@@ -38,11 +38,13 @@ func _run() -> void:
 	await _escape()
 	assert(paused and load_saved.disabled, "An empty save slot cannot be loaded")
 	await _click(resume.get_global_rect().get_center())
+	await _select_barracks()
 	await _click(train.get_global_rect().get_center())
 	await _click(camera.unproject_position(tank.global_position + Vector3.UP))
 	var start := tank.global_position
 	await _click(camera.unproject_position(Vector3(-8, 0, -25)), MOUSE_BUTTON_RIGHT)
 	await _wait_ticks(24)
+	await _select_barracks()
 	await _escape()
 	var saved_position := tank.global_position
 	var saved_credits := credits.text
@@ -72,8 +74,8 @@ func _run() -> void:
 	await _click(load_saved.get_global_rect().get_center())
 	var restored := current_scene.get_node("Units/Unit3") as Node3D
 	assert(paused and status.text == "Saved match loaded.", "Load returns to the saved pause point")
-	assert(restored.global_position == saved_position and credits.text == saved_credits and queue.text == saved_queue,
-		"Loading restores the unit, balance and production progress")
+	assert(restored.global_position == saved_position and credits.text == saved_credits and not production.visible,
+		"Loading restores the unit and balance and clears the production selection")
 	assert(not panel.visible, "Loading clears selection from the replaced timeline")
 	assert(marks.visible_instance_count == 0, "Loading clears tread marks from the replaced timeline")
 	var hull := restored.get_node("Model/Suspension/ArmoredHull") as MeshInstance3D
@@ -82,6 +84,8 @@ func _run() -> void:
 		"The critical armor finish is restored before resuming")
 
 	await _click(resume.get_global_rect().get_center())
+	await _select_barracks()
+	assert(queue.text == saved_queue, "The saved training time resumes")
 	await _wait_ticks(32)
 	var smoke := current_scene.get_node("DamagedTankSmoke") as MeshInstance3D
 	assert(smoke.visible and smoke.mesh.get_surface_count() == 1, "The moving tank resumes smoking once unpaused")
@@ -102,6 +106,10 @@ func _run() -> void:
 
 	print("Save and load smoke checks passed.")
 	quit()
+
+func _select_barracks() -> void:
+	var barracks := current_scene.get_node("BlueBarracks") as Node3D
+	await _click(root.get_camera_3d().unproject_position(barracks.global_position + Vector3.UP * 3))
 
 func _restore_integer_tokens(value: Variant) -> Variant:
 	# JSON.parse maps every number to double. The save reader expects integer tokens for IDs and ticks.

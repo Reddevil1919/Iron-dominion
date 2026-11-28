@@ -27,7 +27,7 @@ func _run() -> void:
 	var tank := current_scene.get_node("Units/Unit3") as Node3D
 	var infantry := current_scene.get_node("Units/Unit1") as Node3D
 	var hud := current_scene.get_node("SelectionLayer")
-	var production := hud.get_node("ProductionPanel") as PanelContainer
+	var production := hud.get_node("EconomyPanel") as PanelContainer
 	var selection := hud.get_node("SelectionPanel") as PanelContainer
 	var notice := hud.get_node("OrderNotice") as PanelContainer
 	var title := selection.find_child("SelectionTitle", true, false) as Label

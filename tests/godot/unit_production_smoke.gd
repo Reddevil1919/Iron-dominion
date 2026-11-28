@@ -34,29 +34,30 @@ func _check_infantry_queue() -> void:
 	var panel := current_scene.get_node("SelectionLayer/ProductionPanel") as PanelContainer
 	var infantry := panel.find_child("TrainInfantry", true, false) as Button
 	var tank := panel.find_child("TrainTank", true, false) as Button
-	var credits := panel.find_child("Credits", true, false) as Label
-	var queue := panel.find_child("InfantryQueue", true, false) as Label
-	var progress := panel.find_child("InfantryProgress", true, false) as ProgressBar
+	var credits := current_scene.get_node("SelectionLayer/EconomyPanel").find_child("Credits", true, false) as Label
+	var queue := panel.find_child("TrainingQueue", true, false) as Label
+	var progress := panel.find_child("TrainingProgress", true, false) as ProgressBar
 	var units := current_scene.get_node("Units")
 	var exit := current_scene.get_node("BlueBarracks/ProductionExit") as Marker3D
 	await process_frame
 
 	assert(_balance(credits) >= 500, "The player sees their starting balance")
-	assert(not infantry.disabled and not tank.disabled, "Both units are initially affordable")
+	await _select("BlueBarracks")
+	assert(infantry.is_visible_in_tree() and not infantry.disabled and not tank.is_visible_in_tree())
 	await _click(infantry.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 	await _click(infantry.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 	var reserved_balance := _balance(credits)
 	assert(reserved_balance >= 300 and reserved_balance < 305, "Both clicks immediately reserve their cost")
-	assert(tank.disabled, "The tank becomes unaffordable")
-	assert(queue.text.begins_with("2 queued"), "Both squads enter the same FIFO queue")
+
+	assert(queue.text.contains("2. Infantry"), "Both squads enter the same FIFO queue")
 	assert(progress.value > 0 and progress.value < progress.max_value, "Training advances its progress bar")
 	assert(units.get_child_count() == 6, "Nothing spawns before training")
 
 	for tick in range(160):
 		await physics_frame
-		if units.has_node("Unit14"):
+		if units.has_node("Unit16"):
 			break
-	var first := units.get_node("Unit14") as Node3D
+	var first := units.get_node("Unit16") as Node3D
 	assert(first.global_position.is_equal_approx(exit.global_position), "The squad spawns at the barracks exit")
 
 	for tick in range(165):
@@ -73,10 +74,11 @@ func _check_infantry_queue() -> void:
 	await _click(camera.unproject_position(destination), MOUSE_BUTTON_RIGHT)
 	for tick in range(110):
 		await physics_frame
-		if units.has_node("Unit15"):
+		if units.has_node("Unit17"):
 			break
 	assert(first.global_position.distance_to(exit.global_position) >= 9.5, "The trained squad obeys move orders")
-	var second := units.get_node("Unit15") as Node3D
+	var second := units.get_node("Unit17") as Node3D
+	await _select("BlueBarracks")
 	assert(second.global_position.is_equal_approx(exit.global_position), "The next squad spawns after the exit clears")
 	assert(units.get_child_count() == 8, "Each training order spawns exactly one squad")
 	assert(queue.text == "Idle", "Spawning empties the queue")
@@ -87,25 +89,31 @@ func _check_infantry_queue() -> void:
 func _check_tank_production() -> void:
 	var panel := current_scene.get_node("SelectionLayer/ProductionPanel") as PanelContainer
 	var tank := panel.find_child("TrainTank", true, false) as Button
-	var credits := panel.find_child("Credits", true, false) as Label
-	var queue := panel.find_child("TankQueue", true, false) as Label
+	var credits := current_scene.get_node("SelectionLayer/EconomyPanel").find_child("Credits", true, false) as Label
+	var queue := panel.find_child("TrainingQueue", true, false) as Label
 	var units := current_scene.get_node("Units")
-	var exit := current_scene.get_node("BlueHQ/ProductionExit") as Marker3D
+	var exit := Vector3(-49, 0, 49)
 	await process_frame
 
+	await _select("BlueTankFactory")
+	assert(tank.is_visible_in_tree() and not tank.disabled)
 	await _click(tank.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
-	assert(_balance(credits) < 5, "The HQ reserves the entire tank cost")
-	assert(queue.text.begins_with("1 queued"), "The tank enters the HQ queue")
+	assert(_balance(credits) < 5, "The factory reserves the entire tank cost")
+	assert(queue.text.begins_with("1. Tank ·"), "The tank enters the factory queue")
 	assert(units.get_child_count() == 6, "The tank trains before spawning")
 	for tick in range(400):
 		await physics_frame
-		if units.has_node("Unit14"):
+		if units.has_node("Unit16"):
 			break
-	var trained := units.get_node("Unit14") as Node3D
-	assert(trained.global_position.is_equal_approx(exit.global_position), "The tank spawns at the HQ exit")
-	assert(queue.text == "Idle", "The HQ order completes")
+	var trained := units.get_node("Unit16") as Node3D
+	assert(trained.global_position.is_equal_approx(exit), "The tank spawns at the factory exit")
+	assert(queue.text == "Idle", "The factory order completes")
 	assert(_balance(credits) >= 100, "The HQ pays while the tank trains without charging again")
 
+
+func _select(name: String) -> void:
+	var building := current_scene.get_node(name) as Node3D
+	await _click(root.get_camera_3d().unproject_position(building.global_position + Vector3.UP * 2), MOUSE_BUTTON_LEFT)
 
 func _balance(label: Label) -> int:
 	return int(label.text.get_slice(" ", 0))

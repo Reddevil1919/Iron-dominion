@@ -65,6 +65,10 @@ public sealed partial class GameSimulation : IGameSimulation
 
     public IReadOnlyWorld World { get; private set; }
 
+    public Building? LivingFriendlyBuilding(PlayerId player, EntityId id) =>
+        _entities.Find(id) is Building building && building.Owner == player
+            && World.TryGetHitPoints(id, out var hp) && hp > 0 ? building : null;
+
     public EntityId? ConstructionHeadquarters(PlayerId player) => _entities.Buildings
         .Where(building => IsHeadquarters(building, player) && World.TryGetHitPoints(building.Id, out var hp) && hp > 0)
         .OrderBy(building => building.Id.Value).FirstOrDefault()?.Id;

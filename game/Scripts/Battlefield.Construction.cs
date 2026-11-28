@@ -8,6 +8,7 @@ public partial class Battlefield
 {
     private readonly Dictionary<BuildingPlacement, Node3D> _siteViews = new();
     private readonly HashSet<EntityId> _constructedBuildings = [];
+    private readonly Dictionary<EntityId, BuildingPlacement> _startingFactories = new();
     private IReadOnlyDictionary<BuildingKind, BuildingDefinition> _buildingDefinitions = null!;
     private ConstructionMenu? _constructionMenu;
     private float _constructionGround;
@@ -85,14 +86,38 @@ public partial class Battlefield
         }
     }
 
-    private void AddConstructedBuilding(EntityId id, BuildingPlacement placement, int hitPoints)
+    private Building[] StartingFactories()
+    {
+        var definition = _buildingDefinitions[BuildingKind.TankFactory];
+        var blue = new BuildingPlacement(LocalPlayer, definition.Kind, new SimVector(-49, 39), 0);
+        var orange = new BuildingPlacement(Opponent, definition.Kind, new SimVector(49, -39), 2);
+        _startingFactories.Add(new EntityId(14), blue);
+        _startingFactories.Add(new EntityId(15), orange);
+        var exitOffset = definition.Construction!.Depth / 2 + BattlefieldNavigation.UnitClearance;
+        return _startingFactories.Select(entry =>
+        {
+            var (id, placement) = entry;
+            var direction = placement.QuarterTurns == 0 ? 1 : -1;
+            var exit = new SimVector(placement.Position.X, placement.Position.Z + direction * exitOffset);
+            return new Building(id, placement.Owner, placement.Position, definition.Kind, definition.MaxHp, exit);
+        }).ToArray();
+    }
+
+    private void AddStartingFactory(EntityId id, int hitPoints)
+    {
+        var placement = _startingFactories[id];
+        AddConstructedBuilding(id, placement, hitPoints,
+            placement.Owner == LocalPlayer ? "BlueTankFactory" : "OrangeTankFactory");
+    }
+
+    private void AddConstructedBuilding(EntityId id, BuildingPlacement placement, int hitPoints, string? name = null)
     {
         var definition = _buildingDefinitions[placement.Kind];
         var plan = definition.Construction!;
         var height = ConstructionModels.Height(placement.Kind);
         var body = new StaticBody3D
         {
-            Name = $"Building{id.Value}", Position = ConstructionPosition(placement),
+            Name = name ?? $"Building{id.Value}", Position = ConstructionPosition(placement),
             Rotation = new Vector3(0, placement.QuarterTurns * Mathf.Pi / 2, 0), CollisionLayer = 6
         };
         var mesh = new MeshInstance3D { Name = "Base", Mesh = new BoxMesh { Size = new Vector3(plan.Width, 0.22f, plan.Depth) },

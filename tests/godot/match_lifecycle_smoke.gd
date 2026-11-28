@@ -98,7 +98,7 @@ func _run() -> void:
 
 
 func _credit_label() -> Label:
-	return current_scene.get_node("SelectionLayer/ProductionPanel").find_child("Credits", true, false) as Label
+	return current_scene.get_node("SelectionLayer/EconomyPanel").find_child("Credits", true, false) as Label
 
 
 func _move_to(tank: Node3D, camera: Camera3D, point: Vector3) -> void:

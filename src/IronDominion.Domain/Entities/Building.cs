@@ -20,8 +20,14 @@ public sealed class Building : WorldEntity
     public int HitPoints { get; }
     public SimVector? ProductionExit { get; }
     public BuildingPlacement? Placement { get; }
-    public UnitKind TrainedUnitKind => Kind is BuildingKind.Headquarters or BuildingKind.TankFactory
-        ? UnitKind.Tank : UnitKind.InfantrySquad;
+    public UnitKind? TrainedUnitKind => ProductionExit is null ? null : Kind switch
+    {
+        BuildingKind.Headquarters when Placement is null => UnitKind.Tank,
+        BuildingKind.TankFactory => UnitKind.Tank,
+        BuildingKind.Barracks => UnitKind.InfantrySquad,
+        _ => null
+    };
+
     public bool CanTrain(UnitKind kind) => kind == TrainedUnitKind
-        || (Kind == BuildingKind.Barracks && kind == UnitKind.EngineerSquad);
+        || (TrainedUnitKind == UnitKind.InfantrySquad && kind == UnitKind.EngineerSquad);
 }

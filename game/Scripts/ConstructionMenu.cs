@@ -226,7 +226,7 @@ internal partial class ConstructionMenu : Node
         _ => "Construction unavailable"
     };
 
-    private static string DisplayName(BuildingKind kind) => kind switch
+    internal static string DisplayName(BuildingKind kind) => kind switch
     {
         BuildingKind.Headquarters => "Headquarters",
         BuildingKind.Barracks => "Barracks",

@@ -807,7 +807,26 @@ reloading during and after construction, and crossing the released footprint.
 The two placement captures use Godot 4.6.3 .NET in Compatibility mode on
 Linux Mesa llvmpipe. Windows graphical performance remains unmeasured.
 
+## Contextual building production
+
+Left-click a living friendly building to see its health and production.
+Each barracks has one FIFO for infantry and engineers. Each new base
+starts with a tank factory, which trains tanks. The panel shows costs,
+queue order, time remaining and a blocked exit. The airport shows its
+aircraft availability in preparation for the aircraft milestone.
+
+Depots saved with the original building roster keep their headquarters
+tank production and previously paid orders. The save file remains format
+4, and the starting buildings identify the roster on reload. The legacy
+scenario completes an HQ tank, writes and reloads that match, and then
+returns to a modern save with both starting factories.
+
+The building selection scenario exercises separate queues for two
+barracks, enemy selection and layout at 960 × 540. The production
+scenario covers tank output, an occupied exit and resumption. The
+960 × 540 capture was rendered in Godot 4.6.3 .NET Compatibility on
+Linux with Mesa llvmpipe.
+
 ## Next
 
-Open the production menu from a selected barracks, tank factory or airport.
-RTS-020 remains in the backlog.
+Add aircraft production at the airport. RTS-020 remains in the backlog.

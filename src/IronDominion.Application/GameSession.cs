@@ -38,6 +38,9 @@ public sealed class GameSession
     public bool IsPaused { get; private set; }
     public PlayerObservation Observe(PlayerId player) => _simulation.Observe(player);
 
+    public Building? LivingFriendlyBuilding(PlayerId player, EntityId id) =>
+        _simulation.LivingFriendlyBuilding(player, id);
+
     public EntityId? ConstructionHeadquarters(PlayerId player) => _simulation.ConstructionHeadquarters(player);
     public CommandResult BuildAvailability(PlayerId player, EntityId? headquarters, BuildingKind kind) =>
         _simulation.BuildAvailability(player, headquarters, kind);

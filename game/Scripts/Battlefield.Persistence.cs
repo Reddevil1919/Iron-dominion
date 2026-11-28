@@ -11,12 +11,17 @@ public partial class Battlefield
     private void SaveMatch(MatchSaveFile file, BattlefieldFog fog) =>
         file.Write(new BattlefieldCheckpoint(_session!.Capture(), _enemyCommander?.Capture(), fog.CaptureExplored()));
 
-    private GameSession LoadMatch(MatchSaveFile file, WorldEntities map, GameConfiguration configuration,
+    private GameSession LoadMatch(MatchSaveFile file, WorldEntities currentMap, WorldEntities legacyMap, GameConfiguration configuration,
         BattlefieldNavigation navigation, BattlefieldSight sight, BattlefieldFog fog)
     {
         var saved = file.Read<BattlefieldCheckpoint>();
-        var session = GameSession.Restore(map, configuration, navigation, sight, saved.Session);
         var simulation = saved.Session.Simulation;
+        // Old depot checkpoints only have authored buildings 7–10. IDs 14 and 15
+        // can be player-built structures in them, so only inspect unplaced buildings.
+        var usesStartingFactories = !simulation.Buildings.IsDefault && simulation.Buildings.Any(building =>
+            building.Placement is null && _startingFactories.ContainsKey(building.Id));
+        var map = usesStartingFactories ? currentMap : legacyMap;
+        var session = GameSession.Restore(map, configuration, navigation, sight, saved.Session);
         var floor = BattlefieldNavigation.BoxBounds(GetNode<CollisionShape3D>("Terrain/GroundCollision"));
         var bounds = new Rect2(floor.Position.X, floor.Position.Z, floor.Size.X, floor.Size.Z);
         bool IsOnMap(SimVector point) => bounds.HasPoint(new Vector2(point.X, point.Z));
@@ -38,6 +43,7 @@ public partial class Battlefield
         _enemyCommander = enemy;
         _enemyCommands = enemy is null ? null : session.Commands.ForPlayer(Opponent);
         _unitSelection.ResetForLoad();
+        _productionPanel?.Select(null, session.World);
         _constructionMenu?.Cancel();
         _feedback?.Reset();
         _casualties?.Reset();
@@ -64,6 +70,13 @@ public partial class Battlefield
             {
                 if (building.HitPoints > 0)
                     AddConstructedBuilding(building.Id, placement, building.HitPoints);
+                continue;
+            }
+
+            if (_startingFactories.ContainsKey(building.Id))
+            {
+                if (building.HitPoints > 0)
+                    AddStartingFactory(building.Id, building.HitPoints);
                 continue;
             }
 
