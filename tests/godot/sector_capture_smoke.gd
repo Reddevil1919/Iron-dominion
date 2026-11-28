@@ -19,7 +19,7 @@ func _run() -> void:
 			break
 	assert(NavigationServer3D.map_get_iteration_id(region.get_navigation_map()) > 0, "Navigation map is ready")
 
-	var production := current_scene.get_node("SelectionLayer/ProductionPanel")
+	var production := current_scene.get_node("SelectionLayer/EconomyPanel")
 	var credits := production.find_child("Credits", true, false) as Label
 	var income := production.find_child("Income", true, false) as Label
 	var sector_panel := current_scene.get_node("SelectionLayer/SectorPanel")

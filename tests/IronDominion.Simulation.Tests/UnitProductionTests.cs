@@ -15,7 +15,7 @@ public sealed class UnitProductionTests
         1, 20, 500, 5, 2, 10, 6, 0.7m,
         [new(UnitKind.InfantrySquad, 400, 100, 2, 40, 12, 10, 20),
             new(UnitKind.Tank, 600, 500, 3, 30, 16, 45, 40)],
-        [new(BuildingKind.Headquarters, 1500), new(BuildingKind.Barracks, 700)]);
+        [new(BuildingKind.Headquarters, 1500), new(BuildingKind.Barracks, 700), new(BuildingKind.TankFactory, 1000)]);
 
     [Fact]
     public void ReservesFullCostInCommandOrderAndKeepsBalancesIndependent()
@@ -42,6 +42,28 @@ public sealed class UnitProductionTests
         Assert.Equal(UnitKind.Tank, tank.Unit.Kind);
         Assert.Equal(Exit, tank.Unit.Position);
         Assert.Equal(0, match.World.Credits(Blue));
+    }
+
+    [Fact]
+    public void FactoryTakesOverTankProductionForAHeadquartersWithoutAnExit()
+    {
+        var factory = new EntityId(14);
+        var match = Match(new Navigation(),
+            new Building(Headquarters, Blue, default, BuildingKind.Headquarters, 1500),
+            new Building(factory, Blue, new SimVector(10, 0), BuildingKind.TankFactory, 1000, Exit));
+        match.Schedule(new TrainUnitCommand(Blue, 1, 1, Headquarters, UnitKind.Tank));
+        match.Schedule(new TrainUnitCommand(Blue, 1, 2, factory, UnitKind.Tank));
+
+        Assert.Collection(match.Tick().OfType<CommandProcessed>(),
+            outcome => Assert.Equal("invalid_production_type", outcome.Result.RejectionCode),
+            outcome => Assert.True(outcome.Result.Accepted));
+        Assert.Empty(match.World.TrainingQueue(Headquarters));
+        Assert.Single(match.World.TrainingQueue(factory));
+        Assert.Equal(0, match.World.Credits(Blue));
+        Assert.Empty(match.Tick().OfType<UnitSpawned>());
+        var tank = Assert.Single(match.Tick().OfType<UnitSpawned>()).Unit;
+        Assert.Equal(UnitKind.Tank, tank.Kind);
+        Assert.Equal(Exit, tank.Position);
     }
 
     [Theory]

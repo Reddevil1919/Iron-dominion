@@ -94,8 +94,10 @@ remaining health, including zero after destruction.
 ## RTS-008 production
 
 Training reserves the full unit cost when the scheduled order succeeds.
-Each living barracks trains infantry and each living HQ trains tanks, one
-order at a time. Only the first order in each queue advances on a tick,
+A living barracks shares one queue between infantry and engineers. A living
+tank factory trains tanks. The older depot roster retains tank training at
+its original headquarters, including saved orders. Only the first order in
+each producer's queue advances on a tick,
 starting on the tick it was accepted. After movement and combat, ready orders
 are checked in producer ID order. A blocked exit holds the order at zero
 remaining ticks until the exit is clear and walkable. Destroying a producer

@@ -5,69 +5,116 @@ namespace IronDominion.Game;
 
 internal sealed class ProductionPanel
 {
+    private const int PanelWidth = 310;
     private readonly PlayerId _player;
     private readonly int _tickRate;
-    private readonly Label _credits = HudStyle.Label("Credits", 26, HudStyle.Text);
+    private readonly Label _credits = HudStyle.Label("Credits", 24, HudStyle.Text);
     private readonly Label _income = HudStyle.Label("Income", 14, HudStyle.Green);
-    private readonly List<Row> _rows = new();
+    private readonly PanelContainer _panel = HudStyle.Panel("ProductionPanel", Control.MouseFilterEnum.Stop);
+    private readonly Label _title = HudStyle.Label("BuildingTitle", 20, HudStyle.Text);
+    private readonly Label _health = HudStyle.Label("BuildingHealth", 15, HudStyle.Green);
+    private readonly Label _empty = HudStyle.Label("ProductionAvailability", 14, HudStyle.Muted);
+    private readonly Label _queue = HudStyle.Label("TrainingQueue", 14, HudStyle.Text);
+    private readonly ProgressBar _progress = HudStyle.Progress("TrainingProgress", HudStyle.Blue);
+    private readonly VBoxContainer _training = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly ScrollContainer _queueScroll = new()
+    {
+        CustomMinimumSize = new Vector2(0, 68),
+        HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        VerticalScrollMode = ScrollContainer.ScrollMode.Auto
+    };
+    private readonly List<(UnitDefinition Unit, Button Button)> _options = [];
+    private readonly Dictionary<UnitKind, UnitDefinition> _definitions;
+    private Building? _selected;
 
-    public ProductionPanel(Node canvas, PlayerId player, GameConfiguration configuration,
-        IReadOnlyList<Building> producers, Action<EntityId, UnitKind> train)
+    public ProductionPanel(Node canvas, PlayerId player, GameConfiguration configuration, Action<EntityId, UnitKind> train)
     {
         _player = player;
         _tickRate = configuration.TickRate;
+        _definitions = configuration.Units.ToDictionary(unit => unit.Kind);
 
-        var panel = HudStyle.Panel("ProductionPanel", Control.MouseFilterEnum.Stop);
-        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
-        panel.OffsetLeft = 24;
-        panel.OffsetRight = 358;
-        panel.OffsetTop = -220;
-        panel.OffsetBottom = -24;
-        canvas.AddChild(panel);
-
-        var content = new VBoxContainer { Name = "QueueRows" };
-        content.AddThemeConstantOverride("separation", 8);
-        panel.AddChild(content);
-
-        var budget = new HBoxContainer();
+        var economy = HudStyle.Panel("EconomyPanel");
+        PlaceBottomLeft(economy, 24);
+        var budget = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         budget.AddThemeConstantOverride("separation", 12);
+        _income.VerticalAlignment = VerticalAlignment.Center;
+        economy.AddChild(budget);
         budget.AddChild(_credits);
         budget.AddChild(_income);
-        content.AddChild(budget);
+        canvas.AddChild(economy);
 
-        foreach (var producer in producers)
-        foreach (var unit in configuration.Units.Where(definition => producer.CanTrain(definition.Kind)))
+        PlaceBottomLeft(_panel, 92);
+        _panel.CustomMinimumSize = new Vector2(PanelWidth, 0);
+        _panel.Hide();
+        canvas.AddChild(_panel);
+
+        var content = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        content.AddThemeConstantOverride("separation", 6);
+        _panel.AddChild(content);
+        var heading = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _health.VerticalAlignment = VerticalAlignment.Center;
+        heading.AddChild(_title);
+        heading.AddChild(_health);
+        content.AddChild(heading);
+        content.AddChild(_empty);
+
+        var buttons = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        buttons.AddThemeConstantOverride("separation", 6);
+        _training.AddChild(buttons);
+        foreach (var unit in configuration.Units)
         {
-            var name = unit.Kind switch
-            {
-                UnitKind.InfantrySquad => "Infantry",
-                UnitKind.EngineerSquad => "Engineers",
-                _ => "Tank"
-            };
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 12);
-            content.AddChild(row);
-
+            var name = UnitName(unit.Kind);
             var button = new Button
             {
                 Name = $"Train{name}",
-                Text = $"{name} · {unit.Cost}",
-                CustomMinimumSize = new Vector2(136, 34)
+                Text = $"{name} · {unit.Cost} cr",
+                FocusMode = Control.FocusModeEnum.None,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                CustomMinimumSize = new Vector2(0, 32)
             };
             HudStyle.StyleButton(button);
-            button.Pressed += () => train(producer.Id, unit.Kind);
-            row.AddChild(button);
-
-            var info = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            info.AddThemeConstantOverride("separation", 3);
-            row.AddChild(info);
-            var status = HudStyle.Label($"{name}Queue", 14, HudStyle.Muted);
-            var progress = HudStyle.Progress($"{name}Progress", HudStyle.Blue,
-                Math.Max(1, unit.BuildTicks));
-            info.AddChild(status);
-            info.AddChild(progress);
-            _rows.Add(new Row(producer.Id, unit.Kind, unit.Cost, unit.BuildTicks, button, status, progress));
+            button.AddThemeFontSizeOverride("font_size", 14);
+            button.Pressed += () =>
+            {
+                if (_selected is { } building)
+                    train(building.Id, unit.Kind);
+            };
+            buttons.AddChild(button);
+            _options.Add((unit, button));
         }
+        var queueTitle = HudStyle.Label("QueueTitle", 13, HudStyle.Muted);
+        queueTitle.Text = "Training queue";
+        _training.AddChild(queueTitle);
+        _training.AddChild(_progress);
+        _queueScroll.AddChild(_queue);
+        _training.AddChild(_queueScroll);
+        content.AddChild(_training);
+    }
+
+    public void Select(Building? building, IReadOnlyWorld world)
+    {
+        if (_selected?.Id == building?.Id)
+            return;
+
+        _selected = building;
+        _panel.Visible = building is not null;
+        if (building is null)
+            return;
+
+        _title.Text = ConstructionMenu.DisplayName(building.Kind);
+        var hasProduction = false;
+        foreach (var (unit, button) in _options)
+        {
+            button.Visible = building.CanTrain(unit.Kind);
+            hasProduction |= button.Visible;
+        }
+        _training.Visible = hasProduction;
+        _empty.Visible = !hasProduction;
+        _empty.Text = building.Kind == BuildingKind.Airport ? "No aircraft available" : "No units available";
+        _queueScroll.ScrollVertical = 0;
+        UpdateBuilding(world, building);
+        _panel.ResetSize();
     }
 
     public void Update(IReadOnlyWorld world)
@@ -75,31 +122,66 @@ internal sealed class ProductionPanel
         var credits = world.Credits(_player);
         HudStyle.SetText(_credits, $"{credits} credits");
         HudStyle.SetText(_income, $"+{world.IncomePerSecond(_player)} credits/s");
-
-        foreach (var row in _rows)
-        {
-            var alive = world.TryGetHitPoints(row.Producer, out var hp) && hp > 0;
-            row.Button.Disabled = !alive || credits < row.Cost;
-            row.Button.TooltipText = !alive ? "Training building destroyed" : credits < row.Cost
-                ? $"Requires {row.Cost} credits" : $"Train for {row.Cost} credits";
-
-            var queue = world.TrainingQueue(row.Producer);
-            var count = queue.Count(order => order.Kind == row.Kind);
-            var training = queue.Count > 0 && queue[0].Kind == row.Kind;
-            var remaining = training ? queue[0].RemainingTicks : row.BuildTicks;
-            var blocked = training && remaining == 0;
-            var status = !alive ? "Destroyed" : count == 0 ? "Idle" : blocked ? $"{count} · Exit blocked"
-                : !training ? $"{count} queued · Waiting" : $"{count} queued · {Math.Ceiling((double)remaining / _tickRate):0}s";
-            HudStyle.SetText(row.Status, status);
-            var color = !alive ? HudStyle.Red : blocked ? HudStyle.Amber : !training ? HudStyle.Muted : HudStyle.Text;
-            HudStyle.SetTextColor(row.Status, color);
-            HudStyle.SetProgressColor(row.Progress, blocked ? HudStyle.Amber : HudStyle.Blue);
-            row.Progress.Value = alive && training
-                ? Math.Max(1, row.BuildTicks) - remaining
-                : 0;
-        }
+        if (_selected is { } building)
+            UpdateBuilding(world, building);
     }
 
-    private sealed record Row(EntityId Producer, UnitKind Kind, int Cost, int BuildTicks, Button Button, Label Status,
-        ProgressBar Progress);
+    private void UpdateBuilding(IReadOnlyWorld world, Building building)
+    {
+        if (!world.TryGetHitPoints(building.Id, out var hitPoints) || hitPoints <= 0)
+        {
+            Select(null, world);
+            return;
+        }
+
+        HudStyle.SetText(_health, $"{hitPoints} / {building.HitPoints} HP");
+        HudStyle.SetTextColor(_health, HudStyle.HealthColor((double)hitPoints / building.HitPoints));
+        if (!_training.Visible)
+            return;
+
+        var credits = world.Credits(_player);
+        foreach (var (unit, button) in _options.Where(option => option.Button.Visible))
+        {
+            button.Disabled = credits < unit.Cost;
+            button.TooltipText = button.Disabled ? $"Requires {unit.Cost} credits" : $"Train {UnitName(unit.Kind).ToLowerInvariant()}";
+        }
+
+        var queue = world.TrainingQueue(building.Id);
+        if (queue.Count == 0)
+        {
+            HudStyle.SetText(_queue, "Idle");
+            HudStyle.SetTextColor(_queue, HudStyle.Muted);
+            _progress.Value = 0;
+            return;
+        }
+
+        var active = queue[0];
+        var blocked = active.RemainingTicks == 0;
+        HudStyle.SetText(_queue, string.Join("\n", queue.Select((order, index) =>
+            $"{index + 1}. {UnitName(order.Kind)} · {(index == 0 && blocked ? "Exit blocked" : FormatTime(order.RemainingTicks))}")));
+        HudStyle.SetTextColor(_queue, blocked ? HudStyle.Amber : HudStyle.Text);
+        HudStyle.SetProgressColor(_progress, blocked ? HudStyle.Amber : HudStyle.Blue);
+        var duration = Math.Max(1, _definitions[active.Kind].BuildTicks);
+        _progress.Value = 1 - (double)active.RemainingTicks / duration;
+    }
+
+    private static void PlaceBottomLeft(Control panel, int bottom)
+    {
+        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
+        panel.GrowVertical = Control.GrowDirection.Begin;
+        panel.OffsetLeft = 24;
+        panel.OffsetRight = 24 + PanelWidth;
+        panel.OffsetTop = -bottom;
+        panel.OffsetBottom = -bottom;
+    }
+
+    private string FormatTime(int ticks) => $"{Math.Ceiling((double)ticks / _tickRate):0}s";
+
+    private static string UnitName(UnitKind kind) => kind switch
+    {
+        UnitKind.InfantrySquad => "Infantry",
+        UnitKind.EngineerSquad => "Engineers",
+        UnitKind.Tank => "Tank",
+        _ => kind.ToString()
+    };
 }

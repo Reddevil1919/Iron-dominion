@@ -84,7 +84,8 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
     public IEnumerable<ConstructionBounds> NavigationFootprints()
     {
         foreach (var building in world.Buildings)
-            if (building.Placement is not null && combat.Health[building.Id] > 0 && Footprint(building) is { } area)
+            if ((building.Placement is not null || building.Kind == BuildingKind.TankFactory)
+                && combat.Health[building.Id] > 0 && Footprint(building) is { } area)
                 yield return area;
         foreach (var site in Sites)
             if (TryFootprint(site.Placement, _definitions[site.Placement.Kind].Construction!, out var area))

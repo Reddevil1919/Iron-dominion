@@ -124,7 +124,8 @@ profile and commands to reproduce it.
 ## First playable milestone
 
 The prototype runs a 128 m × 128 m battlefield with two bases and a 20 Hz
-simulation clock. Each base has one HQ and one barracks. Use the arrow
+simulation clock. Each base starts with a headquarters, a barracks and a tank
+factory. Use the arrow
 keys, the physical WASD positions (ZQSD on AZERTY), or the 24 pixels
 inside the window edges to pan. The wheel zooms between the 32 m close
 view and the 136 m overview while keeping the same ground focus. The
@@ -171,8 +172,11 @@ Members of a defeated squad collapse and stay on the ground for three
 seconds. Ground bloodstains stay red for the first three seconds, turn
 brown by ten seconds and then fade away over three seconds.
 
-Use the panel at the bottom left to train infantry at the barracks for
-100 credits (8 seconds) or a tank at the HQ for 500 credits (20 seconds).
+Left-click a friendly building to see its health and production panel.
+Train infantry (100 credits, 8 seconds) and engineers (150 credits,
+10 seconds) at a barracks or tanks (500 credits, 20 seconds) at a tank
+factory. Each building has its own queue. The original headquarters
+still trains tanks in resumed matches from the earlier depot roster.
 You start with 500 credits. Costs are deducted when orders enter the
 queue. The bar shows progress for the first order. A full amber bar and
 **Exit blocked** mean training is complete. Move units away from the

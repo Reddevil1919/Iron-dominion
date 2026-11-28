@@ -19,7 +19,8 @@ func _run() -> void:
 	assert(NavigationServer3D.map_get_iteration_id(region.get_navigation_map()) > 0, "Navigation map is ready")
 
 	var units := current_scene.get_node("Units")
-	var orange_exit := current_scene.get_node("OrangeHQ/ProductionExit") as Marker3D
+	var factory := current_scene.get_node("OrangeTankFactory") as Node3D
+	var orange_exit := factory.global_position + Vector3(0, 0, -10)
 	var sector_panel := current_scene.get_node("SelectionLayer/SectorPanel")
 	var charlie := sector_panel.find_child("Charlie", true, false) as Label
 	assert(charlie.text == "C   Neutral", "The sector starts neutral")
@@ -27,11 +28,11 @@ func _run() -> void:
 	var tank_trained := false
 	for tick in range(460):
 		await physics_frame
-		var trained := units.get_node_or_null("Unit14") as Node3D
+		var trained := units.get_node_or_null("Unit16") as Node3D
 		if trained != null:
-			tank_trained = trained.global_position.distance_to(orange_exit.global_position) < 0.1
+			tank_trained = trained.global_position.distance_to(orange_exit) < 0.1
 			break
-	assert(tank_trained, "The first reinforcement appears at the orange HQ exit")
+	assert(tank_trained, "The first reinforcement appears at the orange tank factory exit")
 	assert(charlie.text == "C   Orange", "Orange infantry claims a sector without user input")
 
 	var blue_hq := current_scene.get_node("BlueHQ") as StaticBody3D

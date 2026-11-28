@@ -10,7 +10,7 @@ PC Windows, keyboard/mouse, single-player. Isometric 3D camera with edge/WASD pa
 Scout → capture sectors → gain credits → build/produce → maneuver behind cover → contest territory → assault HQ.
 
 ## Match setup and victory
-Two symmetric factions; 128×128m arena, three neutral sectors, each player has one HQ, one barracks, two infantry squads and one tank. Starting credits: 500. HQ destruction ends match; draw if both HQs die in the same combat resolution tick. Pause/restart supported.
+Two symmetric factions; 128×128m arena, three neutral sectors, each player has one HQ, one barracks, one tank factory, two infantry squads and one tank. Starting credits: 500. HQ destruction ends match; draw if both HQs die in the same combat resolution tick. Pause/restart supported.
 
 ## Player interactions
 Left click selects entity; drag selects units; Shift adds/removes; Ctrl+1–9 assigns control groups; right-click ground moves; right-click visible enemy attacks; Shift+A then a ground click gives attack-move; S stops; H holds position; B opens construction menu. With engineers selected, the pointer becomes a wrench over a friendly tank. Right-clicking a damaged friendly tank orders the repair. Orders can be queued with Shift after MVP.
@@ -22,7 +22,7 @@ Left click selects entity; drag selects units; Shift adds/removes; Ctrl+1–9 as
 - Combat units auto-acquire enemies in vision within range unless on Hold Fire; targeting prioritizes ordered target, then nearest visible enemy.
 
 ## Buildings
-HQ: 1500 HP, passive +5 credits/s, sector capture not available to buildings. Barracks: 700 HP, with one training queue for infantry and engineers. The HQ trains tanks. Both buildings are preplaced in MVP; freeform construction postponed until post-MVP.
+The HQ has 1,500 HP and supplies the base income of five credits per second. A barracks has 700 HP and one shared queue for infantry and engineers. A tank factory has 1,000 HP and trains tanks. New depot matches start with all three buildings for each faction. Players can add buildings in their construction zones.
 
 ## Economy and territory
 Three capturable sectors. Infantry captures an uncontested sector by standing within 6m for 10s; enemy presence pauses capture and can reverse progress. Captured sector grants +2 credits/s. Income accrues in integer credits using fixed-point accumulator; no floating-point currency. Sector ownership shown on HUD and minimap (minimap post-MVP).

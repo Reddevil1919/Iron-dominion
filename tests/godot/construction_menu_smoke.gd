@@ -85,20 +85,20 @@ func _run() -> void:
 		var on_footprint := absf(position.x - SITE.x) < 5.49 and absf(position.z - SITE.z) < 4.49
 		assert(not on_footprint, "The active route cannot cross the reserved footprint")
 		detoured = detoured or absf(position.x - SITE.x) > 8
-		if position.distance_to(DESTINATION) < 0.1 and current_scene.has_node("Building14"):
+		if position.distance_to(DESTINATION) < 0.1 and current_scene.has_node("Building16"):
 			break
 	assert(detoured and tank.global_position.distance_to(DESTINATION) < 0.1)
-	assert(current_scene.has_node("Building14") and not current_scene.has_node("ConstructionSite"))
+	assert(current_scene.has_node("Building16") and not current_scene.has_node("ConstructionSite"))
 
 	await _key(KEY_ESCAPE)
 	await _click(_menu_button("SaveButton").get_global_rect().get_center())
 	await _click(_menu_button("LoadButton").get_global_rect().get_center())
-	assert(paused and current_scene.has_node("Building14"), "A completed building survives reload")
+	assert(paused and current_scene.has_node("Building16"), "A completed building survives reload")
 
 	# Stage a one-hit building and an enemy in range, then let normal combat destroy it.
 	var document = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	for building in document.state.session.simulation.buildings:
-		if building.id == 14:
+		if building.id == 16:
 			building.hitPoints = 1
 	for unit in document.state.session.simulation.units:
 		if unit.id == 6:
@@ -107,13 +107,13 @@ func _run() -> void:
 	fixture.store_string(JSON.stringify(_integers(document), "", true, true))
 	fixture.close()
 	await _click(_menu_button("LoadButton").get_global_rect().get_center())
-	assert(paused and current_scene.has_node("Building14"))
+	assert(paused and current_scene.has_node("Building16"))
 	await _click(_menu_button("ResumeButton").get_global_rect().get_center())
 	for tick in range(80):
-		if not current_scene.has_node("Building14"):
+		if not current_scene.has_node("Building16"):
 			break
 		await physics_frame
-	assert(not current_scene.has_node("Building14"), "Combat removes the constructed building")
+	assert(not current_scene.has_node("Building16"), "Combat removes the constructed building")
 
 	tank = _tank()
 	await _click(camera.unproject_position(tank.global_position + Vector3.UP))
