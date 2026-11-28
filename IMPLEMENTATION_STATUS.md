@@ -827,6 +827,11 @@ scenario covers tank output, an occupied exit and resumption. The
 960 × 540 capture was rendered in Godot 4.6.3 .NET Compatibility on
 Linux with Mesa llvmpipe.
 
+The Release build completed without warnings or errors. All 170 xUnit
+tests and 18 Godot headless scenarios passed. GitHub Actions reported a
+billing lock before starting the .NET, Godot and Windows build jobs for
+PR #43.
+
 ## Next
 
 Add aircraft production at the airport. RTS-020 remains in the backlog.
