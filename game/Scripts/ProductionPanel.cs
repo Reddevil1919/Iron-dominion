@@ -67,7 +67,7 @@ internal sealed class ProductionPanel
             var name = UnitName(unit.Kind);
             var button = new Button
             {
-                Name = $"Train{name}",
+                Name = unit.Kind.IsAirborne() ? "TrainReconHelicopter" : $"Train{name}",
                 Text = $"{name} · {unit.Cost} cr",
                 FocusMode = Control.FocusModeEnum.None,
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -157,8 +157,9 @@ internal sealed class ProductionPanel
 
         var active = queue[0];
         var blocked = active.RemainingTicks == 0;
+        var blockedReason = active.Kind.IsAirborne() ? "Pad occupied" : "Exit blocked";
         HudStyle.SetText(_queue, string.Join("\n", queue.Select((order, index) =>
-            $"{index + 1}. {UnitName(order.Kind)} · {(index == 0 && blocked ? "Exit blocked" : FormatTime(order.RemainingTicks))}")));
+            $"{index + 1}. {UnitName(order.Kind)} · {(index == 0 && blocked ? blockedReason : FormatTime(order.RemainingTicks))}")));
         HudStyle.SetTextColor(_queue, blocked ? HudStyle.Amber : HudStyle.Text);
         HudStyle.SetProgressColor(_progress, blocked ? HudStyle.Amber : HudStyle.Blue);
         var duration = Math.Max(1, _definitions[active.Kind].BuildTicks);
@@ -182,6 +183,7 @@ internal sealed class ProductionPanel
         UnitKind.InfantrySquad => "Infantry",
         UnitKind.EngineerSquad => "Engineers",
         UnitKind.Tank => "Tank",
+        UnitKind.ReconHelicopter => "Recon helicopter",
         _ => kind.ToString()
     };
 }

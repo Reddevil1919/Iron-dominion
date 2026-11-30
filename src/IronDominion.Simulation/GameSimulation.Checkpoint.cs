@@ -15,7 +15,7 @@ public sealed partial class GameSimulation
             movement.Positions.TryGetValue(unit.Id, out var position) ? position : null,
             movement.CaptureRoute(unit.Id), combat.FocusedTarget(unit.Id), combat.NextShot(unit.Id),
             combat.IsSuppressed(unit.Id, World.Tick) ? combat.Suppression[unit.Id] : null,
-            _repairs?.TargetOf(unit.Id))).ToImmutableArray();
+            _repairs?.TargetOf(unit.Id), unit.LaunchTick)).ToImmutableArray();
         var buildings = _entities.Buildings.OrderBy(building => building.Id.Value).Select(building =>
             new BuildingCheckpoint(building.Id, combat.Health[building.Id],
                 World.TrainingQueue(building.Id).ToImmutableArray(), building.Placement)).ToImmutableArray();
@@ -101,6 +101,18 @@ public sealed partial class GameSimulation
             {
                 Require(unit.Id.Value > initialIdLimit && unit.Id.Value <= lastSpawnId,
                     "A saved unit has an invalid spawn ID.");
+            }
+
+            Require(unit.LaunchTick is not { } launch || (unit.Kind.IsAirborne() && launch > 0 && launch <= saved.Tick),
+                "Invalid saved launch tick.");
+            if (unit.Kind.IsAirborne())
+            {
+                Require(map.Construction is { } layout && layout.Bounds.Contains(unit.SpawnPosition)
+                    && (unit.Position is not { } airPosition || layout.Bounds.Contains(airPosition))
+                    && (unit.Route is not { } airRoute || (!airRoute.AttackMove && !airRoute.Waypoints.IsDefault
+                        && airRoute.Waypoints.All(layout.Bounds.Contains))), "Invalid saved flight path.");
+                Require(map.Find(unit.Id) is Unit initialAircraft ? unit.LaunchTick == initialAircraft.LaunchTick
+                    : unit.LaunchTick.HasValue, "Invalid saved aircraft launch.");
             }
 
             var alive = unit.HitPoints > 0;

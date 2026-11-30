@@ -11,9 +11,10 @@ public sealed record SimulationCheckpoint(long Tick, MatchResult Result,
 
 public readonly record struct UnitCheckpoint(EntityId Id, PlayerId Owner, UnitKind Kind,
     SimVector SpawnPosition, int StartingHitPoints, int HitPoints, SimVector? Position, RouteCheckpoint? Route,
-    EntityId? FocusedTarget, long? NextShot, long? SuppressedThrough = null, EntityId? RepairTarget = null)
+    EntityId? FocusedTarget, long? NextShot, long? SuppressedThrough = null, EntityId? RepairTarget = null,
+    long? LaunchTick = null)
 {
-    public Unit CreateUnit() => new(Id, Owner, SpawnPosition, Kind, StartingHitPoints);
+    public Unit CreateUnit() => new(Id, Owner, SpawnPosition, Kind, StartingHitPoints, LaunchTick);
 }
 
 public readonly record struct RouteCheckpoint(bool AttackMove, ImmutableArray<SimVector> Waypoints);

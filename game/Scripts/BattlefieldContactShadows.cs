@@ -31,7 +31,7 @@ internal sealed class BattlefieldContactShadows
         _boots.Begin(views.Count * InfantryRig.Formation.Length);
         foreach (var view in views)
         {
-            if (!view.IsVisibleInTree())
+            if (!view.IsVisibleInTree() || view.Kind.IsAirborne())
                 continue;
 
             var pose = view.ContactPose;

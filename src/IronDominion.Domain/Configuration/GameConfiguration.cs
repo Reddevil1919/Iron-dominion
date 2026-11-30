@@ -80,6 +80,10 @@ public sealed class GameConfiguration
             ArgumentOutOfRangeException.ThrowIfNegative(unit.CooldownTicks, $"units[{i}].cooldownTicks");
             RequireNonnegativeFinite(unit.SpeedMetersPerSecond, $"units[{i}].speedMetersPerSecond");
             RequireNonnegativeFinite(unit.AttackRangeMeters, $"units[{i}].attackRangeMeters");
+            if (unit.VisionRangeMeters is { } vision)
+                RequireNonnegativeFinite(vision, $"units[{i}].visionRangeMeters");
+            if (unit.Kind.IsAirborne() && (unit.VisionRangeMeters is not > 0 || unit.SpeedMetersPerSecond <= 0))
+                throw new ArgumentException($"Aircraft require positive speed and vision at units[{i}].", nameof(units));
         }
 
         if (!kinds.Contains(UnitKind.InfantrySquad) || !kinds.Contains(UnitKind.Tank))

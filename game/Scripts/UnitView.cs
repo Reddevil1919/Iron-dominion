@@ -13,6 +13,7 @@ public partial class UnitView : StaticBody3D
     private Label3D? _coverIndicator;
     private InfantryMotion? _infantry;
     private TankMotion? _tank;
+    private HelicopterMotion? _helicopter;
     private Node3D _model = null!;
     private float _movementHeading;
     private float _aimHeading;
@@ -40,6 +41,7 @@ public partial class UnitView : StaticBody3D
     internal static UnitView Create(Unit unit, UnitArt art)
     {
         var tank = unit.Kind == UnitKind.Tank;
+        var aircraft = unit.Kind.IsAirborne();
         var view = new UnitView
         {
             Name = $"Unit{unit.Id.Value}",
@@ -53,7 +55,10 @@ public partial class UnitView : StaticBody3D
         view.AddChild(new CollisionShape3D
         {
             Position = Vector3.Up * 1.5f,
-            Shape = new BoxShape3D { Size = tank ? new Vector3(7, 3, 6) : new Vector3(5, 3, 5) }
+            Shape = new BoxShape3D
+            {
+                Size = aircraft ? new Vector3(3.2f, 3, 7) : tank ? new Vector3(7, 3, 6) : new Vector3(5, 3, 5)
+            }
         });
         view.AddChild(new MeshInstance3D
         {
@@ -77,6 +82,8 @@ public partial class UnitView : StaticBody3D
         view.AddChild(view._model);
         if (tank)
             view._tank = new TankMotion(view._model, art.Tank, unit.HitPoints);
+        else if (aircraft)
+            view._helicopter = new HelicopterMotion(view._model, art.Identification);
         else
             view.AddInfantry(art);
 
@@ -87,7 +94,7 @@ public partial class UnitView : StaticBody3D
 
     public float ApplyPosition(Vector3 position, float tickRate)
     {
-        var step = position - Position;
+        var step = (position - Position) with { Y = 0 };
         var distance = step.Length();
         _speed = distance * tickRate;
         if (_speed > 0.05f)
@@ -168,6 +175,8 @@ public partial class UnitView : StaticBody3D
         _model.Rotation = new Vector3(0f, heading, 0f);
         if (_tank is { } tank)
             tank.Update(seconds, _speed, previousHeading, heading, aiming ? _aimHeading : null, recoil);
+        else if (_helicopter is { } helicopter)
+            helicopter.Update(seconds, Position.Y, _speed);
         else if (_infantry is { } infantry && seconds > 0f)
         {
             var localVelocity = Vector3.Forward.Rotated(Vector3.Up, _movementHeading - heading) * _speed;

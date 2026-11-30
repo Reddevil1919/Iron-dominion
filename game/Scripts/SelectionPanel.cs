@@ -64,6 +64,7 @@ internal sealed class SelectionPanel
         var infantry = 0;
         var tanks = 0;
         var engineers = 0;
+        var aircraft = 0;
         var repairing = 0;
         var protectedUnits = 0;
         long hp = 0;
@@ -77,6 +78,8 @@ internal sealed class SelectionPanel
                 infantry++;
             else if (view.Kind == UnitKind.Tank)
                 tanks++;
+            else if (view.Kind.IsAirborne())
+                aircraft++;
             else
             {
                 engineers++;
@@ -89,7 +92,7 @@ internal sealed class SelectionPanel
             maxHp += _maximumHealth[view.Kind];
         }
 
-        var count = infantry + tanks + engineers;
+        var count = infantry + tanks + engineers + aircraft;
         _panel.Visible = count > 0;
         if (count == 0)
             return;
@@ -98,7 +101,8 @@ internal sealed class SelectionPanel
         if (_attackMove.Text != attackMoveLabel)
             _attackMove.Text = attackMoveLabel;
         _attackMove.Disabled = infantry + tanks == 0;
-        var title = engineers == 1 ? "Engineers" : infantry == 1 ? "Infantry squad" : "Tank";
+        var title = aircraft == 1 ? "Recon helicopter"
+            : engineers == 1 ? "Engineers" : infantry == 1 ? "Infantry squad" : "Tank";
         HudStyle.SetText(_title, count == 1 ? title : $"{count} units selected");
         _composition.Visible = count > 1;
         if (count > 1)
@@ -106,6 +110,8 @@ internal sealed class SelectionPanel
             var composition = $"{infantry} infantry · {tanks} {(tanks == 1 ? "tank" : "tanks")}";
             if (engineers > 0)
                 composition += $" · {engineers} eng.";
+            if (aircraft > 0)
+                composition += $" · {aircraft} air";
             HudStyle.SetText(_composition, composition);
         }
         HudStyle.SetText(_health, $"{hp} / {maxHp} HP");

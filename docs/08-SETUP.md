@@ -180,7 +180,10 @@ still trains tanks in resumed matches from the earlier depot roster.
 You start with 500 credits. Costs are deducted when orders enter the
 queue. The bar shows progress for the first order. A full amber bar and
 **Exit blocked** mean training is complete. Move units away from the
-producer's exit to let the finished unit spawn.
+producer's exit to let the finished unit spawn. Select a completed airport
+to train a recon helicopter for 180 credits. It lifts from the painted H.
+Select it and right-click to fly over ground obstacles and reveal terrain.
+Move it away from the pad to clear the next takeoff.
 
 Each living HQ earns 5 credits per second. To capture one of the three
 marked sectors, move an infantry squad inside its ring and hold it for
@@ -213,8 +216,9 @@ resume, save, load, restart or quit. **Save match** replaces the local
 slot. **Load saved match** restores the saved tick and leaves the game
 paused so you can inspect it before clicking **Resume**. Loading resets
 selection and control groups. The result screen can load the slot, start
-a new match or quit. Format 1 saves open with the current battlefield
-rules. New saves use format 2 and retain active suppression timers.
+a new match or quit. Format 5 saves preserve an aircraft's launch tick
+and route alongside the airport queue. Matching saves in formats 1 through
+4 can still be loaded.
 
 The local slot is `user://match-save.json`. Godot resolves this path in the
 application data directory for the signed-in system user. On Windows it is

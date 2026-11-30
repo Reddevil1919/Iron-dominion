@@ -304,6 +304,18 @@ public partial class UnitSelectionController : Control
         if (selection.Selected.IsEmpty)
             return;
 
+        if (!attackMove && selection.Selected.All(id => _units.Any(view => view.Id == id && view.Kind.IsAirborne())))
+        {
+            var viewport = GetViewport();
+            if (viewport.GetCamera3D() is { } camera && viewport.GetVisibleRect().HasPoint(point)
+                && new Plane(Vector3.Up, 0f).IntersectsRay(camera.ProjectRayOrigin(point),
+                    camera.ProjectRayNormal(point)) is { } flightTarget)
+                _move(selection.Selected, new SimVector(flightTarget.X, flightTarget.Z), false);
+            else
+                _reject("outside_battlefield");
+            return;
+        }
+
         using var hit = RaycastOrderTarget(point);
         if (hit is null || HitActor(hit) is not { } actor)
         {

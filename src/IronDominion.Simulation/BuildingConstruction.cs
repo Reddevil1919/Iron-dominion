@@ -60,7 +60,8 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
             || Sites.Any(site => TryFootprint(site.Placement, _definitions[site.Placement.Kind].Construction!, out var reserved)
                 && Blocks(reserved) || ProductionExit(site.Placement, _definitions[site.Placement.Kind]) is { } exit
                 && area.Contains(exit))
-            || movement.Positions.Values.Any(point => area.Contains(point, layout.UnitClearance)))
+            || movement.Positions.Any(entry => world.Find(entry.Key) is Unit unit && !unit.Kind.IsAirborne()
+                && area.Contains(entry.Value, layout.UnitClearance)))
             return new(false, "building_location_occupied");
 
         return new(true, null);
@@ -178,6 +179,18 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
 
     public static SimVector? ProductionExit(BuildingPlacement placement, BuildingDefinition definition)
     {
+        if (placement.Kind == BuildingKind.Airport)
+        {
+            const float padOffset = 2f;
+            var position = placement.Position;
+            return placement.QuarterTurns switch
+            {
+                0 => new SimVector(position.X + padOffset, position.Z),
+                1 => new SimVector(position.X, position.Z - padOffset),
+                2 => new SimVector(position.X - padOffset, position.Z),
+                _ => new SimVector(position.X, position.Z + padOffset)
+            };
+        }
         if (placement.Kind is not (BuildingKind.Barracks or BuildingKind.TankFactory))
             return null;
         var distance = definition.Construction!.Depth / 2f + 5f;

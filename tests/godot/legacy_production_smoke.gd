@@ -18,7 +18,9 @@ func _run() -> void:
 	await _menu("SaveButton")
 	var modern := FileAccess.get_file_as_string(SAVE)
 	var legacy: Dictionary = JSON.parse_string(modern)
-	assert(legacy.schemaVersion == 4)
+	assert(legacy.schemaVersion == 5)
+	legacy.schemaVersion = 4
+	legacy.configurationHash = "C8C81DEB284515965FF90DF9E254E1E560659D8AA9421CD47D5BE81C9BF827C0"
 	var simulation: Dictionary = legacy.state.session.simulation
 	assert(simulation.buildings.size() == 6)
 	# Recreate the former format 4 depot roster and a paid, in-progress HQ tank.
@@ -64,7 +66,7 @@ func _run() -> void:
 	await process_frame
 	await _click(camera.unproject_position(focus + Vector3.UP * 0.5))
 	assert(panel.visible and panel.find_child("BuildingTitle", true, false).text == "Airport")
-	assert(panel.find_child("ProductionAvailability", true, false).text == "No aircraft available")
+	assert(panel.find_child("TrainReconHelicopter", true, false).is_visible_in_tree())
 	assert(not tank.is_visible_in_tree())
 	print("Legacy production smoke checks passed.")
 	quit()

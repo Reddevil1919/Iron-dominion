@@ -42,10 +42,10 @@ public sealed class WorldEntities
         return building;
     }
 
-    public Unit SpawnUnit(PlayerId owner, SimVector position, UnitKind kind, int hitPoints)
+    public Unit SpawnUnit(PlayerId owner, SimVector position, UnitKind kind, int hitPoints, long? launchTick = null)
     {
         var id = new EntityId(checked(_lastId + 1));
-        var unit = new Unit(id, owner, position, kind, hitPoints);
+        var unit = new Unit(id, owner, position, kind, hitPoints, launchTick);
         AddSpawn(unit);
         return unit;
     }

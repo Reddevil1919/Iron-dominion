@@ -18,7 +18,7 @@ internal sealed class BattlefieldFog : IDisposable
     private readonly Vector2 _origin;
     private readonly Vector2 _size;
     private readonly Vector2 _cellSize;
-    private SimVector[] _lastPositions = [];
+    private Observer[] _lastObservers = [];
     private long _lastMaskTick = -MaskIntervalTicks;
 
     public BattlefieldFog(Node3D battlefield, Aabb floor, BattlefieldSight sight)
@@ -79,7 +79,7 @@ internal sealed class BattlefieldFog : IDisposable
             throw new InvalidDataException("Invalid saved battlefield exploration.");
 
         explored.CopyTo(_cells, 0);
-        _lastPositions = [];
+        _lastObservers = [];
         _lastMaskTick = -MaskIntervalTicks;
         using var image = CreateImage();
         _texture.Update(image);
@@ -96,18 +96,19 @@ internal sealed class BattlefieldFog : IDisposable
             return;
 
         _lastMaskTick = observation.Tick;
-        var positions = observation.Units.Select(unit => unit.Position).ToArray();
-        if (_lastPositions.AsSpan().SequenceEqual(positions))
+        var observers = observation.Units.Select(unit => new Observer(unit.Position, unit.Altitude, unit.VisionRangeMeters))
+            .ToArray();
+        if (_lastObservers.AsSpan().SequenceEqual(observers))
             return;
 
-        _lastPositions = positions;
+        _lastObservers = observers;
         for (var z = 0; z < Resolution; z++)
         for (var x = 0; x < Resolution; x++)
         {
             var index = z * Resolution + x;
             var cell = _origin + new Vector2(x + 0.5f, z + 0.5f) * _cellSize;
             var point = new SimVector(cell.X, cell.Y);
-            if (CanSeeGround(positions, point))
+            if (CanSeeGround(observers, point))
                 _cells[index] = Visible;
             else if (_cells[index] == Visible)
                 _cells[index] = Explored;
@@ -117,16 +118,18 @@ internal sealed class BattlefieldFog : IDisposable
         _texture.Update(image);
     }
 
-    private bool CanSeeGround(SimVector[] positions, SimVector point)
+    private bool CanSeeGround(Observer[] observers, SimVector point)
     {
-        foreach (var position in positions)
+        foreach (var observer in observers)
         {
-            if (_sight.CanSeeGround(position, point))
+            if (_sight.CanSeeGround(observer.Position, point, observer.Altitude, observer.Range))
                 return true;
         }
 
         return false;
     }
+
+    private readonly record struct Observer(SimVector Position, float Altitude, float? Range);
 
     private Image CreateImage() => Image.CreateFromData(Resolution, Resolution, false, Image.Format.L8, _cells);
 }

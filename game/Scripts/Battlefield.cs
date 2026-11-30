@@ -155,7 +155,7 @@ public partial class Battlefield : Node3D
             selected => _session!.Commands.ScheduleHoldPosition(LocalPlayer, selected),
             actor => actor switch
             {
-                UnitView view when view.Player == Opponent && fog.VisibleActors.Contains(view.Id) => view.Id,
+                UnitView view when view.Player == Opponent && !view.Kind.IsAirborne() && fog.VisibleActors.Contains(view.Id) => view.Id,
                 StaticBody3D body when _enemyBuildings.TryGetValue(body, out var id)
                     && fog.VisibleActors.Contains(id) => id,
                 _ => null
@@ -198,7 +198,7 @@ public partial class Battlefield : Node3D
         _unitRoot.AddChild(view);
         view.ResetPhysicsInterpolation();
         _views.Add(view);
-        _healthBars.Add(unit.Id, new HealthBar(view, unit.HitPoints, 3.35f, 0.085f));
+        _healthBars.Add(unit.Id, new HealthBar(view, unit.HitPoints, unit.Kind.IsAirborne() ? 3.8f : 3.35f, 0.085f));
     }
 
     private Building AddBuilding(EntityId id, PlayerId owner, BuildingDefinition definition, string path)
@@ -384,7 +384,10 @@ public partial class Battlefield : Node3D
             if (!world.TryGetUnitPosition(view.Id, out var position))
                 continue;
 
-            var travelled = view.ApplyPosition(new Vector3(position.X, 0f, position.Z), Engine.PhysicsTicksPerSecond);
+            var travelled = view.ApplyPosition(new Vector3(position.X, world.UnitAltitude(view.Id), position.Z),
+                Engine.PhysicsTicksPerSecond);
+            if (view.Kind.IsAirborne())
+                continue;
             if (view.Kind.UsesCover())
             {
                 if (view.Kind == UnitKind.EngineerSquad)

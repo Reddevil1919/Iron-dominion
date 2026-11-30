@@ -168,6 +168,15 @@ spawning and the wait at a blocked exit. The legacy scenario restores and
 finishes a paid HQ tank order using the former depot roster, saves it again,
 and switches back to a checkpoint with both starting factories.
 
+## Recon helicopter
+
+The Godot scenario builds the airport, queues a scout and reloads its
+training, takeoff and an active flight. It selects and flies the helicopter
+over the roadblock with the regular move order, then checks that the fog
+records a newly explored cell. The simulation test covers production by
+both factions, a blocked pad, a rejected out-of-bounds order, elevated
+contacts and the continuation of a saved flight and queue.
+
 ## Manual smoke checklist
 Launch match; camera pan/zoom; select single/group; move around obstacle; fight; capture sector; produce infantry and tank; AI captures/attacks; destroy HQ; pause/restart; exit without errors.
 

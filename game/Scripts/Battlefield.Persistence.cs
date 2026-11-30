@@ -24,7 +24,8 @@ public partial class Battlefield
         var session = GameSession.Restore(map, configuration, navigation, sight, saved.Session);
         var floor = BattlefieldNavigation.BoxBounds(GetNode<CollisionShape3D>("Terrain/GroundCollision"));
         var bounds = new Rect2(floor.Position.X, floor.Position.Z, floor.Size.X, floor.Size.Z);
-        bool IsOnMap(SimVector point) => bounds.HasPoint(new Vector2(point.X, point.Z));
+        bool IsOnMap(SimVector point) => point.X >= bounds.Position.X && point.X <= bounds.End.X
+            && point.Z >= bounds.Position.Y && point.Z <= bounds.End.Y;
         if (simulation.Units.Any(unit => !IsOnMap(unit.SpawnPosition)
             || (unit.Position is { } position && !IsOnMap(position))
             || (unit.Route is { } route && !route.Waypoints.All(IsOnMap))))

@@ -46,10 +46,14 @@ internal sealed class UnitMovement(
             var destination = new SimVector(
                 command.Destination.X + i % width * GroupSpacing,
                 command.Destination.Z + i / width * GroupSpacing);
-            if (FindRoute(Positions[ids[i]], destination) is not { } path)
+            var unit = (Unit)entities.Find(ids[i])!;
+            var path = unit.Kind.IsAirborne()
+                ? entities.Construction?.Bounds.Contains(destination) == true ? new[] { destination } : null
+                : FindRoute(Positions[unit.Id], destination);
+            if (path is null)
                 return new CommandResult(false, "unreachable_destination");
 
-            routes[i] = new Route(new Queue<SimVector>(path), command.AttackMove);
+            routes[i] = new Route(new Queue<SimVector>(path), command.AttackMove && !unit.Kind.IsAirborne());
         }
 
         for (var i = 0; i < ids.Length; i++)
@@ -153,6 +157,8 @@ internal sealed class UnitMovement(
 
         foreach (var id in _routes.Keys.OrderBy(id => id.Value).ToArray())
         {
+            if (((Unit)entities.Find(id)!).Kind.IsAirborne())
+                continue;
             var route = _routes[id];
             if (FindRoute(Positions[id], route.Waypoints.Last()) is { } path)
                 _routes[id] = new Route(new Queue<SimVector>(path), route.AttackMove);
@@ -177,6 +183,8 @@ internal sealed class UnitMovement(
                 continue;
 
             var unit = (Unit)entities.Find(id)!;
+            if (unit.IsTakingOff(tick))
+                continue;
             var position = positions[id];
             var remaining = _stepSizes[unit.Kind];
             if (combat?.IsSuppressed(id, tick) == true)

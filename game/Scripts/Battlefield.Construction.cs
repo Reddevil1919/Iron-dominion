@@ -125,8 +125,13 @@ public partial class Battlefield
         body.AddChild(mesh);
         ConstructionModels.AddSuperstructure(body, definition,
             new StandardMaterial3D { AlbedoColor = new Color("747d70"), Roughness = 0.92f }, _teamMaterials[placement.Owner]);
-        body.AddChild(new CollisionShape3D { Name = "Collision", Position = Vector3.Up * height / 2,
-            Shape = new BoxShape3D { Size = new Vector3(plan.Width, height, plan.Depth) } });
+        var hasPad = placement.Kind == BuildingKind.Airport;
+        var baseHeight = hasPad ? 0.28f : height;
+        body.AddChild(new CollisionShape3D { Name = "Collision", Position = Vector3.Up * baseHeight / 2,
+            Shape = new BoxShape3D { Size = new Vector3(plan.Width, baseHeight, plan.Depth) } });
+        if (hasPad)
+            body.AddChild(new CollisionShape3D { Position = new Vector3(-plan.Width * 0.35f, height / 2, -plan.Depth / 3),
+                Shape = new BoxShape3D { Size = new Vector3(plan.Width * 0.23f, height, plan.Depth / 4) } });
         AddChild(body);
         _constructedBuildings.Add(id);
         _buildings.Add(id, body);

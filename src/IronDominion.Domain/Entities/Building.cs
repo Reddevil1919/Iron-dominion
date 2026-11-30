@@ -25,6 +25,7 @@ public sealed class Building : WorldEntity
         BuildingKind.Headquarters when Placement is null => UnitKind.Tank,
         BuildingKind.TankFactory => UnitKind.Tank,
         BuildingKind.Barracks => UnitKind.InfantrySquad,
+        BuildingKind.Airport => UnitKind.ReconHelicopter,
         _ => null
     };
 

@@ -7,6 +7,7 @@ public interface IReadOnlyWorld
     long Tick { get; }
     ImmutableArray<ConstructionSite> ConstructionSites { get; }
     MatchResult Result { get; }
+    float UnitAltitude(EntityId id) => 0;
     bool TryGetUnitPosition(EntityId id, out SimVector position);
     bool TryGetHitPoints(EntityId id, out int hitPoints);
     PlayerId? LivingUnitOwner(EntityId id);

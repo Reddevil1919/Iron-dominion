@@ -58,7 +58,15 @@ The slot opens again when a completed reserve is destroyed. Base income is
 paid once per player with any living headquarters. Defeat is evaluated after
 combat, before a site due on that tick can complete. Living completed
 buildings take damage. The barracks and tank factory have production exits.
-Airport production and research use their own later milestones.
+The airport produces the same recon helicopter for both factions. In
+the depot each order costs 180 credits and takes 12 seconds. The helicopter
+has 250 HP, flies at 12 m/s, and has a 55 m horizontal view radius. An
+aircraft hovering within 9.5 m of the painted H holds the next aircraft
+at the head of the queue. The helicopter climbs for two seconds to 12 m
+before following its move order. Air routes follow straight segments inside
+the map bounds and visibility uses the elevated position. The helicopter
+serves as a scout. Aircraft combat and autonomous AI airfield construction
+are outside this milestone. Research is a separate milestone.
 
 In the depot, the human builds on the west side and the AI has an east-side
 construction zone. The center lane, capture sectors, roadblock and map
