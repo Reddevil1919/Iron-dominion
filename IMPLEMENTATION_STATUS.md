@@ -847,6 +847,12 @@ scenario exercises construction, training, takeoff, an obstacle overflight,
 terrain exploration and loading during training, takeoff and flight.
 The AI keeps its ground production plan. This milestone covers observation.
 
+The Release build passed with zero warnings and errors. All 171 xUnit
+tests and 19 Godot headless scenarios passed locally. The takeoff clip
+was recorded in Godot 4.6.3 .NET Compatibility on Linux using Mesa
+llvmpipe. GitHub Actions reported a billing lock before starting the
+.NET, Godot and Windows export jobs for PR #44.
+
 ## Next
 
 RTS-020 remains in the backlog.
