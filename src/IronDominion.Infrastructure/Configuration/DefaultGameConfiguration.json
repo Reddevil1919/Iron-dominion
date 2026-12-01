@@ -38,6 +38,17 @@
       "attackRangeMeters": 0,
       "damagePerShot": 0,
       "cooldownTicks": 0
+    },
+    {
+      "kind": "reconHelicopter",
+      "maxHp": 250,
+      "cost": 180,
+      "buildTicks": 240,
+      "speedMetersPerSecond": 12,
+      "attackRangeMeters": 0,
+      "damagePerShot": 0,
+      "cooldownTicks": 0,
+      "visionRangeMeters": 55
     }
   ],
   "buildings": [

@@ -7,7 +7,7 @@ namespace IronDominion.Infrastructure.Persistence;
 
 public sealed class MatchSaveFile(string path, string battlefield, GameConfiguration configuration)
 {
-    private const int CurrentSchemaVersion = 4;
+    private const int CurrentSchemaVersion = 5;
     private const int MaximumBytes = 8 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -25,25 +25,31 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
 
     private static string LegacyConfigurationHash(GameConfiguration configuration, int version)
     {
-        // Formats 1–3 predate construction. Formats 1 and 2 also predate engineers.
+        // Formats 1–4 predate aircraft. Formats 1–3 also predate construction.
         var document = JsonSerializer.SerializeToNode(configuration, Json)!.AsObject();
         if (version == 1)
             document.Remove("suppression");
-        var buildings = document["buildings"]!.AsArray();
-        for (var index = buildings.Count - 1; index >= 0; index--)
+        if (version < 4)
         {
-            var building = buildings[index]!.AsObject();
-            if (building["kind"]!.GetValue<int>() is (int)BuildingKind.Headquarters or (int)BuildingKind.Barracks)
-                building.Remove("construction");
-            else
-                buildings.RemoveAt(index);
+            var buildings = document["buildings"]!.AsArray();
+            for (var index = buildings.Count - 1; index >= 0; index--)
+            {
+                var building = buildings[index]!.AsObject();
+                if (building["kind"]!.GetValue<int>() is (int)BuildingKind.Headquarters or (int)BuildingKind.Barracks)
+                    building.Remove("construction");
+                else
+                    buildings.RemoveAt(index);
+            }
         }
-        if (version < 3)
+        var units = document["units"]!.AsArray();
+        for (var index = units.Count - 1; index >= 0; index--)
         {
-            var units = document["units"]!.AsArray();
-            for (var index = units.Count - 1; index >= 0; index--)
-                if (units[index]!["kind"]!.GetValue<int>() == (int)UnitKind.EngineerSquad)
-                    units.RemoveAt(index);
+            var unit = units[index]!.AsObject();
+            var kind = (UnitKind)unit["kind"]!.GetValue<int>();
+            if (kind.IsAirborne() || (version < 3 && kind == UnitKind.EngineerSquad))
+                units.RemoveAt(index);
+            else
+                unit.Remove("visionRangeMeters");
         }
         return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(document, Json)));
     }

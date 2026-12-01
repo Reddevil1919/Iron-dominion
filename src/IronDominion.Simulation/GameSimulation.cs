@@ -19,6 +19,8 @@ public sealed partial class GameSimulation : IGameSimulation
     private readonly PlayerEconomy? _economy;
     private readonly SectorControl? _sectorControl;
     private readonly ImmutableArray<SectorState> _initialSectors;
+    private readonly IReadOnlyDictionary<UnitKind, UnitDefinition> _unitDefinitions =
+        ImmutableDictionary<UnitKind, UnitDefinition>.Empty;
     private readonly bool _hasHeadquartersVictory;
     private ImmutableDictionary<EntityId, Unit> _units;
     private readonly ImmutableDictionary<EntityId, int> _initialHealth;
@@ -45,6 +47,7 @@ public sealed partial class GameSimulation : IGameSimulation
     public GameSimulation(WorldEntities entities, GameConfiguration configuration, INavigationService navigation)
         : this(entities)
     {
+        _unitDefinitions = configuration.Units.ToDictionary(unit => unit.Kind);
         _movement = new UnitMovement(_entities, configuration, navigation);
     }
 
@@ -92,7 +95,8 @@ public sealed partial class GameSimulation : IGameSimulation
             .Select(unit =>
             {
                 World.TryGetUnitPosition(unit.Id, out var position);
-                return new FriendlyUnit(unit.Id, unit.Kind, position, _movement?.IsMoving(unit.Id) == true);
+                return new FriendlyUnit(unit.Id, unit.Kind, position, _movement?.IsMoving(unit.Id) == true,
+                    unit.AltitudeAt(World.Tick), _unitDefinitions.GetValueOrDefault(unit.Kind)?.VisionRangeMeters);
             }).ToImmutableArray();
         var buildings = _entities.Buildings.Where(building => building.Owner == player
                 && World.TryGetHitPoints(building.Id, out var hp) && hp > 0)
@@ -101,7 +105,7 @@ public sealed partial class GameSimulation : IGameSimulation
                 building.TrainedUnitKind, building.ProductionExit, World.TrainingQueue(building.Id).Count > 0))
             .ToImmutableArray();
         var contacts = _combat is not null && _movement is not null
-            ? _combat.ObserveEnemies(player, _movement.Positions)
+            ? _combat.ObserveEnemies(player, _movement.Positions, World.Tick)
             : [];
         var sectors = World.Sectors.Select(sector => new SectorSite(sector.Id, sector.Position, sector.Owner))
             .ToImmutableArray();
@@ -161,7 +165,7 @@ public sealed partial class GameSimulation : IGameSimulation
                 }
                 else if (command is AttackCommand attack && _combat is not null)
                 {
-                    result = _combat.OrderAttack(attack, _movement);
+                    result = _combat.OrderAttack(attack, _movement, tick);
                 }
                 else if (command is TrainUnitCommand train && _production is not null)
                 {
@@ -256,6 +260,7 @@ public sealed partial class GameSimulation : IGameSimulation
         ImmutableDictionary<EntityId, EntityId> Repairs,
         ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>> Queues) : IReadOnlyWorld
     {
+        public float UnitAltitude(EntityId id) => Units.TryGetValue(id, out var unit) ? unit.AltitudeAt(Tick) : 0;
         public bool TryGetUnitPosition(EntityId id, out SimVector position) => Positions.TryGetValue(id, out position);
         public bool TryGetHitPoints(EntityId id, out int hitPoints) => Health.TryGetValue(id, out hitPoints);
         public PlayerId? LivingUnitOwner(EntityId id) =>

@@ -62,11 +62,12 @@ internal sealed class UnitProduction(
             }
 
             var exit = producer.ProductionExit!.Value;
-            if (order.RemainingTicks > 0 || !ExitIsFree(exit))
+            if (order.RemainingTicks > 0 || !ExitIsFree(exit, order.Kind))
                 continue;
 
             var definition = _definitions[order.Kind];
-            var unit = world.SpawnUnit(producer.Owner!.Value, exit, order.Kind, definition.MaxHp);
+            var unit = world.SpawnUnit(producer.Owner!.Value, exit, order.Kind, definition.MaxHp,
+                order.Kind.IsAirborne() ? tick : null);
             movement.Register(unit);
             combat.Register(unit);
             events.Add(new UnitSpawned(tick, unit));
@@ -76,16 +77,20 @@ internal sealed class UnitProduction(
         }
     }
 
-    private bool ExitIsFree(SimVector exit)
+    private bool ExitIsFree(SimVector exit, UnitKind kind)
     {
+        var airborne = kind.IsAirborne();
         foreach (var (id, position) in movement.Positions)
         {
+            if (world.Find(id) is Unit unit && unit.Kind.IsAirborne() != airborne)
+                continue;
             var x = position.X - exit.X;
             var z = position.Z - exit.Z;
             if (combat.Health[id] > 0 && x * x + z * z < SpawnSeparationSquared)
                 return false;
         }
 
-        return navigation.FindPath(exit, exit, GroundMask).Count > 0;
+        return airborne ? world.Construction?.Bounds.Contains(exit) == true
+            : navigation.FindPath(exit, exit, GroundMask).Count > 0;
     }
 }

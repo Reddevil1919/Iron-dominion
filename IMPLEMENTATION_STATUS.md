@@ -832,6 +832,27 @@ tests and 18 Godot headless scenarios passed. GitHub Actions reported a
 billing lock before starting the .NET, Godot and Windows build jobs for
 PR #43.
 
+## Recon helicopter
+
+Both factions can train a recon helicopter at a completed airport. It
+costs 180 credits, takes 12 seconds, has 250 HP, flies at 12 m/s and sees
+within 55 m. The painted H marks the launch point. The helicopter climbs
+to 12 m in two seconds, follows the regular move order along an aerial
+route inside the map bounds, and updates fog and contacts from altitude.
+The original airframe and animated rotors use each faction's accents.
+
+Save format 5 keeps the launch tick with the existing position, route and
+airport queue. Matching formats 1 through 4 still load. The Godot
+scenario exercises construction, training, takeoff, an obstacle overflight,
+terrain exploration and loading during training, takeoff and flight.
+The AI keeps its ground production plan. This milestone covers observation.
+
+The Release build passed with zero warnings and errors. All 171 xUnit
+tests and 19 Godot headless scenarios passed locally. The takeoff clip
+was recorded in Godot 4.6.3 .NET Compatibility on Linux using Mesa
+llvmpipe. GitHub Actions reported a billing lock before starting the
+.NET, Godot and Windows export jobs for PR #44.
+
 ## Next
 
-Add aircraft production at the airport. RTS-020 remains in the backlog.
+RTS-020 remains in the backlog.

@@ -62,14 +62,14 @@ internal sealed class UnitCombat(
         Health = Health.Add(unit.Id, unit.HitPoints);
     }
 
-    public CommandResult OrderAttack(AttackCommand command, UnitMovement movement)
+    public CommandResult OrderAttack(AttackCommand command, UnitMovement movement, long tick)
     {
         var positions = movement.Positions;
         if (world.Find(command.Target) is not { Owner: { } owner } target
-            || owner == command.Player || !Alive(target.Id))
+            || owner == command.Player || !Alive(target.Id) || target is Unit air && air.Kind.IsAirborne())
             return new(false, "invalid_target");
 
-        if (!CanSeeTarget(command.Player, target, positions))
+        if (!CanSeeTarget(command.Player, target, positions, tick))
             return new(false, "target_not_visible");
 
         var approaches = command.Units.Distinct().OrderBy(id => id.Value)
@@ -106,7 +106,7 @@ internal sealed class UnitCombat(
                 continue;
             }
 
-            if (!Alive(id) || !CanSeeTarget(unit.Owner!.Value, target, positions))
+            if (!Alive(id) || !CanSeeTarget(unit.Owner!.Value, target, positions, tick))
             {
                 _orderedTargets.Remove(unit.Id);
                 movement.Stop(unit.Id);
@@ -135,7 +135,7 @@ internal sealed class UnitCombat(
                 && CanFireAt(attacker, target, destination, range * range, positions));
     }
 
-    public ImmutableArray<EnemyContact> ObserveEnemies(PlayerId player, IReadOnlyDictionary<EntityId, SimVector> positions)
+    public ImmutableArray<EnemyContact> ObserveEnemies(PlayerId player, IReadOnlyDictionary<EntityId, SimVector> positions, long tick)
     {
         var ownUnits = LivingUnits(player).ToArray();
         if (ownUnits.Length == 0)
@@ -147,7 +147,7 @@ internal sealed class UnitCombat(
             if (target.Owner == player || !Alive(target.Id))
                 continue;
 
-            var observers = ownUnits.Where(unit => CanSee(unit, target, positions))
+            var observers = ownUnits.Where(unit => CanSee(unit, target, positions, tick))
                 .Select(unit => unit.Id).ToImmutableArray();
             if (observers.IsEmpty)
                 continue;
@@ -157,6 +157,7 @@ internal sealed class UnitCombat(
                 Building { Kind: BuildingKind.Headquarters } => EnemyContactKind.Headquarters,
                 Building { Kind: BuildingKind.Barracks } => EnemyContactKind.Barracks,
                 Building => EnemyContactKind.Structure,
+                Unit unit when unit.Kind.IsAirborne() => EnemyContactKind.Aircraft,
                 _ => EnemyContactKind.Unit
             };
             contacts.Add(new EnemyContact(target.Id, kind, PositionOf(target, positions), observers));
@@ -168,11 +169,22 @@ internal sealed class UnitCombat(
     private IEnumerable<Unit> LivingUnits(PlayerId player) =>
         _units.Where(unit => unit.Owner == player && Alive(unit.Id));
 
-    private bool CanSeeTarget(PlayerId player, WorldEntity target, IReadOnlyDictionary<EntityId, SimVector> positions) =>
-        LivingUnits(player).Any(unit => CanSee(unit, target, positions));
+    private bool CanSeeTarget(PlayerId player, WorldEntity target, IReadOnlyDictionary<EntityId, SimVector> positions, long tick) =>
+        LivingUnits(player).Any(unit => CanSee(unit, target, positions, tick));
 
-    private bool CanSee(Unit observer, WorldEntity target, IReadOnlyDictionary<EntityId, SimVector> positions) =>
-        sight.HasLineOfSight(positions[observer.Id], PositionOf(target, positions), target.Id);
+    private bool CanSee(Unit observer, WorldEntity target, IReadOnlyDictionary<EntityId, SimVector> positions, long tick)
+    {
+        var origin = positions[observer.Id];
+        var destination = PositionOf(target, positions);
+        var range = _definitions[observer.Kind].VisionRangeMeters;
+        var sourceHeight = observer.AltitudeAt(tick);
+        var targetHeight = target is Unit unit ? unit.AltitudeAt(tick) : 0;
+        if (range is { } limit && DistanceSquared(origin, destination) > limit * limit)
+            return false;
+        return range.HasValue || sourceHeight > 0 || targetHeight > 0
+            ? sight.HasElevatedLineOfSight(origin, destination, target.Id, sourceHeight, targetHeight, range)
+            : sight.HasLineOfSight(origin, destination, target.Id);
+    }
 
     public void CancelOrders(IEnumerable<EntityId> units)
     {
@@ -291,7 +303,8 @@ internal sealed class UnitCombat(
     private bool CanFireAt(Unit attacker, WorldEntity target, SimVector origin,
         float maxDistanceSquared, IReadOnlyDictionary<EntityId, SimVector> positions)
     {
-        if (target.Owner is not { } owner || owner == attacker.Owner || !Alive(target.Id))
+        if (target.Owner is not { } owner || owner == attacker.Owner || !Alive(target.Id)
+            || (target is Unit air && air.Kind.IsAirborne()))
             return false;
 
         var destination = PositionOf(target, positions);

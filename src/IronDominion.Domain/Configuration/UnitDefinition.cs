@@ -8,4 +8,5 @@ public sealed record UnitDefinition(
     float SpeedMetersPerSecond,
     float AttackRangeMeters,
     int DamagePerShot,
-    int CooldownTicks);
+    int CooldownTicks,
+    float? VisionRangeMeters = null);
