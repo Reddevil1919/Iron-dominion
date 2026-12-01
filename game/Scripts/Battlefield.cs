@@ -172,7 +172,8 @@ public partial class Battlefield : Node3D
                 return building is not null;
             });
         _productionPanel = new ProductionPanel(canvas, LocalPlayer, configuration,
-            (producer, kind) => _session!.Commands.ScheduleTraining(LocalPlayer, producer, kind));
+            (producer, kind) => _session!.Commands.ScheduleTraining(LocalPlayer, producer, kind),
+            center => _session!.Commands.ScheduleWorkshopResearch(LocalPlayer, center));
         if (benchmark is null)
         {
             var constructionMenu = new ConstructionMenu { Name = "ConstructionMenu" };
@@ -258,6 +259,8 @@ public partial class Battlefield : Node3D
         {
             if (gameEvent is CommandProcessed order && order.Command.Player == LocalPlayer && !order.Result.Accepted)
                 _feedback?.Reject(order.Result.RejectionCode, order.Tick);
+            if (gameEvent is WorkshopResearchInterrupted interrupted && interrupted.Player == LocalPlayer)
+                _feedback?.ShowNotice("Research paused. Select another research center to resume for free.", interrupted.Tick);
             if (gameEvent is ShotFired shot
                 && (visibleActors.Contains(shot.Attacker) || _visibleLosses.Contains(shot.Attacker))
                 && (visibleActors.Contains(shot.Target) || _visibleLosses.Contains(shot.Target))

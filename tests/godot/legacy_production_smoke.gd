@@ -18,7 +18,7 @@ func _run() -> void:
 	await _menu("SaveButton")
 	var modern := FileAccess.get_file_as_string(SAVE)
 	var legacy: Dictionary = JSON.parse_string(modern)
-	assert(legacy.schemaVersion == 5)
+	assert(legacy.schemaVersion == 6)
 	legacy.schemaVersion = 4
 	legacy.configurationHash = "C8C81DEB284515965FF90DF9E254E1E560659D8AA9421CD47D5BE81C9BF827C0"
 	var simulation: Dictionary = legacy.state.session.simulation
@@ -49,6 +49,8 @@ func _run() -> void:
 	assert(_detail() == "Saved match loaded." and current_scene.has_node("Units/Unit14"),
 		"A resumed legacy match can be saved and loaded again with the old roster")
 	var with_airport: Dictionary = JSON.parse_string(modern)
+	with_airport.schemaVersion = 5
+	with_airport.state.session.simulation.erase("workshopResearch")
 	with_airport.state.session.simulation.buildings.append({
 		"id": 16, "hitPoints": 900, "queue": [],
 		"placement": {"owner": 1, "kind": 3, "position": {"x": -20, "z": -49}, "quarterTurns": 0}

@@ -25,9 +25,19 @@ internal sealed class ProductionPanel
     };
     private readonly List<(UnitDefinition Unit, Button Button)> _options = [];
     private readonly Dictionary<UnitKind, UnitDefinition> _definitions;
+    private readonly VBoxContainer _research = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly ProgressBar _researchProgress = HudStyle.Progress("WorkshopProgress", HudStyle.Blue);
+    private readonly Label _researchStatus = HudStyle.Label("WorkshopStatus", 14, HudStyle.Muted);
+    private readonly Button _researchButton = new()
+    {
+        Name = "ResearchWorkshop",
+        FocusMode = Control.FocusModeEnum.None,
+        CustomMinimumSize = new Vector2(0, 32)
+    };
     private Building? _selected;
 
-    public ProductionPanel(Node canvas, PlayerId player, GameConfiguration configuration, Action<EntityId, UnitKind> train)
+    public ProductionPanel(Node canvas, PlayerId player, GameConfiguration configuration, Action<EntityId, UnitKind> train,
+        Action<EntityId> research)
     {
         _player = player;
         _tickRate = configuration.TickRate;
@@ -90,6 +100,24 @@ internal sealed class ProductionPanel
         _queueScroll.AddChild(_queue);
         _training.AddChild(_queueScroll);
         content.AddChild(_training);
+
+        _research.AddThemeConstantOverride("separation", 6);
+        var technology = HudStyle.Label("WorkshopTitle", 16, HudStyle.Text);
+        technology.Text = "Workshop tooling";
+        var effect = HudStyle.Label("WorkshopEffect", 14, HudStyle.Muted);
+        effect.Text = "Engineer repair  30 → 35 HP/s";
+        HudStyle.StyleButton(_researchButton);
+        _researchButton.Pressed += () =>
+        {
+            if (_selected is { Kind: BuildingKind.ResearchCenter } center)
+                research(center.Id);
+        };
+        _research.AddChild(technology);
+        _research.AddChild(effect);
+        _research.AddChild(_researchButton);
+        _research.AddChild(_researchProgress);
+        _research.AddChild(_researchStatus);
+        content.AddChild(_research);
     }
 
     public void Select(Building? building, IReadOnlyWorld world)
@@ -110,7 +138,8 @@ internal sealed class ProductionPanel
             hasProduction |= button.Visible;
         }
         _training.Visible = hasProduction;
-        _empty.Visible = !hasProduction;
+        _research.Visible = building.Kind == BuildingKind.ResearchCenter;
+        _empty.Visible = !hasProduction && !_research.Visible;
         _empty.Text = building.Kind == BuildingKind.Airport ? "No aircraft available" : "No units available";
         _queueScroll.ScrollVertical = 0;
         UpdateBuilding(world, building);
@@ -136,6 +165,8 @@ internal sealed class ProductionPanel
 
         HudStyle.SetText(_health, $"{hitPoints} / {building.HitPoints} HP");
         HudStyle.SetTextColor(_health, HudStyle.HealthColor((double)hitPoints / building.HitPoints));
+        if (_research.Visible)
+            UpdateResearch(world, building.Id);
         if (!_training.Visible)
             return;
 
@@ -164,6 +195,27 @@ internal sealed class ProductionPanel
         HudStyle.SetProgressColor(_progress, blocked ? HudStyle.Amber : HudStyle.Blue);
         var duration = Math.Max(1, _definitions[active.Kind].BuildTicks);
         _progress.Value = 1 - (double)active.RemainingTicks / duration;
+    }
+
+    private void UpdateResearch(IReadOnlyWorld world, EntityId center)
+    {
+        var state = world.WorkshopResearch(_player);
+        var canAfford = world.Credits(_player) >= WorkshopTechnology.Cost;
+        var paused = state is { RemainingTicks: > 0, Center: null };
+        _researchButton.Text = paused ? "Resume · No additional cost" : $"Research · {WorkshopTechnology.Cost} cr";
+        _researchButton.Disabled = !paused && (state is not null || !canAfford);
+        var remaining = state?.RemainingTicks ?? WorkshopTechnology.DurationTicks;
+        _researchProgress.Value = 1 - (double)remaining / WorkshopTechnology.DurationTicks;
+        HudStyle.SetProgressColor(_researchProgress, paused ? HudStyle.Amber : HudStyle.Blue);
+        HudStyle.SetText(_researchStatus, state switch
+        {
+            null when !canAfford => $"Not enough credits · {FormatTime(remaining)}",
+            null => $"Available · {FormatTime(remaining)}",
+            { RemainingTicks: 0 } => "Acquired",
+            { Center: null } => $"Paused · Progress saved · {FormatTime(remaining)} left",
+            { Center: { } id } when id != center => $"Researching at another center · {FormatTime(remaining)} left",
+            _ => $"Researching · {FormatTime(remaining)} left"
+        });
     }
 
     private static void PlaceBottomLeft(Control panel, int bottom)

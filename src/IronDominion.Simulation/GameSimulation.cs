@@ -14,6 +14,7 @@ public sealed partial class GameSimulation : IGameSimulation
     private readonly UnitMovement? _movement;
     private readonly UnitCombat? _combat;
     private readonly UnitRepairs? _repairs;
+    private readonly WorkshopResearch? _research;
     private readonly UnitProduction? _production;
     private readonly BuildingConstruction? _construction;
     private readonly PlayerEconomy? _economy;
@@ -58,9 +59,10 @@ public sealed partial class GameSimulation : IGameSimulation
         _combat = new UnitCombat(_entities, configuration, sight);
         _hasHeadquartersVictory = _entities.Buildings.Any(building => IsHeadquarters(building, new PlayerId(1)))
             && _entities.Buildings.Any(building => IsHeadquarters(building, new PlayerId(2)));
-        _repairs = new UnitRepairs(_entities, _movement!, _combat, sight);
         _sectorControl = new SectorControl(_initialSectors, _entities, configuration);
         _economy = new PlayerEconomy(_entities, configuration, _combat.Health, _initialSectors);
+        _research = new WorkshopResearch(_entities, _combat, _economy);
+        _repairs = new UnitRepairs(_entities, _movement!, _combat, sight, _research);
         _production = new UnitProduction(_entities, configuration, navigation, _movement!, _combat, _economy);
         _construction = new BuildingConstruction(_entities, configuration, _movement!, _combat, _economy);
         World = Snapshot(0);
@@ -141,9 +143,12 @@ public sealed partial class GameSimulation : IGameSimulation
         {
             _pending.Dequeue();
             events ??= new List<IGameEvent>();
-            var result = command is BuildCommand build
-                ? _construction?.Order(build) ?? new(false, "construction_unavailable")
-                : _validator.Validate(command, _combat?.Health ?? _initialHealth);
+            var result = command switch
+            {
+                BuildCommand build => _construction?.Order(build) ?? new(false, "construction_unavailable"),
+                ResearchWorkshopCommand research => _research?.Order(research) ?? new(false, "research_unavailable"),
+                _ => _validator.Validate(command, _combat?.Health ?? _initialHealth)
+            };
             if (result.Accepted && _movement is not null)
             {
                 if (command is BuildCommand)
@@ -190,6 +195,7 @@ public sealed partial class GameSimulation : IGameSimulation
             _combat.Resolve(tick, _movement.Positions, events, _movement);
             if (events.Any(item => item is EntityDestroyed))
                 SyncConstructionNavigation();
+            _research?.Advance(tick, events);
             _repairs?.Resolve(tick, events);
 
             if (_construction is { Sites.IsEmpty: false } && ResolveMatchResult() == MatchResult.Running)
@@ -247,7 +253,8 @@ public sealed partial class GameSimulation : IGameSimulation
         _sectorControl?.Sectors ?? _initialSectors,
         _construction?.Sites ?? [],
         _repairs?.Active ?? ImmutableDictionary<EntityId, EntityId>.Empty,
-        _production?.Queues ?? ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>>.Empty);
+        _production?.Queues ?? ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>>.Empty,
+        _research?.States ?? ImmutableDictionary<PlayerId, WorkshopResearchState>.Empty);
 
     private sealed record WorldSnapshot(long Tick, MatchResult Result, ImmutableDictionary<EntityId, SimVector> Positions,
         ImmutableDictionary<EntityId, int> Health, ImmutableDictionary<EntityId, Unit> Units,
@@ -258,9 +265,11 @@ public sealed partial class GameSimulation : IGameSimulation
         ImmutableArray<SectorState> Sectors,
         ImmutableArray<ConstructionSite> ConstructionSites,
         ImmutableDictionary<EntityId, EntityId> Repairs,
-        ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>> Queues) : IReadOnlyWorld
+        ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>> Queues,
+        ImmutableDictionary<PlayerId, WorkshopResearchState> Research) : IReadOnlyWorld
     {
         public float UnitAltitude(EntityId id) => Units.TryGetValue(id, out var unit) ? unit.AltitudeAt(Tick) : 0;
+        public WorkshopResearchState? WorkshopResearch(PlayerId player) => Research.GetValueOrDefault(player);
         public bool TryGetUnitPosition(EntityId id, out SimVector position) => Positions.TryGetValue(id, out position);
         public bool TryGetHitPoints(EntityId id, out int hitPoints) => Health.TryGetValue(id, out hitPoints);
         public PlayerId? LivingUnitOwner(EntityId id) =>

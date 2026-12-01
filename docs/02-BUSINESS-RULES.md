@@ -66,7 +66,23 @@ at the head of the queue. The helicopter climbs for two seconds to 12 m
 before following its move order. Air routes follow straight segments inside
 the map bounds and visibility uses the elevated position. The helicopter
 serves as a scout. Aircraft combat and autonomous AI airfield construction
-are outside this milestone. Research is a separate milestone.
+are outside this milestone.
+
+## Workshop tooling
+
+A completed friendly research center can research Workshop tooling for
+200 credits and 15 seconds. The first accepted order reserves the cost.
+Each player has one instance of the technology across all their centers.
+Orders are processed in tick, player and sequence order. It increases
+engineer repair from six to seven HP per four ticks, or 30 to 35 HP/s,
+including repairs already underway.
+
+Combat resolves before research advances. If the active center is destroyed,
+even on the finishing tick, progress pauses at its previous value and the
+credits stay spent. Select another living friendly center and resume without
+paying again. The original purchase and the unlocked bonus belong to the
+player. The new bonus applies on the first repair pulse after completion,
+including a pulse on the completion tick.
 
 In the depot, the human builds on the west side and the AI has an east-side
 construction zone. The center lane, capture sectors, roadblock and map

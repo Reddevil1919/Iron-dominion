@@ -62,9 +62,17 @@ internal sealed class BattlefieldFeedback
             "no_repair_position" => "No reachable position to repair that tank.",
             "unit_cannot_attack" => "Engineers repair friendly tanks.",
             "actor_destroyed" => "That unit or building was destroyed.",
-            "insufficient_credits" => "Not enough credits for that unit.",
+            "insufficient_credits" => "Not enough credits.",
+            "invalid_research_center" => "Choose a living friendly research center.",
+            "research_in_progress" => "Workshop tooling is already being researched.",
+            "research_acquired" => "Workshop tooling is already acquired.",
             _ => "That order is unavailable."
         };
+        ShowNotice(message, tick);
+    }
+
+    public void ShowNotice(string message, long tick)
+    {
         HudStyle.SetText(_message, message);
         _notice.Visible = true;
         _noticeUntil = tick + NoticeTicks;

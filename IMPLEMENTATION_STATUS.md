@@ -853,6 +853,20 @@ was recorded in Godot 4.6.3 .NET Compatibility on Linux using Mesa
 llvmpipe. GitHub Actions reported a billing lock before starting the
 .NET, Godot and Windows export jobs for PR #44.
 
+## Workshop tooling research
+
+A completed friendly research center shows Workshop tooling, its cost,
+its repair bonus and its progress. The fixed-tick simulation charges 200
+credits for the first accepted order and completes it after 15 seconds.
+One technology state per player applies the bonus to every engineer,
+including ongoing repairs, increasing the rate from 30 to 35 HP/s.
+
+Combat resolves before research progress. Destroying the assigned center
+pauses research and keeps the credits spent. The notification and the
+panel explain the pause. A living friendly center resumes at no cost.
+Format 6 preserves pending commands and active, paused and acquired
+research. Matching older save formats remain loadable.
+
 ## Next
 
 RTS-020 remains in the backlog.
