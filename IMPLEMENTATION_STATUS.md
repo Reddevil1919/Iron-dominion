@@ -867,6 +867,11 @@ panel explain the pause. A living friendly center resumes at no cost.
 Format 6 preserves pending commands and active, paused and acquired
 research. Matching older save formats remain loadable.
 
+The Release build passed with zero warnings or errors. All 173 xUnit
+tests and 20 Godot headless scenarios passed. The new scenario verifies
+the panel at 960 × 540. GitHub Actions reported a billing lock before
+starting the .NET, Godot and Windows export jobs for PR #45.
+
 ## Next
 
 RTS-020 remains in the backlog.
