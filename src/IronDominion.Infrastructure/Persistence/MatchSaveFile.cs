@@ -7,7 +7,7 @@ namespace IronDominion.Infrastructure.Persistence;
 
 public sealed class MatchSaveFile(string path, string battlefield, GameConfiguration configuration)
 {
-    private const int CurrentSchemaVersion = 6;
+    private const int CurrentSchemaVersion = 7;
     private const int MaximumBytes = 8 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -102,7 +102,7 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
 
             var saved = root.Deserialize<Document<T>>(number == 3 ? Format3Json : Json)
                 ?? throw new InvalidDataException("The save file is empty.");
-            // Format 6 adds match research state without changing the configuration document.
+            // Formats 6 and 7 add research and factory dispatch state without changing the configuration document.
             var expectedHash = number >= 5 ? _configurationHash : LegacyConfigurationHash(configuration, number);
             if (saved.Battlefield != battlefield || saved.ConfigurationVersion != configuration.SchemaVersion
                 || saved.ConfigurationHash != expectedHash)

@@ -20,7 +20,7 @@ public readonly record struct UnitCheckpoint(EntityId Id, PlayerId Owner, UnitKi
 
 public readonly record struct RouteCheckpoint(bool AttackMove, ImmutableArray<SimVector> Waypoints);
 public readonly record struct BuildingCheckpoint(EntityId Id, int HitPoints, ImmutableArray<TrainingOrder> Queue,
-    BuildingPlacement? Placement = null);
+    BuildingPlacement? Placement = null, long? LastTankSpawnTick = null);
 public readonly record struct PlayerCheckpoint(PlayerId Id, int Credits, long IncomeRemainder);
 public readonly record struct CommandSequence(PlayerId Player, long Sequence);
 

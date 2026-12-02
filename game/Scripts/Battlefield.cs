@@ -315,6 +315,7 @@ public partial class Battlefield : Node3D
             _unitSelection.RefreshSelection();
 
         UpdateConstructionSites(session.World, fog);
+        UpdateBuildingProduction(session.World);
         _constructionMenu?.Update(events);
         _productionPanel?.Update(session.World);
         _sectorBoard?.Update(session.World, fog.CanSeeGround);
@@ -406,7 +407,10 @@ public partial class Battlefield : Node3D
             var travelled = view.ApplyPosition(new Vector3(position.X, world.UnitAltitude(view.Id), position.Z),
                 Engine.PhysicsTicksPerSecond);
             if (view.Kind.IsAirborne())
+            {
+                view.UpdateRotors(world.Tick, Engine.PhysicsTicksPerSecond);
                 continue;
+            }
             if (view.Kind.UsesCover())
             {
                 if (view.Kind == UnitKind.EngineerSquad)

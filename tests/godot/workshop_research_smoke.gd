@@ -44,7 +44,7 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 	await _menu("SaveButton")
 	var active := _document()
-	assert(active.schemaVersion == 6)
+	assert(active.schemaVersion == 7)
 	var simulation: Dictionary = active.state.session.simulation
 	var paid: Dictionary = simulation.workshopResearch[0]
 	var saved_count := int(paid.remainingTicks)
