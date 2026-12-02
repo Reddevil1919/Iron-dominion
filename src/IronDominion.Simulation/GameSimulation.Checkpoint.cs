@@ -84,7 +84,7 @@ public sealed partial class GameSimulation
             Require(definition?.Construction is not null && players.Contains(placement.Owner),
                 "Invalid constructed building kind or owner.");
             built.Add(new Building(building.Id, placement.Owner, placement.Position, placement.Kind, definition!.MaxHp,
-                BuildingConstruction.ProductionExit(placement, definition), placement));
+                placement.ProductionExit(definition.Construction!), placement));
         }
         var kinds = configuration.Units.Select(definition => definition.Kind).ToHashSet();
         foreach (var unit in saved.Units)

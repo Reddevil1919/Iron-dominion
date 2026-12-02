@@ -6,68 +6,6 @@ internal static class BattlefieldArt
 {
     private static readonly Basis AlongZ = new(Vector3.Right, Mathf.Pi / 2f);
 
-    public static Mesh Building(bool headquarters, Color identification, bool local, bool relayRoof)
-    {
-        var mesh = new ArtMesh();
-        var wall = local ? "898e7d" : "9b8c74";
-        var roof = local ? "505c51" : "65574b";
-
-        mesh.Box(new(0f, 0.22f, 0f), new(10.9f, 0.44f, 8.9f), "696c62");
-        mesh.Box(new(0f, 1.92f, 0f), new(10.4f, 3.4f, 8.4f), wall);
-        mesh.Box(new(0f, 3.68f, 0f), new(10.9f, 0.32f, 8.9f), "73766c");
-        mesh.Box(new(0f, 3.86f, 0f), new(10.58f, 0.14f, 8.58f), roof);
-        var windowHeight = headquarters ? 2.41f : 2.81f;
-        for (var x = -4; x <= 4; x += 2)
-        {
-            mesh.Box(new(x, windowHeight, 4.24f), new(1.32f, 0.74f, 0.09f), "414e51");
-            mesh.Box(new(x, windowHeight - 0.20f, 4.31f), new(1.26f, 0.15f, 0.10f), "89978f");
-            mesh.Box(new(x, windowHeight, -4.24f), new(1.32f, 0.74f, 0.09f), "414e51");
-        }
-
-        for (var side = -1; side <= 1; side += 2)
-        {
-            mesh.Box(new(side * 5.16f, 1.82f, 0f), new(0.14f, 1.55f, 2.52f), "484b40");
-            mesh.Box(new(side * 5.25f, 3.10f, 0f), new(0.10f, 0.34f, 6.44f), identification);
-            mesh.Box(new(0f, 3.17f, side * 4.20f), new(9.8f, 0.24f, 0.07f), "555c50");
-        }
-
-        if (headquarters)
-        {
-            mesh.Box(new(-0.9f, 4.28f, -0.52f), new(6.32f, 0.80f, 4.80f), "676d61");
-            mesh.Box(new(-0.9f, 4.74f, -0.52f), new(6.54f, 0.24f, 5.04f), roof);
-            mesh.Box(new(-0.88f, 4.885f, 0.70f), new(3.64f, 0.05f, 0.75f), identification);
-            mesh.Cylinder(new(-2.21f, 5.08f, -1.33f), new(0.66f, 0.40f, 0.66f), new Color("535a52"));
-            mesh.Cylinder(new(-2.21f, 5.57f, -1.33f), new(0.12f, 1.31f, 0.12f), new Color("a0a395"));
-            mesh.Box(new(-2.21f, 5.67f, -1.33f), new(0.86f, 0.08f, 0.11f), "b3b5a5");
-            mesh.Ellipsoid(new(3.63f, 4.40f, -1.84f), new(1.26f, 0.98f, 1.26f), "b2b4a6");
-            mesh.Box(new(2.80f, 4.15f, 2.2f), new(3.3f, 0.40f, 0.87f), "414640");
-        }
-        else
-        {
-            for (var z = -3; z <= 3; z++)
-                mesh.Box(new(0f, 4.03f + (3 - Mathf.Abs(z)) * 0.16f, z), new(10.56f, 0.49f, 1.04f), roof);
-            mesh.Box(new(0f, 4.78f, 0f), new(6.44f, 0.12f, 0.55f), identification);
-            DepotDetails.AddWorkshop(mesh);
-        }
-
-        if (relayRoof)
-        {
-            AddRelayMast(mesh);
-            DepotDetails.AddRelayPower(mesh);
-        }
-        return mesh.Build();
-    }
-
-    private static void AddRelayMast(ArtMesh mesh)
-    {
-        mesh.Box(new Vector3(2.5f, 4.75f, -0.18f), new Vector3(1.42f, 0.24f, 0.96f), "6b6d63");
-        mesh.Box(new Vector3(2.5f, 5.27f, -0.18f), new Vector3(0.22f, 1.25f, 0.20f), "545c57");
-        for (var panel = -1; panel <= 1; panel++)
-            mesh.Box(new Vector3(2.5f + panel * 0.35f, 5.67f, -0.27f), new Vector3(0.22f, 0.48f, 0.16f),
-                new Color("9a9d8c"), new Basis(Vector3.Up, panel * 0.39f));
-        mesh.Box(new Vector3(2.50f, 5.61f, -0.24f), new Vector3(0.83f, 0.10f, 0.10f), "6f7668");
-    }
-
     public static void Decorate(Node3D battlefield, ShaderMaterial surface)
     {
         var roadblock = battlefield.GetNode<MeshInstance3D>("Roadblock/Mesh");

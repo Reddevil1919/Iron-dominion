@@ -90,8 +90,9 @@ public partial class Battlefield
             }
 
             body.GetNode<MeshInstance3D>("Base").MaterialOverride = null;
-            var maxHp = ((Building)map.Find(building.Id)!).HitPoints;
-            var bar = new HealthBar(body, maxHp, 7.3f, 0.115f);
+            var initial = (Building)map.Find(building.Id)!;
+            body.GetNode<MeshInstance3D>("ProductionApron").Visible = initial.ProductionExit.HasValue;
+            var bar = new HealthBar(body, initial.HitPoints, BuildingBarHeight(initial.Kind), 0.115f);
             _healthBars.Add(building.Id, bar);
             bar.SetHitPoints(building.HitPoints);
         }
@@ -119,10 +120,13 @@ public partial class Battlefield
         bar.QueueFree();
     }
 
+    private static float BuildingBarHeight(BuildingKind kind) => ConstructionModels.Height(kind) + 1.2f;
+
     private static void ShowBuildingRuin(StaticBody3D building)
     {
         var ruin = new StandardMaterial3D { AlbedoColor = new Color("505862") };
         building.GetNode<MeshInstance3D>("Base").MaterialOverride = ruin;
+        building.GetNode<MeshInstance3D>("ProductionApron").Hide();
     }
 
     private sealed record BattlefieldCheckpoint(SessionCheckpoint Session, CommanderCheckpoint? Enemy, byte[] Explored);

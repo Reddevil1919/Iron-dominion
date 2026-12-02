@@ -32,5 +32,33 @@ public readonly record struct ConstructionBounds
 public sealed record ConstructionLayout(ConstructionBounds Bounds,
     ImmutableDictionary<PlayerId, ConstructionBounds> Zones, ImmutableArray<ConstructionBounds> Obstacles, float UnitClearance = 0);
 
-public sealed record BuildingPlacement(PlayerId Owner, BuildingKind Kind, SimVector Position, int QuarterTurns);
+public sealed record BuildingPlacement(PlayerId Owner, BuildingKind Kind, SimVector Position, int QuarterTurns)
+{
+    public SimVector? ProductionExit(ConstructionDefinition plan)
+    {
+        if (Kind == BuildingKind.Airport)
+        {
+            const float padOffset = 2f;
+            var position = Position;
+            return QuarterTurns switch
+            {
+                0 => new SimVector(position.X + padOffset, position.Z),
+                1 => new SimVector(position.X, position.Z - padOffset),
+                2 => new SimVector(position.X - padOffset, position.Z),
+                _ => new SimVector(position.X, position.Z + padOffset)
+            };
+        }
+        if (Kind is not (BuildingKind.Barracks or BuildingKind.TankFactory))
+            return null;
+        var distance = plan.Depth / 2f + 5f;
+        return QuarterTurns switch
+        {
+            0 => new SimVector(Position.X, Position.Z + distance),
+            1 => new SimVector(Position.X + distance, Position.Z),
+            2 => new SimVector(Position.X, Position.Z - distance),
+            _ => new SimVector(Position.X - distance, Position.Z)
+        };
+    }
+}
+
 public sealed record ConstructionSite(BuildingPlacement Placement, int RemainingTicks);

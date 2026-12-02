@@ -209,3 +209,25 @@ Forward+ uses the same lighting and adds screen-space ambient occlusion
 and localized volumetric haze around the apron and treeline. The haze is
 an atmospheric effect. Actor and terrain visibility still come from the
 existing fog-of-war mask. Compatibility is the default Windows renderer.
+
+## Depot building kit
+
+The headquarters uses a stepped command room, wraparound observation
+windows and roof communications. The barracks has two accommodation
+modules facing a shared path. The western barracks retains the relay
+mast and solar panels. The tank factory uses a wide shutter, clerestory
+and marked vehicle apron. The airport combines a low flight pad with
+an offset control booth. The research center uses a glazed entrance,
+asymmetric plant room and rooftop intake fans.
+
+The models share the depot's steel, painted trim, concrete and wear
+shader. Roof seams, door ribs, flashings and fan grilles give the close
+view depth. Restrained faction strips leave the building profiles easy
+to read at tactical zoom. The placement preview uses the same meshes.
+
+The structure stays inside its placement footprint. Ground aprons are
+paint and paving, extending from the facade to the production position
+without adding collision. The H is centered on the aircraft spawn.
+Preplaced barracks and legacy tank-producing headquarters use their
+authored exit markers. The comparison board uses the same two fixed
+orthographic zooms, view direction and building positions for both versions.

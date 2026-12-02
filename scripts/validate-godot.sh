@@ -16,8 +16,9 @@ construction_test_data=$(mktemp -d)
 legacy_production_data=$(mktemp -d)
 flight_data=$(mktemp -d)
 workshop_data=$(mktemp -d)
+building_art_data=$(mktemp -d)
 ai_loop_data=$(mktemp -d)
-trap 'rm -f "$log"; rm -rf "$save_test_data" "$repair_test_data" "$construction_test_data" "$legacy_production_data" "$flight_data" "$workshop_data" "$ai_loop_data"' EXIT
+trap 'rm -f "$log"; rm -rf "$save_test_data" "$repair_test_data" "$construction_test_data" "$legacy_production_data" "$flight_data" "$workshop_data" "$building_art_data" "$ai_loop_data"' EXIT
 
 run_godot() {
     "$godot" --headless --path "$repo_root/game" "$@" 2>&1 | tee "$log"
@@ -73,3 +74,5 @@ XDG_DATA_HOME="$flight_data" run_smoke_test recon_helicopter_smoke.gd 'Recon hel
 XDG_DATA_HOME="$workshop_data" run_smoke_test workshop_research_smoke.gd 'Workshop research smoke checks passed.' 4200
 
 XDG_DATA_HOME="$ai_loop_data" run_smoke_test ai_production_loop_smoke.gd 'AI production loop smoke checks passed.' 9500 active
+
+XDG_DATA_HOME="$building_art_data" run_smoke_test depot_buildings_smoke.gd 'Depot building art smoke checks passed.'

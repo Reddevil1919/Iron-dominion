@@ -6,6 +6,7 @@ namespace IronDominion.Game;
 
 public partial class Battlefield
 {
+    private readonly DepotBuildingArt _buildingArt = new();
     private readonly Dictionary<BuildingPlacement, Node3D> _siteViews = new();
     private readonly HashSet<EntityId> _constructedBuildings = [];
     private readonly Dictionary<EntityId, BuildingPlacement> _startingFactories = new();
@@ -93,13 +94,11 @@ public partial class Battlefield
         var orange = new BuildingPlacement(Opponent, definition.Kind, new SimVector(49, -39), 2);
         _startingFactories.Add(new EntityId(14), blue);
         _startingFactories.Add(new EntityId(15), orange);
-        var exitOffset = definition.Construction!.Depth / 2 + BattlefieldNavigation.UnitClearance;
         return _startingFactories.Select(entry =>
         {
             var (id, placement) = entry;
-            var direction = placement.QuarterTurns == 0 ? 1 : -1;
-            var exit = new SimVector(placement.Position.X, placement.Position.Z + direction * exitOffset);
-            return new Building(id, placement.Owner, placement.Position, definition.Kind, definition.MaxHp, exit);
+            return new Building(id, placement.Owner, placement.Position, definition.Kind, definition.MaxHp,
+                placement.ProductionExit(definition.Construction!));
         }).ToArray();
     }
 
@@ -120,12 +119,13 @@ public partial class Battlefield
             Name = name ?? $"Building{id.Value}", Position = ConstructionPosition(placement),
             Rotation = new Vector3(0, placement.QuarterTurns * Mathf.Pi / 2, 0), CollisionLayer = 6
         };
-        var mesh = new MeshInstance3D { Name = "Base", Mesh = new BoxMesh { Size = new Vector3(plan.Width, 0.22f, plan.Depth) },
-            Position = Vector3.Up * 0.11f, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("6b746e") } };
-        body.AddChild(mesh);
-        ConstructionModels.AddSuperstructure(body, definition,
-            new StandardMaterial3D { AlbedoColor = new Color("747d70"), Roughness = 0.92f }, _teamMaterials[placement.Owner]);
+        body.AddChild(new MeshInstance3D
+        {
+            Name = "Base", Mesh = _buildingArt.Model(placement.Kind, plan, _teamMaterials[placement.Owner].AlbedoColor)
+        });
         var hasPad = placement.Kind == BuildingKind.Airport;
+        if (!hasPad && DepotBuildingArt.LocalProductionExit(placement.Kind, plan) is { } exit)
+            body.AddChild(_buildingArt.Apron(plan.Depth, exit.Z, ApronWidth(placement.Kind, plan.Width)));
         var baseHeight = hasPad ? 0.28f : height;
         body.AddChild(new CollisionShape3D { Name = "Collision", Position = Vector3.Up * baseHeight / 2,
             Shape = new BoxShape3D { Size = new Vector3(plan.Width, baseHeight, plan.Depth) } });
@@ -137,10 +137,13 @@ public partial class Battlefield
         _buildings.Add(id, body);
         if (placement.Owner == Opponent)
             _enemyBuildings.Add(body, id);
-        var bar = new HealthBar(body, definition.MaxHp, height + 1.2f, 0.115f);
+        var bar = new HealthBar(body, definition.MaxHp, BuildingBarHeight(placement.Kind), 0.115f);
         bar.SetHitPoints(hitPoints);
         _healthBars.Add(id, bar);
     }
+
+    private static float ApronWidth(BuildingKind kind, float width) =>
+        width * (kind == BuildingKind.Barracks ? 0.27f : 0.55f);
 
     private bool RemoveConstructedBuilding(EntityId id)
     {
