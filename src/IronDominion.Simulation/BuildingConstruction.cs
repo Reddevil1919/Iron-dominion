@@ -50,7 +50,7 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
         // An exit located right on the clearance boundary is still walkable.
         var margin = MathF.Max(0, layout.UnitClearance - 0.001f);
         var buildings = world.Buildings.Where(building => combat.Health[building.Id] > 0);
-        var newExit = ProductionExit(placement, definition);
+        var newExit = placement.ProductionExit(spec);
         if (newExit is { } egress && !layout.Bounds.Contains(egress))
             return new(false, "invalid_building_location");
 
@@ -61,7 +61,7 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
                 || building.ProductionExit is { } exit
                 && area.Contains(exit, building.Kind == BuildingKind.Airport ? 0 : margin))
             || Sites.Any(site => TryFootprint(site.Placement, _definitions[site.Placement.Kind].Construction!, out var reserved)
-                && Blocks(reserved) || ProductionExit(site.Placement, _definitions[site.Placement.Kind]) is { } exit
+                && Blocks(reserved) || site.Placement.ProductionExit(_definitions[site.Placement.Kind].Construction!) is { } exit
                 && area.Contains(exit, site.Placement.Kind == BuildingKind.Airport ? 0 : margin))
             || movement.Positions.Any(entry => world.Find(entry.Key) is Unit unit && !unit.Kind.IsAirborne()
                 && area.Contains(entry.Value, layout.UnitClearance)))
@@ -116,7 +116,7 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
             }
 
             var definition = _definitions[site.Placement.Kind];
-            var building = world.SpawnBuilding(site.Placement, definition.MaxHp, ProductionExit(site.Placement, definition));
+            var building = world.SpawnBuilding(site.Placement, definition.MaxHp, site.Placement.ProductionExit(definition.Construction!));
             combat.Register(building);
             events.Add(new BuildingCompleted(tick, building));
         }
@@ -183,31 +183,5 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
             return false;
         area = new ConstructionBounds(new SimVector(minX, minZ), new SimVector(maxX, maxZ));
         return true;
-    }
-
-    public static SimVector? ProductionExit(BuildingPlacement placement, BuildingDefinition definition)
-    {
-        if (placement.Kind == BuildingKind.Airport)
-        {
-            const float padOffset = 2f;
-            var position = placement.Position;
-            return placement.QuarterTurns switch
-            {
-                0 => new SimVector(position.X + padOffset, position.Z),
-                1 => new SimVector(position.X, position.Z - padOffset),
-                2 => new SimVector(position.X - padOffset, position.Z),
-                _ => new SimVector(position.X, position.Z + padOffset)
-            };
-        }
-        if (placement.Kind is not (BuildingKind.Barracks or BuildingKind.TankFactory))
-            return null;
-        var distance = definition.Construction!.Depth / 2f + 5f;
-        return placement.QuarterTurns switch
-        {
-            0 => new SimVector(placement.Position.X, placement.Position.Z + distance),
-            1 => new SimVector(placement.Position.X + distance, placement.Position.Z),
-            2 => new SimVector(placement.Position.X, placement.Position.Z - distance),
-            _ => new SimVector(placement.Position.X - distance, placement.Position.Z)
-        };
     }
 }

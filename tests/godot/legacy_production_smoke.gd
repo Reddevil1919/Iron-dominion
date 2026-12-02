@@ -34,6 +34,8 @@ func _run() -> void:
 	assert(not current_scene.has_node("OrangeTankFactory"))
 	await _menu("ResumeButton")
 	var hq := current_scene.get_node("BlueHQ") as Node3D
+	assert(hq.get_node("ProductionApron").visible and hq.get_node("ProductionApron").global_position.is_equal_approx(
+		hq.get_node("ProductionExit").global_position), "The legacy HQ retains its tank exit marking")
 	await _click(root.get_camera_3d().unproject_position(hq.global_position + Vector3.UP * 3))
 	var panel := current_scene.get_node("SelectionLayer/ProductionPanel") as Control
 	var tank := panel.find_child("TrainTank", true, false) as Button

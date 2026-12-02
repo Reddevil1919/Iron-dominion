@@ -900,6 +900,26 @@ GitHub Actions reported a billing lock before starting PR #46 checks,
 including the native Windows run. The archive was verified on Linux.
 The branch includes the research commits from the open PR #45.
 
+## Depot building art
+
+The five original depot models cover the headquarters, barracks, tank
+factory, airport and research center. Each batches its surfaces into a
+single mesh and uses the existing depot palette and weathering. Placed
+buildings, starting buildings and placement previews share the kit.
+Ground aprons mark the actual spawn positions and the helipad is
+centered on the aircraft spawn. Decorative paving sits outside some
+footprints without adding collision. Building dimensions, production
+rules and the checkpoint format are unchanged.
+
+Release restore, build, all 176 xUnit tests and all 22 headless Godot
+scenarios passed locally. The building-art scenario checks the starting
+roster and all five restored models, including their footprint and
+rotated production markings. The before-and-after board was captured in
+Godot 4.6.3 .NET on Linux with Compatibility and Mesa llvmpipe. Hardware
+rendering and Windows graphics were outside this visual validation.
+GitHub Actions reported a billing lock before the .NET and Godot jobs
+could start on PR #47.
+
 ## Next
 
 RTS-020 remains in the backlog.

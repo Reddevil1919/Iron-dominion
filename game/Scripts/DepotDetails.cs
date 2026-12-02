@@ -81,46 +81,6 @@ internal static class DepotDetails
         mesh.Box(site + new Vector3(-0.12f, 0.62f, 0.551f), new Vector3(0.26f, 0.13f, 0.018f), "cdc3a0");
     }
 
-    public static void AddWorkshop(ArtMesh mesh)
-    {
-        for (var x = -3; x <= 3; x += 3)
-        {
-            mesh.Box(new(x, 1.25f, 4.25f), new(1.93f, 2.18f, 0.13f), "3f4844");
-            mesh.Box(new(x, 1.26f, 4.33f), new(1.62f, 1.98f, 0.09f), "626963");
-            for (var rib = 0; rib < 9; rib++)
-                mesh.Box(new(x, 0.37f + rib * 0.20f, 4.38f), new(1.59f, 0.037f, 0.034f), "4e564f");
-            mesh.Box(new(x, 2.37f, 4.32f), new(1.91f, 0.15f, 0.20f), "8f9382");
-            mesh.Box(new(x - 1.02f, 0.63f, 4.37f), new(0.17f, 0.99f, 0.20f), "aa925b");
-            mesh.Box(new(x + 1.04f, 1.31f, 4.27f), new(0.25f, 0.32f, 0.17f), "626e66");
-        }
-
-        mesh.Box(new(3.45f, 4.53f, 1.73f), new(2.45f, 0.13f, 1.27f), "75786c");
-        mesh.Box(new(3.45f, 4.79f, 1.73f), new(2.11f, 0.43f, 0.97f), "919589");
-        foreach (var x in new[] { 2.94f, 3.96f })
-        {
-            mesh.Cylinder(new(x, 5.015f, 1.73f), new(0.70f, 0.065f, 0.70f), Iron);
-            for (var grille = -2; grille <= 2; grille++)
-                mesh.Box(new(x + grille * 0.115f, 5.052f, 1.73f), new(0.042f, 0.024f, 0.50f), "81857a");
-        }
-    }
-
-    public static void AddRelayPower(ArtMesh mesh)
-    {
-        var face = new Basis(Vector3.Right, -0.19f);
-        for (var panel = 0; panel < 3; panel++)
-        {
-            var x = -4.12f + panel * 1.36f;
-            var center = new Vector3(x, 4.93f, -0.82f);
-            mesh.Box(center - Vector3.Up * 0.16f, new(1.05f, 0.37f, 0.68f), "545b57");
-            mesh.Box(center, new(1.27f, 0.10f, 1.55f), new Color("8a978f"), face);
-            mesh.Box(center + face * new Vector3(0f, 0.054f, 0f), new(1.17f, 0.027f, 1.44f), new Color("394f59"), face);
-            for (var cell = -2; cell <= 2; cell++)
-                mesh.Box(center + face * new Vector3(0f, 0.073f, cell * 0.24f),
-                    new(1.15f, 0.012f, 0.025f), new Color("68848a"), face);
-        }
-        mesh.Box(new(0.89f, 4.83f, -0.82f), new(0.73f, 0.47f, 0.65f), "7a8277");
-    }
-
     public static void AddGateBooth(ArtMesh mesh, float x)
     {
         var booth = new Vector3(x, 0f, -Mathf.Sign(x) * 6.22f);

@@ -107,6 +107,8 @@ public partial class Battlefield : Node3D
             var roster = legacyRoster.Select(actor => actor is Building { Kind: BuildingKind.Headquarters } hq
                 ? new Building(hq.Id, hq.Owner!.Value, hq.Position, hq.Kind, hq.HitPoints) : actor);
             world = new WorldEntities(roster.Concat(factories), legacyMap.CoverZones, layout);
+            _buildings[blueHq.Id].GetNode<MeshInstance3D>("ProductionApron").Hide();
+            _buildings[orangeHq.Id].GetNode<MeshInstance3D>("ProductionApron").Hide();
         }
         var navigation = new BattlefieldNavigation(_navigationRegion, groundCollision,
             _buildings.Values.Select(body => body.GetNode<CollisionShape3D>("Collision")).Append(roadblock).ToArray());
@@ -177,7 +179,7 @@ public partial class Battlefield : Node3D
         if (benchmark is null)
         {
             var constructionMenu = new ConstructionMenu { Name = "ConstructionMenu" };
-            constructionMenu.Initialize(canvas, this, configuration, LocalPlayer, _constructionGround,
+            constructionMenu.Initialize(canvas, this, configuration, LocalPlayer, _constructionGround, _buildingArt,
                 () => _session!, () =>
                 {
                     _unitSelection.CancelConstructionInput();
@@ -205,14 +207,28 @@ public partial class Battlefield : Node3D
     private Building AddBuilding(EntityId id, PlayerId owner, BuildingDefinition definition, string path)
     {
         var body = GetNode<StaticBody3D>(path);
-        var exit = body.GetNode<Marker3D>("ProductionExit").GlobalPosition;
+        var marker = body.GetNode<Marker3D>("ProductionExit");
+        var exit = marker.GlobalPosition;
+        var front = Mathf.Atan2(marker.Position.X, marker.Position.Z);
+        var footprint = ((BoxShape3D)body.GetNode<CollisionShape3D>("Collision").Shape).Size;
+        var sideFacing = Mathf.Abs(marker.Position.X) > Mathf.Abs(marker.Position.Z);
+        var plan = definition.Construction! with
+        {
+            Width = sideFacing ? footprint.Z : footprint.X,
+            Depth = sideFacing ? footprint.X : footprint.Z
+        };
         _buildings.Add(id, body);
-        body.GetNode<MeshInstance3D>("Base").Mesh = BattlefieldArt.Building(
-            definition.Kind == BuildingKind.Headquarters, _teamMaterials[owner].AlbedoColor, owner == LocalPlayer,
+        var mesh = body.GetNode<MeshInstance3D>("Base");
+        mesh.Mesh = _buildingArt.Model(definition.Kind, plan, _teamMaterials[owner].AlbedoColor,
             body.GetMeta("relay_roof", false).AsBool());
+        mesh.Rotation = Vector3.Up * front;
+        var apron = _buildingArt.Apron(plan.Depth, marker.Position.Length(), ApronWidth(definition.Kind, plan.Width));
+        apron.Position = new Vector3(marker.Position.X, 0, marker.Position.Z);
+        apron.Rotation = mesh.Rotation;
+        body.AddChild(apron);
         if (owner == Opponent)
             _enemyBuildings.Add(body, id);
-        _healthBars.Add(id, new HealthBar(body, definition.MaxHp, 7.3f, 0.115f));
+        _healthBars.Add(id, new HealthBar(body, definition.MaxHp, BuildingBarHeight(definition.Kind), 0.115f));
         return new Building(id, owner, new SimVector(body.GlobalPosition.X, body.GlobalPosition.Z),
             definition.Kind, definition.MaxHp, new SimVector(exit.X, exit.Z));
     }

@@ -15,6 +15,7 @@ internal partial class ConstructionMenu : Node
     private float _ground;
     private BuildingDefinition? _selected;
     private Node3D _preview = null!;
+    private DepotBuildingArt _art = null!;
     private StandardMaterial3D _fill = null!;
     private StandardMaterial3D _edge = null!;
     private int _turns;
@@ -22,12 +23,13 @@ internal partial class ConstructionMenu : Node
     private Button _toggle = null!;
 
     public void Initialize(Node canvas, Node3D battlefield, GameConfiguration configuration, PlayerId player,
-        float ground, Func<GameSession> session, Action beginPlacement)
+        float ground, DepotBuildingArt art, Func<GameSession> session, Action beginPlacement)
     {
         _session = session;
         _beginPlacement = beginPlacement;
         _player = player;
         _ground = ground;
+        _art = art;
 
         _toggle = new Button { Name = "ConstructionButton", Text = "Construction  [B]" };
         HudStyle.StyleButton(_toggle);
@@ -184,7 +186,11 @@ internal partial class ConstructionMenu : Node
             ConstructionModels.Box(_preview, new Vector3(0, 0.08f, side * z), new Vector3(plan.Width, 0.08f, 0.18f), _edge);
             ConstructionModels.Box(_preview, new Vector3(side * x, 0.08f, 0), new Vector3(0.18f, 0.08f, plan.Depth), _edge);
         }
-        ConstructionModels.AddSuperstructure(_preview, definition, _fill);
+        _preview.AddChild(new MeshInstance3D
+        {
+            Name = "BuildingGhost", Mesh = _art.Model(definition.Kind, plan, Colors.White), MaterialOverride = _fill,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
         RefreshPreview(GetViewport().GetMousePosition());
     }
 

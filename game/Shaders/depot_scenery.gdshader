@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_disabled;
 #include "res://Shaders/depot_palette.gdshaderinc"
 
+uniform bool use_ground_visibility = true;
 uniform sampler2D visibility_mask : filter_linear, repeat_disable;
 uniform vec2 floor_origin;
 uniform vec2 floor_size;
@@ -19,16 +20,19 @@ float ground_visibility(vec2 point) {
 
 void fragment() {
     vec2 site = world_position.xz;
-    float visibility = ground_visibility(site);
-    if (all(greaterThanEqual(site, freight_yard.xy)) && all(lessThanEqual(site, freight_yard.zw))) {
-        // The central collider occludes its own interior cells. Nearby visible ground lights the static yard.
-        vec2 cell = floor_size / vec2(textureSize(visibility_mask, 0));
-        vec2 west = freight_yard.xy - cell;
-        vec2 east = freight_yard.zw + cell;
-        visibility = max(visibility, ground_visibility(vec2(west.x, site.y)));
-        visibility = max(visibility, ground_visibility(vec2(east.x, site.y)));
-        visibility = max(visibility, ground_visibility(vec2(site.x, west.y)));
-        visibility = max(visibility, ground_visibility(vec2(site.x, east.y)));
+    float visibility = 1.0;
+    if (use_ground_visibility) {
+        visibility = ground_visibility(site);
+        if (all(greaterThanEqual(site, freight_yard.xy)) && all(lessThanEqual(site, freight_yard.zw))) {
+            // The central collider occludes its own interior cells. Nearby visible ground lights the static yard.
+            vec2 cell = floor_size / vec2(textureSize(visibility_mask, 0));
+            vec2 west = freight_yard.xy - cell;
+            vec2 east = freight_yard.zw + cell;
+            visibility = max(visibility, ground_visibility(vec2(west.x, site.y)));
+            visibility = max(visibility, ground_visibility(vec2(east.x, site.y)));
+            visibility = max(visibility, ground_visibility(vec2(site.x, west.y)));
+            visibility = max(visibility, ground_visibility(vec2(site.x, east.y)));
+        }
     }
     vec3 paint = COLOR.rgb;
     float wear = 1.0 - COLOR.a;
