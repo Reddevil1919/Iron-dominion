@@ -20,9 +20,16 @@ internal sealed class UnitProduction(
     public ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>> Queues { get; private set; } =
         ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>>.Empty;
 
-    public void Restore(ImmutableArray<BuildingCheckpoint> buildings) =>
+    public ImmutableDictionary<EntityId, long> FactorySpawnTicks { get; private set; } =
+        ImmutableDictionary<EntityId, long>.Empty;
+
+    public void Restore(ImmutableArray<BuildingCheckpoint> buildings)
+    {
         Queues = buildings.Where(building => !building.Queue.IsEmpty)
             .ToImmutableDictionary(building => building.Id, building => building.Queue.ToImmutableList());
+        FactorySpawnTicks = buildings.Where(building => building.LastTankSpawnTick.HasValue)
+            .ToImmutableDictionary(building => building.Id, building => building.LastTankSpawnTick!.Value);
+    }
 
     public CommandResult Enqueue(TrainUnitCommand command)
     {
@@ -41,6 +48,9 @@ internal sealed class UnitProduction(
 
     public void Advance(long tick, List<IGameEvent> events)
     {
+        foreach (var loss in events.OfType<EntityDestroyed>())
+            FactorySpawnTicks = FactorySpawnTicks.Remove(loss.Entity);
+
         foreach (var id in Queues.Keys.OrderBy(id => id.Value).ToArray())
         {
             var producer = (Building)world.Find(id)!;
@@ -70,6 +80,8 @@ internal sealed class UnitProduction(
             movement.Register(unit);
             combat.Register(unit);
             events.Add(new UnitSpawned(tick, unit));
+            if (producer.Kind == BuildingKind.TankFactory)
+                FactorySpawnTicks = FactorySpawnTicks.SetItem(producer.Id, tick);
             Queues = queue.Count == 1
                 ? Queues.Remove(producer.Id)
                 : Queues.SetItem(producer.Id, queue.RemoveAt(0));

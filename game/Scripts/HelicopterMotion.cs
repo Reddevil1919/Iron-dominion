@@ -46,16 +46,24 @@ internal sealed class HelicopterMotion
         Box(_tailRotor, Vector3.Zero, new Vector3(0.09f, 0.14f, 1.34f), frame);
     }
 
-    public void Update(float delta, float altitude, float speed)
+    public void UpdateRotors(double seconds)
     {
-        var lift = Mathf.Clamp(altitude / UnitCruiseHeight, 0f, 1f);
-        _rotor.RotateY(delta * Mathf.Lerp(12f, 25f, lift));
-        _tailRotor.RotateX(delta * 34f);
+        const double spinUp = 0.9;
+        const double initialRate = 8;
+        const double flightRate = 26;
+        var ramp = Math.Min(spinUp, seconds);
+        // Integrate the spin-up curve from the launch tick so a load restores the blade position.
+        var phase = initialRate * ramp + (flightRate - initialRate) * ramp * ramp / (2 * spinUp)
+            + flightRate * (seconds - ramp);
+        _rotor.Rotation = Vector3.Up * (float)(phase % Math.Tau);
+        _tailRotor.Rotation = Vector3.Right * (float)(phase * 1.35 % Math.Tau);
+    }
+
+    public void UpdateTilt(float delta, float speed)
+    {
         var tilt = Mathf.Clamp(speed * -0.012f, -0.18f, 0);
         _airframe.Rotation = Vector3.Right * Mathf.Lerp(_airframe.Rotation.X, tilt, 1f - Mathf.Exp(-5f * delta));
     }
-
-    private const float UnitCruiseHeight = IronDominion.Domain.Unit.CruiseAltitude;
 
     private static StandardMaterial3D Surface(string color, float metallic, float roughness = 0.65f) =>
         new() { AlbedoColor = new Color(color), Metallic = metallic, Roughness = roughness };

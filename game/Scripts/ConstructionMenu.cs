@@ -191,6 +191,13 @@ internal partial class ConstructionMenu : Node
             Name = "BuildingGhost", Mesh = _art.Model(definition.Kind, plan, Colors.White), MaterialOverride = _fill,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
+        if (definition.Kind == BuildingKind.TankFactory)
+        {
+            var shutter = _art.FactoryShutter(plan);
+            shutter.MaterialOverride = _fill;
+            shutter.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            _preview.AddChild(shutter);
+        }
         RefreshPreview(GetViewport().GetMousePosition());
     }
 
