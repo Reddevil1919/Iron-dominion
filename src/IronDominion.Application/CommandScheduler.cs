@@ -55,6 +55,10 @@ public sealed class CommandScheduler
         long? executeAtTick = null) =>
         Schedule(player, executeAtTick, (tick, sequence) => new RepairCommand(player, tick, sequence, engineers, target));
 
+    public ResearchWorkshopCommand ScheduleWorkshopResearch(PlayerId player, EntityId center,
+        long? executeAtTick = null) =>
+        Schedule(player, executeAtTick, (tick, sequence) => new ResearchWorkshopCommand(player, tick, sequence, center));
+
     internal ImmutableArray<CommandSequence> Capture() => _lastSequences.OrderBy(item => item.Key.Value)
         .Select(item => new CommandSequence(item.Key, item.Value)).ToImmutableArray();
 

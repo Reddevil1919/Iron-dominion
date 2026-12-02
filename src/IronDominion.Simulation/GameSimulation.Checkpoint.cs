@@ -24,7 +24,7 @@ public sealed partial class GameSimulation
         var used = _scheduledSequences.OrderBy(item => item.Player.Value).ThenBy(item => item.Sequence)
             .Select(item => new CommandSequence(item.Player, item.Sequence)).ToImmutableArray();
         return new SimulationCheckpoint(World.Tick, World.Result, units, buildings, World.Sectors.ToImmutableArray(),
-            economy.Capture(), pending, used, World.ConstructionSites);
+            economy.Capture(), pending, used, World.ConstructionSites, _research!.Capture());
     }
 
     public static GameSimulation Restore(WorldEntities map, GameConfiguration configuration,
@@ -45,6 +45,7 @@ public sealed partial class GameSimulation
         simulation._sectorControl!.Restore(sectors);
         simulation._economy!.Restore(saved.Players, simulation._combat.Health, sectors);
         simulation._production!.Restore(saved.Buildings);
+        simulation._research!.Restore(saved.WorkshopResearch ?? []);
         Require((saved.Tick == 0 ? MatchResult.Running : simulation.ResolveMatchResult()) == saved.Result, "Saved match result disagrees with headquarters health.");
         simulation.World = simulation.Snapshot(saved.Tick, saved.Result);
         simulation.RestoreOrders(saved);

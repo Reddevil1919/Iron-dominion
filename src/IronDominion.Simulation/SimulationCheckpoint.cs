@@ -7,7 +7,8 @@ public sealed record SimulationCheckpoint(long Tick, MatchResult Result,
     ImmutableArray<UnitCheckpoint> Units, ImmutableArray<BuildingCheckpoint> Buildings,
     ImmutableArray<SectorState> Sectors, ImmutableArray<PlayerCheckpoint> Players,
     ImmutableArray<CommandCheckpoint> Pending, ImmutableArray<CommandSequence> UsedSequences,
-    ImmutableArray<ConstructionSite>? ConstructionSites = null);
+    ImmutableArray<ConstructionSite>? ConstructionSites = null,
+    ImmutableArray<WorkshopResearchState>? WorkshopResearch = null);
 
 public readonly record struct UnitCheckpoint(EntityId Id, PlayerId Owner, UnitKind Kind,
     SimVector SpawnPosition, int StartingHitPoints, int HitPoints, SimVector? Position, RouteCheckpoint? Route,
@@ -31,7 +32,8 @@ public enum SavedOrderKind
     Attack = 3,
     Train = 4,
     Build = 5,
-    Repair = 6
+    Repair = 6,
+    ResearchWorkshop = 7
 }
 
 public readonly record struct CommandCheckpoint(PlayerId Player, long Tick, long Sequence, SavedOrderKind Kind,
@@ -58,6 +60,7 @@ public readonly record struct CommandCheckpoint(PlayerId Player, long Tick, long
                 BuildingKind = build.Kind, QuarterTurns = build.QuarterTurns
             },
             RepairCommand repair => order with { Kind = SavedOrderKind.Repair, Units = repair.Units, Target = repair.Target },
+            ResearchWorkshopCommand research => order with { Kind = SavedOrderKind.ResearchWorkshop, Target = research.Center },
             TrainUnitCommand train => order with
             {
                 Kind = SavedOrderKind.Train, Target = train.Producer, TrainingKind = train.Kind
@@ -74,6 +77,7 @@ public readonly record struct CommandCheckpoint(PlayerId Player, long Tick, long
         SavedOrderKind.Attack => new AttackCommand(Player, Tick, Sequence, Units, Target),
         SavedOrderKind.Build => new BuildCommand(Player, Tick, Sequence, Target, BuildingKind, Destination, QuarterTurns),
         SavedOrderKind.Repair => new RepairCommand(Player, Tick, Sequence, Units, Target),
+        SavedOrderKind.ResearchWorkshop => new ResearchWorkshopCommand(Player, Tick, Sequence, Target),
         SavedOrderKind.Train => new TrainUnitCommand(Player, Tick, Sequence, Target, TrainingKind),
         _ => throw new InvalidDataException("Unknown saved order type.")
     };

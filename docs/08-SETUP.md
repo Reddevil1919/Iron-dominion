@@ -185,6 +185,11 @@ to train a recon helicopter for 180 credits. It lifts from the painted H.
 Select it and right-click to fly over ground obstacles and reveal terrain.
 Move it away from the pad to clear the next takeoff.
 
+Select a completed research center to start Workshop tooling. It costs
+200 credits and raises engineer repair from 30 to 35 HP/s after 15 seconds.
+If the center is destroyed, select another and use Resume to continue
+from the saved progress without paying again.
+
 Each living HQ earns 5 credits per second. To capture one of the three
 marked sectors, move an infantry squad inside its ring and hold it for
 10 seconds uncontested. Tanks can fight in the area. Living infantry
@@ -216,9 +221,9 @@ resume, save, load, restart or quit. **Save match** replaces the local
 slot. **Load saved match** restores the saved tick and leaves the game
 paused so you can inspect it before clicking **Resume**. Loading resets
 selection and control groups. The result screen can load the slot, start
-a new match or quit. Format 5 saves preserve an aircraft's launch tick
-and route alongside the airport queue. Matching saves in formats 1 through
-4 can still be loaded.
+a new match or quit. Format 6 saves preserve research alongside aircraft
+flight and airport queues. Matching saves in formats 1 through 5 can
+still be loaded.
 
 The local slot is `user://match-save.json`. Godot resolves this path in the
 application data directory for the signed-in system user. On Windows it is

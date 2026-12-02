@@ -177,6 +177,15 @@ records a newly explored cell. The simulation test covers production by
 both factions, a blocked pad, a rejected out-of-bounds order, elevated
 contacts and the continuation of a saved flight and queue.
 
+## Workshop research
+
+The simulation tests cover simultaneous starts at two centers, ownership,
+a repair already underway, and destruction on the final research tick.
+Checkpoints cover pending, active, paused and acquired research. The
+Godot scenario builds a research center, reloads its progress, destroys
+it in combat, checks the pause message, and resumes at a second center.
+It reloads the acquired upgrade and checks the completed panel at 960 × 540.
+
 ## Manual smoke checklist
 Launch match; camera pan/zoom; select single/group; move around obstacle; fight; capture sector; produce infantry and tank; AI captures/attacks; destroy HQ; pause/restart; exit without errors.
 

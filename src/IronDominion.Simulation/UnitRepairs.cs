@@ -3,7 +3,8 @@ using IronDominion.Domain;
 
 namespace IronDominion.Simulation;
 
-internal sealed class UnitRepairs(WorldEntities world, UnitMovement movement, UnitCombat combat, ILineOfSightService sight)
+internal sealed class UnitRepairs(WorldEntities world, UnitMovement movement, UnitCombat combat, ILineOfSightService sight,
+    WorkshopResearch research)
 {
     private const float WorkingDistance = 4.65f;
     private const float MinimumDistance = 3.6f;
@@ -74,7 +75,10 @@ internal sealed class UnitRepairs(WorldEntities world, UnitMovement movement, Un
             {
                 if (!InWorkingPosition(movement.Positions[engineer], movement.Positions[tank.Id], tank.Id))
                     continue;
-                var restored = combat.RestoreTankHealth(tank, HitPointsPerPulse);
+                var hitPoints = HitPointsPerPulse;
+                if (research.IsAcquired(tank.Owner!.Value))
+                    hitPoints += WorkshopTechnology.RepairBonusPerPulse;
+                var restored = combat.RestoreTankHealth(tank, hitPoints);
                 if (restored > 0)
                     events.Add(new TankRepaired(tick, engineer, tank.Id, restored, combat.Health[tank.Id]));
             }
