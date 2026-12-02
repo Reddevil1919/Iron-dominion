@@ -888,6 +888,18 @@ checkpoints. It exercises rebuilding, continued production after
 reload and the last-completed-headquarters victory rule. The Windows
 package includes a short player walkthrough in its README.
 
+The Release build passed without warnings or errors. All 176 xUnit
+tests and 21 Godot headless scenarios passed. The golden timeline digest
+was updated for the new AI moves. Both replay arrival orders and all
+three save points match the new timeline, including victory at tick 855.
+
+The `f5bc5da` Windows x64 build was exported from Linux with Godot 4.6.3
+.NET and the self-contained .NET 10.0.15 runtime. The ZIP integrity,
+SHA-256, executable architecture and package contents passed verification.
+GitHub Actions reported a billing lock before starting PR #46 checks,
+including the native Windows run. The archive was verified on Linux.
+The branch includes the research commits from the open PR #45.
+
 ## Next
 
 RTS-020 remains in the backlog.
