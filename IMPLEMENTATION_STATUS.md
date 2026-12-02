@@ -914,9 +914,11 @@ rules and the checkpoint format are unchanged.
 Release restore, build, all 176 xUnit tests and all 22 headless Godot
 scenarios passed locally. The building-art scenario checks the starting
 roster and all five restored models, including their footprint and
-rotated production markings. The before-and-after board was captured in Godot 4.6.3 .NET
-on Linux with Compatibility and Mesa llvmpipe. Hardware rendering and
-Windows graphics were outside this visual validation.
+rotated production markings. The before-and-after board was captured in
+Godot 4.6.3 .NET on Linux with Compatibility and Mesa llvmpipe. Hardware
+rendering and Windows graphics were outside this visual validation.
+GitHub Actions reported a billing lock before the .NET and Godot jobs
+could start on PR #47.
 
 ## Next
 
