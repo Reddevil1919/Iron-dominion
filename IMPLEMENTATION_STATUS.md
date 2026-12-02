@@ -872,6 +872,22 @@ tests and 20 Godot headless scenarios passed. The new scenario verifies
 the panel at 960 × 540. GitHub Actions reported a billing lock before
 starting the .NET, Godot and Windows export jobs for PR #45.
 
+## Construction and production loop
+
+The opponent maintains a usable barracks and tank factory, in that
+order. It reserves its own credits through normal build and training
+commands and moves friendly units clear of occupied production exits.
+Ground producer placements check exit walkability and new footprints
+preserve existing exit clearance. AI planning uses live sites, queues
+and routes, so it needs no additional checkpoint fields.
+
+The active AI scenario plays a new opening with both factions producing
+and the player building and researching. The restored scenario stages
+the factory loss, a blocked exit and the last engagement from saved
+checkpoints. It exercises rebuilding, continued production after
+reload and the last-completed-headquarters victory rule. The Windows
+package includes a short player walkthrough in its README.
+
 ## Next
 
 RTS-020 remains in the backlog.

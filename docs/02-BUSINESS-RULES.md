@@ -90,4 +90,18 @@ margin stay clear. Placement also preserves five meters of clearance from
 live units. An accepted site blocks movement immediately. The simulation
 recalculates active routes to their original destinations and stops units
 whose routes are blocked with no detour. Destroying a completed building
-reopens its footprint for subsequent orders.
+reopens its footprint for subsequent orders. New ground producers need
+a walkable exit. Building footprints must leave navigation clearance
+around sites and completed ground production exits.
+
+## Opponent production loop
+
+The orange commander first keeps a usable barracks and then a usable
+tank factory. It saves credits for the missing producer, selects a legal
+site and submits one ordinary build order. Existing sites count toward
+that priority. It spends its remaining budget on ordinary training
+orders and keeps at most one training queue active per unit type.
+Friendly units inside the production clearance receive reachable move
+orders before tactical orders can send them back. The same rules apply
+after a load. The commander reads sites, routes and queues from the
+current match state.

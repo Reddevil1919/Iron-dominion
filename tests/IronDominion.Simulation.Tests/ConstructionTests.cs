@@ -59,6 +59,30 @@ public sealed class ConstructionTests
     }
 
     [Fact]
+    public void RejectsAProducerWhoseExitCannotBeReached()
+    {
+        var terrain = new Terrain { Unwalkable = new SimVector(-12, 8) };
+        var match = Match(terrain);
+        match.Schedule(new BuildCommand(Blue, 1, 1, BlueHq, BuildingKind.Barracks, Site));
+        var order = Assert.Single(match.Tick().OfType<CommandProcessed>());
+        Assert.Equal("production_exit_unreachable", order.Result.RejectionCode);
+        Assert.Empty(match.World.ConstructionSites);
+        Assert.Equal(500, match.World.Credits(Blue));
+    }
+
+    [Fact]
+    public void ANewFootprintCannotIntrudeOnAReservedProductionExitClearance()
+    {
+        var match = Match(new Terrain(), clearance: 4);
+        match.Schedule(new BuildCommand(Blue, 1, 1, BlueHq, BuildingKind.Barracks, Site));
+        match.Schedule(new BuildCommand(Blue, 2, 2, BlueHq, BuildingKind.Headquarters, new SimVector(-12, 13)));
+        Assert.True(Assert.Single(match.Tick().OfType<CommandProcessed>()).Result.Accepted);
+        Assert.Equal("building_location_occupied",
+            Assert.Single(match.Tick().OfType<CommandProcessed>()).Result.RejectionCode);
+        Assert.Single(match.World.ConstructionSites);
+    }
+
+    [Fact]
     public void CompletedReserveMaintainsVictoryConditionAndDoesNotDoubleIncome()
     {
         var terrain = new Terrain();
@@ -92,14 +116,14 @@ public sealed class ConstructionTests
         Assert.Equal(MatchResult.PlayerTwoWon, match.World.Result);
     }
 
-    private static GameSimulation Match(Terrain terrain, int budget = 500) => new(
+    private static GameSimulation Match(Terrain terrain, int budget = 500, float clearance = 0) => new(
         new WorldEntities([
             new Building(BlueHq, Blue, new SimVector(-30, 0), BuildingKind.Headquarters, 20),
             new Building(OrangeHq, Orange, new SimVector(30, 0), BuildingKind.Headquarters, 20),
             new Unit(new EntityId(3), Orange, new SimVector(0, 20), UnitKind.Tank, 600)
         ], construction: new ConstructionLayout(Rect(-40, -25, 40, 25),
             ImmutableDictionary<PlayerId, ConstructionBounds>.Empty.Add(Blue, Rect(-40, -25, 0, 25))
-                .Add(Orange, Rect(0, -25, 40, 25)), [Rect(-22, 10, -18, 14)])),
+                .Add(Orange, Rect(0, -25, 40, 25)), [Rect(-22, 10, -18, 14)], clearance)),
         new GameConfiguration(1, 20, budget, 5, 0, 10, 6, 0.7m,
             [new(UnitKind.InfantrySquad, 400, 100, 2, 4, 12, 10, 20), new(UnitKind.Tank, 600, 100, 2, 3, 80, 45, 1)],
             [new(BuildingKind.Headquarters, 100, new(100, 3, 4, 4)), new(BuildingKind.Barracks, 700, new(100, 3, 4, 6)),
@@ -112,7 +136,9 @@ public sealed class ConstructionTests
     private sealed class Terrain : INavigationService, ILineOfSightService
     {
         public EntityId? Target { get; set; }
-        public IReadOnlyList<SimVector> FindPath(SimVector start, SimVector destination, int movementMask) => [destination];
+        public SimVector? Unwalkable { get; set; }
+        public IReadOnlyList<SimVector> FindPath(SimVector start, SimVector destination, int movementMask) =>
+            destination == Unwalkable ? [] : [destination];
         public bool HasLineOfSight(SimVector origin, SimVector target, EntityId targetId) => targetId == Target;
     }
 }

@@ -12,7 +12,6 @@ internal sealed class UnitProduction(
     PlayerEconomy economy)
 {
     private const int GroundMask = 1;
-    private const float SpawnSeparationSquared = 9.5f * 9.5f;
     private static readonly CommandResult Accepted = new(true, null);
 
     private readonly Dictionary<UnitKind, UnitDefinition> _definitions =
@@ -84,9 +83,7 @@ internal sealed class UnitProduction(
         {
             if (world.Find(id) is Unit unit && unit.Kind.IsAirborne() != airborne)
                 continue;
-            var x = position.X - exit.X;
-            var z = position.Z - exit.Z;
-            if (combat.Health[id] > 0 && x * x + z * z < SpawnSeparationSquared)
+            if (combat.Health[id] > 0 && ProductionRules.IsInsideExit(exit, position))
                 return false;
         }
 

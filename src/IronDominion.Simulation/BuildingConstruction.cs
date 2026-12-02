@@ -47,6 +47,8 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
         if (!layout.Zones[order.Player].Contains(area))
             return new(false, "outside_construction_zone");
 
+        // An exit located right on the clearance boundary is still walkable.
+        var margin = MathF.Max(0, layout.UnitClearance - 0.001f);
         var buildings = world.Buildings.Where(building => combat.Health[building.Id] > 0);
         var newExit = ProductionExit(placement, definition);
         if (newExit is { } egress && !layout.Bounds.Contains(egress))
@@ -56,13 +58,19 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
             || newExit is { } exit && occupied.Contains(exit);
         if (layout.Obstacles.Any(Blocks)
             || buildings.Any(building => Footprint(building) is { } occupied && Blocks(occupied)
-                || building.ProductionExit is { } exit && area.Contains(exit))
+                || building.ProductionExit is { } exit
+                && area.Contains(exit, building.Kind == BuildingKind.Airport ? 0 : margin))
             || Sites.Any(site => TryFootprint(site.Placement, _definitions[site.Placement.Kind].Construction!, out var reserved)
                 && Blocks(reserved) || ProductionExit(site.Placement, _definitions[site.Placement.Kind]) is { } exit
-                && area.Contains(exit))
+                && area.Contains(exit, site.Placement.Kind == BuildingKind.Airport ? 0 : margin))
             || movement.Positions.Any(entry => world.Find(entry.Key) is Unit unit && !unit.Kind.IsAirborne()
                 && area.Contains(entry.Value, layout.UnitClearance)))
             return new(false, "building_location_occupied");
+
+        if ((order.Kind is BuildingKind.Barracks or BuildingKind.TankFactory) && newExit is { } groundExit
+            && (!layout.Bounds.Contains(groundExit, -layout.UnitClearance)
+                || movement.FindRoute(groundExit, groundExit) is null))
+            return new(false, "production_exit_unreachable");
 
         return new(true, null);
     }
