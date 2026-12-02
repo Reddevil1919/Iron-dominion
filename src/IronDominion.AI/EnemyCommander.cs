@@ -4,13 +4,16 @@ using IronDominion.Domain;
 
 namespace IronDominion.AI;
 
-public sealed class EnemyCommander(GameConfiguration configuration)
+public sealed partial class EnemyCommander(GameConfiguration configuration)
 {
     private const int DecisionInterval = 40;
     private const int AssaultForceSize = 4;
     private const float DefenseRadius = 18f;
     private readonly Dictionary<UnitKind, UnitDefinition> _definitions =
         configuration.Units.ToDictionary(unit => unit.Kind);
+    private readonly IReadOnlyDictionary<BuildingKind, ConstructionDefinition> _producerDefinitions =
+        configuration.Buildings.Where(building => building.Construction is not null)
+            .ToDictionary(building => building.Kind, building => building.Construction!);
     private readonly Dictionary<EntityId, Approach> _approaches = new();
     private (EntityId Unit, EntityId Sector)? _captureOrder;
     private EntityId? _scoutingSector;
@@ -51,22 +54,28 @@ public sealed class EnemyCommander(GameConfiguration configuration)
         if (!IsDecisionTick(world.Tick) || world.Player != commands.Player)
             return;
 
-        Produce(world, commands);
+        var producers = world.Buildings.Where(building => (building.Trains is UnitKind.InfantrySquad or UnitKind.Tank)
+            && building.Exit is { } exit && commands.IsGroundExitWalkable(exit)).ToArray();
+        var headquarters = world.Buildings.FirstOrDefault(building => building.Kind == BuildingKind.Headquarters);
+        if (!MaintainProducers(world, commands, headquarters, producers))
+            Produce(world, commands, producers);
+        var clearing = ClearProductionExits(world, commands, producers);
         var living = world.Units.Select(unit => unit.Id).ToHashSet();
         foreach (var unit in _approaches.Keys.Where(id => !living.Contains(id)).ToArray())
             _approaches.Remove(unit);
 
-        var headquarters = world.Buildings.FirstOrDefault(building => building.Kind == BuildingKind.Headquarters);
-        if (headquarters is not null && FindThreat(world, headquarters.Position) is { } threat)
+        var threat = headquarters is null ? null : FindThreat(world, headquarters.Position);
+        threat ??= producers.Select(producer => FindThreat(world, producer.Exit!.Value)).OfType<EnemyContact>().FirstOrDefault();
+        if (threat is not null)
         {
             _captureOrder = null;
-            foreach (var unit in world.Units)
+            foreach (var unit in world.Units.Where(unit => !clearing.Contains(unit.Id)))
                 Engage(unit, threat, commands);
             return;
         }
 
-        var capturing = CaptureNearest(world, commands);
-        var available = world.Units.Where(unit => unit.Id != capturing).ToArray();
+        var capturing = CaptureNearest(world, commands, clearing);
+        var available = world.Units.Where(unit => unit.Id != capturing && !clearing.Contains(unit.Id)).ToArray();
         if (world.Units.Length >= AssaultForceSize && available.Any(unit => unit.Kind == UnitKind.Tank))
         {
             var target = world.Contacts.FirstOrDefault(contact => contact.Kind == EnemyContactKind.Headquarters);
@@ -79,13 +88,10 @@ public sealed class EnemyCommander(GameConfiguration configuration)
             {
                 Scout(world, headquarters?.Position, available, commands);
             }
-            return;
         }
-
-        RallyAtSectors(world, available, commands);
     }
 
-    private void Produce(PlayerObservation world, PlayerCommands commands)
+    private void Produce(PlayerObservation world, PlayerCommands commands, FriendlyBuilding[] producers)
     {
         var budget = world.Credits;
         foreach (var kind in new[] { UnitKind.Tank, UnitKind.InfantrySquad })
@@ -95,8 +101,10 @@ public sealed class EnemyCommander(GameConfiguration configuration)
             if (budget < cost || world.Units.Count(unit => unit.Kind == kind) >= cap)
                 continue;
 
-            var producer = world.Buildings.FirstOrDefault(building =>
-                building.Trains == kind && building.Exit.HasValue && !building.IsTraining);
+            var producer = producers.Where(building => building.Trains == kind && !building.IsTraining)
+                .OrderBy(building => building.Kind == BuildingKind.Headquarters).FirstOrDefault();
+            if (producers.Any(building => building.Trains == kind && building.IsTraining))
+                continue;
             if (producer is null)
                 continue;
 
@@ -110,10 +118,10 @@ public sealed class EnemyCommander(GameConfiguration configuration)
             && DistanceSquared(position, contact.Position) <= DefenseRadius * DefenseRadius)
             .MinBy(contact => DistanceSquared(position, contact.Position));
 
-    private EntityId? CaptureNearest(PlayerObservation world, PlayerCommands commands)
+    private EntityId? CaptureNearest(PlayerObservation world, PlayerCommands commands, HashSet<EntityId> clearing)
     {
         var objective = (from unit in world.Units
-                         where unit.Kind == UnitKind.InfantrySquad
+                         where unit.Kind == UnitKind.InfantrySquad && !clearing.Contains(unit.Id)
                          from sector in world.Sectors
                          where sector.Owner is null
                          orderby DistanceSquared(unit.Position, sector.Position), unit.Id.Value, sector.Id.Value
@@ -183,22 +191,6 @@ public sealed class EnemyCommander(GameConfiguration configuration)
             var wasApproaching = _approaches.Remove(unit.Id);
             if ((changed || wasApproaching || !unit.IsMoving) && DistanceSquared(unit.Position, objective.Position) > 1f)
                 commands.Move(unit.Id, objective.Position);
-        }
-    }
-
-    private static void RallyAtSectors(PlayerObservation world, FriendlyUnit[] units, PlayerCommands commands)
-    {
-        if (world.Sectors.IsEmpty)
-            return;
-
-        foreach (var unit in units)
-        {
-            if (unit.IsMoving || !world.Buildings.Any(building =>
-                    building.Exit is { } exit && DistanceSquared(exit, unit.Position) <= 1f))
-                continue;
-
-            var site = world.Sectors.MinBy(sector => DistanceSquared(sector.Position, unit.Position));
-            commands.Move(unit.Id, site.Position);
         }
     }
 

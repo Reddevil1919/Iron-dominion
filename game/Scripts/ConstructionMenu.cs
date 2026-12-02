@@ -220,6 +220,7 @@ internal partial class ConstructionMenu : Node
         "insufficient_credits" => "Insufficient credits",
         "outside_construction_zone" => "Outside your construction zone",
         "invalid_building_location" => "Footprint or exit outside the map",
+        "production_exit_unreachable" => "No walkable production exit",
         "building_location_occupied" => "Space or access is occupied",
         "reserve_headquarters_limit" => "Reserve HQ already built or planned",
         "invalid_actor" or "actor_destroyed" => "Requires an operational HQ",

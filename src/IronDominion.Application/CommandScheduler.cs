@@ -6,13 +6,21 @@ namespace IronDominion.Application;
 
 public sealed class CommandScheduler
 {
-    private readonly IGameSimulation _simulation;
+    private readonly GameSimulation _simulation;
     private readonly Dictionary<PlayerId, long> _lastSequences = new();
 
-    internal CommandScheduler(IGameSimulation simulation)
+    internal CommandScheduler(GameSimulation simulation)
     {
         _simulation = simulation;
     }
+
+    internal bool CanGroundMove(PlayerId player, EntityId unit, SimVector destination) =>
+        _simulation.CanGroundMove(player, unit, destination);
+
+    internal bool IsGroundExitWalkable(SimVector exit) => _simulation.IsGroundExitWalkable(exit);
+
+    internal bool CanBuild(PlayerId player, EntityId headquarters, BuildingKind kind, SimVector position, int turns) =>
+        _simulation.CheckBuild(new BuildCommand(player, _simulation.World.Tick + 1, 1, headquarters, kind, position, turns)).Accepted;
 
     public PlayerCommands ForPlayer(PlayerId player) => new(this, player);
 

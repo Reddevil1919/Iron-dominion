@@ -186,6 +186,17 @@ Godot scenario builds a research center, reloads its progress, destroys
 it in combat, checks the pause message, and resumes at a second center.
 It reloads the acquired upgrade and checks the completed panel at 960 × 540.
 
+## Construction and production loop
+
+The active AI Godot scenario first plays a new match through human
+infantry production, research center construction and Workshop tooling,
+while the orange factory produces a tank. The restored portion uses
+saved fixtures to stage a vulnerable factory, an occupied barracks
+exit and the last engagement with two completed enemy headquarters.
+It verifies an actual combat loss, a single AI replacement, the queued
+squad leaving the blocked exit, a tank from the rebuilt factory after
+reload, and victory only after the surviving HQ falls.
+
 ## Manual smoke checklist
 Launch match; camera pan/zoom; select single/group; move around obstacle; fight; capture sector; produce infantry and tank; AI captures/attacks; destroy HQ; pause/restart; exit without errors.
 

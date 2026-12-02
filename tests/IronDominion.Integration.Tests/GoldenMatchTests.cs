@@ -16,9 +16,9 @@ public sealed class GoldenMatchTests(ITestOutputHelper output)
 {
     private const int Seed = 4126;
     private const int TickLimit = 1200;
-    private const string ExpectedDigest = "DD3E9A65A582A55322AEFA4A0B3C58E9EEF2B7F0A1FC2C5B03B5EF899B37819F";
+    private const string ExpectedDigest = "9E9B435E33DA9A41E2506F26CD8D0325A135B2BF0771F849B13E916BD95092C4";
     private static readonly GameConfiguration DefaultConfiguration = GameConfigurationLoader.LoadDefault();
-    // Retain the original fixture balance for the historical golden replay digest.
+    // Retain the original fixture balance while exercising the current commander.
     private static readonly GameConfiguration Configuration = new(DefaultConfiguration.SchemaVersion,
         DefaultConfiguration.TickRate, DefaultConfiguration.StartingCredits, DefaultConfiguration.HeadquartersIncomePerSecond,
         DefaultConfiguration.SectorIncomePerSecond, DefaultConfiguration.CaptureSeconds, DefaultConfiguration.CaptureRadiusMeters,

@@ -872,6 +872,34 @@ tests and 20 Godot headless scenarios passed. The new scenario verifies
 the panel at 960 × 540. GitHub Actions reported a billing lock before
 starting the .NET, Godot and Windows export jobs for PR #45.
 
+## Construction and production loop
+
+The opponent maintains a usable barracks and tank factory, in that
+order. It reserves its own credits through normal build and training
+commands and moves friendly units clear of occupied production exits.
+Ground producer placements check exit walkability and new footprints
+preserve existing exit clearance. AI planning uses live sites, queues
+and routes, so it needs no additional checkpoint fields.
+
+The active AI scenario plays a new opening with both factions producing
+and the player building and researching. The restored scenario stages
+the factory loss, a blocked exit and the last engagement from saved
+checkpoints. It exercises rebuilding, continued production after
+reload and the last-completed-headquarters victory rule. The Windows
+package includes a short player walkthrough in its README.
+
+The Release build passed without warnings or errors. All 176 xUnit
+tests and 21 Godot headless scenarios passed. The golden timeline digest
+was updated for the new AI moves. Both replay arrival orders and all
+three save points match the new timeline, including victory at tick 855.
+
+The `f5bc5da` Windows x64 build was exported from Linux with Godot 4.6.3
+.NET and the self-contained .NET 10.0.15 runtime. The ZIP integrity,
+SHA-256, executable architecture and package contents passed verification.
+GitHub Actions reported a billing lock before starting PR #46 checks,
+including the native Windows run. The archive was verified on Linux.
+The branch includes the research commits from the open PR #45.
+
 ## Next
 
 RTS-020 remains in the backlog.

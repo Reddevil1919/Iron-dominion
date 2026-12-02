@@ -17,4 +17,11 @@ public sealed class PlayerCommands
     public void Move(EntityId unit, SimVector destination) => _scheduler.ScheduleMove(Player, [unit], destination);
     public void Attack(EntityId unit, EntityId target) => _scheduler.ScheduleAttack(Player, [unit], target);
     public void Train(EntityId producer, UnitKind kind) => _scheduler.ScheduleTraining(Player, producer, kind);
+
+    public bool CanGroundMove(EntityId unit, SimVector destination) => _scheduler.CanGroundMove(Player, unit, destination);
+    public bool IsGroundExitWalkable(SimVector exit) => _scheduler.IsGroundExitWalkable(exit);
+    public bool CanBuild(EntityId headquarters, BuildingKind kind, SimVector position, int turns) =>
+        _scheduler.CanBuild(Player, headquarters, kind, position, turns);
+    public void Build(EntityId headquarters, BuildingKind kind, SimVector position, int turns) =>
+        _scheduler.ScheduleBuild(Player, headquarters, kind, position, turns);
 }

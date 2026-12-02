@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using IronDominion.AI;
 using IronDominion.Domain;
 using Xunit;
@@ -48,6 +49,34 @@ public sealed class EnemyCommanderTests
         Assert.Equal(expectedOrders, orders.Length);
         Assert.All(orders, order => Assert.True(order.Result.Accepted));
         Assert.Equal(expectedOrders == 0 ? credits : 0, match.Session.World.Credits(Orange));
+    }
+
+    [Fact]
+    public void ReplacesAnUnusableFactoryOnceBeforeBuyingReinforcements()
+    {
+        var bounds = new ConstructionBounds(new SimVector(-60, -60), new SimVector(60, 60));
+        var zone = new ConstructionBounds(new SimVector(0, -55), new SimVector(55, 55));
+        var layout = new ConstructionLayout(bounds,
+            ImmutableDictionary<PlayerId, ConstructionBounds>.Empty.Add(Orange, zone), []);
+        var blockedExit = new SimVector(44, -35);
+        var match = new Match(450, [
+            Headquarters(OrangeHeadquarters, Orange, 16),
+            new Building(OrangeBarracks, Orange, new SimVector(30, 27), BuildingKind.Barracks, 700, new SimVector(44, 27)),
+            new Building(new EntityId(20), Orange, new SimVector(30, -35), BuildingKind.TankFactory, 1000, blockedExit)
+        ], navigation: new Navigation { Blocked = blockedExit }, layout: layout);
+
+        var order = Assert.Single(match.Advance(41));
+        Assert.True(order.Result.Accepted);
+        var build = Assert.IsType<BuildCommand>(order.Command);
+        Assert.Equal(BuildingKind.TankFactory, build.Kind);
+        Assert.Equal(OrangeHeadquarters, build.Headquarters);
+        Assert.Equal(0, match.Session.World.Credits(Orange));
+        Assert.Single(match.Session.World.ConstructionSites);
+        Assert.Empty(match.Advance(40));
+        Assert.Single(match.Session.World.ConstructionSites);
+        match.Advance(40);
+        Assert.Contains(match.Session.Observe(Orange).Buildings,
+            building => building.Kind == BuildingKind.TankFactory && building.Exit != blockedExit);
     }
 
     [Fact]
@@ -190,14 +219,17 @@ public sealed class EnemyCommanderTests
         private readonly EnemyCommander _commander;
         private readonly PlayerCommands _orders;
 
-        public Match(int credits, WorldEntity[] entities, Sight? sight = null, Navigation? navigation = null)
+        public Match(int credits, WorldEntity[] entities, Sight? sight = null, Navigation? navigation = null,
+            ConstructionLayout? layout = null)
         {
             var configuration = new GameConfiguration(
                 1, 20, credits, 0, 0, 1, 6, 0.7m,
                 [new(UnitKind.InfantrySquad, 400, 100, 160, 4, 12, 10, 20),
                     new(UnitKind.Tank, 600, 500, 400, 3, 16, 45, 40)],
-                [new(BuildingKind.Headquarters, 1500), new(BuildingKind.Barracks, 700)]);
-            Session = new GameSession(new WorldEntities(entities), configuration, navigation ?? new Navigation(),
+                [new(BuildingKind.Headquarters, 1500, new(650, 100, 11, 9)),
+                    new(BuildingKind.Barracks, 700, new(250, 80, 11, 9)),
+                    new(BuildingKind.TankFactory, 1000, new(450, 80, 14, 10))]);
+            Session = new GameSession(new WorldEntities(entities, construction: layout), configuration, navigation ?? new Navigation(),
                 sight ?? new Sight());
             _orders = Session.Commands.ForPlayer(Orange);
             _commander = new EnemyCommander(configuration);

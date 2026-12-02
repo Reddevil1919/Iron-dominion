@@ -81,6 +81,13 @@ public sealed partial class GameSimulation : IGameSimulation
     public CommandResult BuildAvailability(PlayerId player, EntityId? headquarters, BuildingKind kind) =>
         _construction?.Availability(player, headquarters, kind) ?? new(false, "construction_unavailable");
 
+    public bool CanGroundMove(PlayerId player, EntityId id, SimVector destination) =>
+        _movement is { } movement && World.LivingUnitOwner(id) == player
+        && _entities.Find(id) is Unit unit && !unit.Kind.IsAirborne()
+        && movement.CanOccupy(unit, destination) && movement.FindRoute(movement.Positions[id], destination) is not null;
+
+    public bool IsGroundExitWalkable(SimVector exit) => _movement?.FindRoute(exit, exit) is not null;
+
     public CommandResult CheckBuild(BuildCommand order) =>
         _construction?.Check(order) ?? new(false, "construction_unavailable");
 
@@ -98,7 +105,8 @@ public sealed partial class GameSimulation : IGameSimulation
             {
                 World.TryGetUnitPosition(unit.Id, out var position);
                 return new FriendlyUnit(unit.Id, unit.Kind, position, _movement?.IsMoving(unit.Id) == true,
-                    unit.AltitudeAt(World.Tick), _unitDefinitions.GetValueOrDefault(unit.Kind)?.VisionRangeMeters);
+                    unit.AltitudeAt(World.Tick), _unitDefinitions.GetValueOrDefault(unit.Kind)?.VisionRangeMeters,
+                    _movement?.RouteDestination(unit.Id));
             }).ToImmutableArray();
         var buildings = _entities.Buildings.Where(building => building.Owner == player
                 && World.TryGetHitPoints(building.Id, out var hp) && hp > 0)
@@ -111,7 +119,11 @@ public sealed partial class GameSimulation : IGameSimulation
             : [];
         var sectors = World.Sectors.Select(sector => new SectorSite(sector.Id, sector.Position, sector.Owner))
             .ToImmutableArray();
-        return new PlayerObservation(World.Tick, player, World.Credits(player), units, buildings, contacts, sectors);
+        var zone = _entities.Construction?.Zones.TryGetValue(player, out var bounds) == true
+            ? (ConstructionBounds?)bounds : null;
+        var pending = World.ConstructionSites.Where(site => site.Placement.Owner == player)
+            .Select(site => site.Placement.Kind).ToImmutableArray();
+        return new PlayerObservation(World.Tick, player, World.Credits(player), units, buildings, contacts, sectors, zone, pending);
     }
 
     public void Schedule(GameCommand command)

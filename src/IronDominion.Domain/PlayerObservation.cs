@@ -4,10 +4,11 @@ namespace IronDominion.Domain;
 
 public sealed record PlayerObservation(long Tick, PlayerId Player, int Credits,
     ImmutableArray<FriendlyUnit> Units, ImmutableArray<FriendlyBuilding> Buildings,
-    ImmutableArray<EnemyContact> Contacts, ImmutableArray<SectorSite> Sectors);
+    ImmutableArray<EnemyContact> Contacts, ImmutableArray<SectorSite> Sectors,
+    ConstructionBounds? ConstructionZone = null, ImmutableArray<BuildingKind> PendingConstruction = default);
 
 public readonly record struct FriendlyUnit(EntityId Id, UnitKind Kind, SimVector Position, bool IsMoving,
-    float Altitude = 0, float? VisionRangeMeters = null);
+    float Altitude = 0, float? VisionRangeMeters = null, SimVector? Destination = null);
 public sealed record FriendlyBuilding(EntityId Id, BuildingKind Kind, SimVector Position,
     UnitKind? Trains, SimVector? Exit, bool IsTraining);
 public enum EnemyContactKind { Unit, Headquarters, Barracks, Structure, Aircraft }

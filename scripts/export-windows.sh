@@ -82,7 +82,18 @@ IronDominion.exe --rendering-method forward_plus --rendering-driver vulkan
 
 Left-click or drag to select. Right-click the ground to move, or a visible
 enemy to attack. Arrow keys or WASD pan the map, and the mouse wheel zooms.
-Escape opens the pause menu. Destroy the orange headquarters to win.
+Escape opens the pause menu.
+
+Parcours de test
+1. Cliquez sur la caserne bleue et commandez Infantry. Déplacez
+   l'escouade hors de la sortie pour laisser passer les suivantes.
+2. Appuyez sur B et placez un Research center. Cliquez sur le centre
+   achevé et lancez Workshop tooling lorsque vous avez 200 crédits.
+3. Appuyez sur Échap, choisissez Save match puis Load saved match.
+   Reprenez la partie et vérifiez que la recherche continue.
+4. Recrutez des renforts à la caserne ou à l'usine. Détruisez le dernier
+   QG orange achevé pour afficher Victory. Si l'IA perd un producteur,
+   surveillez son chantier de remplacement quand elle a assez de crédits.
 
 See BUILD.txt for the source commit and LICENCES for runtime notices.
 INSTRUCTIONS
