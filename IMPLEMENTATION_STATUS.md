@@ -934,8 +934,10 @@ Format 7 adds the last successful factory dispatch tick. Matching
 older saves load with the shutter closed. Tests exercise restoring
 the structural phase, a blocked queue, a partially open shutter and
 the rotor phase during takeoff. The Release build, 177 xUnit tests
-and 23 Godot headless scenarios passed locally. The capture uses Godot
-4.6.3 .NET Compatibility on Linux with Mesa llvmpipe.
+and 23 Godot headless scenarios passed locally. The three-sequence
+video uses Godot 4.6.3 .NET Compatibility on Linux with Mesa llvmpipe.
+GitHub Actions reported a billing lock before the .NET, Godot and
+Windows jobs could start on PR #48.
 
 ## Next
 
