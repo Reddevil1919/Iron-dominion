@@ -937,7 +937,8 @@ The Release build, 176 xUnit tests and 22 headless Godot scenarios
 passed locally. Targeted Godot checks cover movement, turning, cover,
 suppression recovery, and repair including a paused restore. Captures
 were rendered with Godot 4.6.3 .NET Compatibility and Mesa llvmpipe
-on Linux.
+on Linux. GitHub Actions reported a billing lock before the .NET,
+Godot and Windows jobs could start on PR #49.
 
 ## Next
 
