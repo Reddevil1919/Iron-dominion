@@ -115,3 +115,50 @@ Start-Process -FilePath .\IronDominion.exe -Wait -ArgumentList @(
     '50', '30', 'forward-50.json'
 )
 ```
+
+## Depot ground finishes milestone
+
+The Release export runs the same depot workload in both renderers.
+The fixed tactical camera looks at (-9, 0, 1) from an offset of
+(36, 74, 64) with an orthographic size of 89 m. The benchmark runs
+on Debian 13 in X11 with an Intel Xeon Platinum 8573C and a quota of
+two logical CPUs. Both renderers use Mesa software rasterization
+with two worker threads and no hardware GPU. Compatibility uses
+OpenGL llvmpipe and Forward+ uses Vulkan Lavapipe. Godot is 4.6.3
+.NET and the viewport is 960 × 540.
+
+Each run warms up for 40 ticks and measures ticks 41 through 140.
+The scenario counts 50 or 100 selectable units including the support
+units. The depot includes the additional completed buildings and
+three active queues at the barracks, factory and airport. The scout
+flies and the engineer repairs the same damaged tank throughout the
+sample. The scenario uses normal orders. The existing benchmark
+reports the wall interval between drawn frames and the CPU time
+spent inside each fixed simulation tick.
+
+The same commands can be run from the Linux Release export directory.
+Use `gl_compatibility` with `opengl3` or `forward_plus` with `vulkan`
+and use a distinct report path for each run.
+
+```sh
+./IronDominion.x86_64 --resolution 960x540 --disable-vsync --audio-driver Dummy \
+  --rendering-method gl_compatibility --rendering-driver opengl3 \
+  -- --benchmark 50 5 "$PWD/depot-compatibility-50-1.json" --depot-milestone
+```
+
+| Units | Renderer | Run | Frames | FPS | Frame p95 (ms) | Simulation p50 (ms) | Simulation p95 (ms) |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 50 | Compatibility | 1 | 17 | 3.50 | 407.2 | 0.36 | 0.99 |
+| 50 | Compatibility | 2 | 16 | 3.27 | 445.7 | 0.32 | 0.90 |
+| 50 | Forward+ | 1 | 13 | 0.73 | 4210.5 | 0.39 | 0.82 |
+| 50 | Forward+ | 2 | 13 | 1.63 | 1096.4 | 0.40 | 1.09 |
+| 100 | Compatibility | 1 | 13 | 1.47 | 1133.7 | 0.89 | 2.02 |
+| 100 | Compatibility | 2 | 13 | 1.59 | 1078.2 | 0.86 | 2.06 |
+| 100 | Forward+ | 1 | 13 | 1.12 | 1374.9 | 0.88 | 2.38 |
+| 100 | Forward+ | 2 | 13 | 1.23 | 1188.5 | 0.95 | 1.77 |
+
+The measured FPS and frame duration describe the cloud software
+renderer. They do not represent native Windows or GPU performance.
+Forward+ has few frame samples in this fixed-tick window and its p95
+is sensitive to individual slow frames. The matched board used
+1000 × 562 captures from the same paused checkpoint.

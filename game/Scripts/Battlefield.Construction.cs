@@ -123,6 +123,7 @@ public partial class Battlefield
         {
             Name = "Base", Mesh = _buildingArt.Model(placement.Kind, plan, _teamMaterials[placement.Owner].AlbedoColor)
         });
+        body.AddChild(_buildingArt.Foundation(plan));
         var hasPad = placement.Kind == BuildingKind.Airport;
         if (!hasPad && DepotBuildingArt.LocalProductionExit(placement.Kind, plan) is { } exit)
             body.AddChild(_buildingArt.Apron(plan.Depth, exit.Z, ApronWidth(placement.Kind, plan.Width)));
