@@ -115,6 +115,8 @@ public partial class UnitView : StaticBody3D
         _repairTick = tick;
     }
 
+    internal bool TorchAt(Vector3 contact) => _infantry?.TorchAt(contact) == true;
+
     internal SurfaceImpact WeldContact(MeshInstance3D armor, double tick)
     {
         var direction = armor.GlobalPosition - GlobalPosition;
@@ -192,8 +194,17 @@ public partial class UnitView : StaticBody3D
     {
         _covered = covered;
         _suppressed = suppressed;
-        if (snapPose)
-            _infantry?.SetRestingStance(covered, suppressed);
+        if (snapPose && _infantry is { } infantry)
+        {
+            Vector3? weld = _repairArmor is { } armor ? WeldContact(armor, _repairTick).Point : null;
+            if (weld is { } contact)
+            {
+                _movementHeading = Heading(contact - GlobalPosition);
+                _model.Rotation = Vector3.Up * _movementHeading;
+                _model.ResetPhysicsInterpolation();
+            }
+            infantry.SetRestingStance(covered, suppressed, weld);
+        }
         if (_coverIndicator is not { } indicator)
             return;
 
