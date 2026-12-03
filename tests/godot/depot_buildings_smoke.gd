@@ -71,6 +71,11 @@ func _check_footprint(building: Node3D) -> void:
 	assert(bounds.position.x >= -half_size.x - 0.001 and bounds.end.x <= half_size.x + 0.001)
 	assert(bounds.position.z >= -half_size.z - 0.001 and bounds.end.z <= half_size.z + 0.001)
 	assert(mesh.mesh.get_surface_count() == 1, "The depot kit batches each building into a single surface")
+	var foundation := building.get_node("GroundFoundation") as MeshInstance3D
+	var fog := current_scene.get_node("FogOfWar") as MeshInstance3D
+	assert(foundation.mesh is PlaneMesh and foundation.global_position.y < fog.global_position.y)
+	assert(foundation.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		"Ground finishes stay decorative and underneath the fog")
 
 func _check_ground_exit(building: Node3D, turns: int) -> void:
 	var collision := building.get_node("Collision") as CollisionShape3D
@@ -79,6 +84,10 @@ func _check_ground_exit(building: Node3D, turns: int) -> void:
 	var expected := building.global_position + direction * (depth / 2 + 5)
 	var apron := building.get_node("ProductionApron") as MeshInstance3D
 	assert(apron.global_position.is_equal_approx(expected), "The apron endpoint matches the unit spawn")
+	var access := apron.get_node("GroundAccess") as MeshInstance3D
+	var direction_to_exit := (expected - building.global_position).normalized()
+	assert((expected - access.global_position).dot(direction_to_exit) > 0 and access.position.y < 0.08,
+		"The asphalt lane leads to the spawn below the fog plane")
 	assert(apron.get_aabb().has_point(Vector3(0, 0.05, 0)))
 
 func _check_helipad(building: Node3D, turns: int) -> void:

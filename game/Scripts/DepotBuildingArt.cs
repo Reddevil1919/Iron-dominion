@@ -17,6 +17,7 @@ internal sealed class DepotBuildingArt
 
     private readonly Dictionary<(BuildingKind Kind, float Width, float Depth, Color Team, bool Relay), ArrayMesh> _models = new();
     private ShaderMaterial? _surface;
+    private readonly DepotGroundArt _ground = new();
 
     private ShaderMaterial Surface
     {
@@ -61,13 +62,15 @@ internal sealed class DepotBuildingArt
     public static SimVector? LocalProductionExit(BuildingKind kind, ConstructionDefinition plan) =>
         new BuildingPlacement(default, kind, default, 0).ProductionExit(plan);
 
+    public MeshInstance3D Foundation(ConstructionDefinition plan, float front = 0f) =>
+        _ground.Foundation(plan.Width, plan.Depth, front);
+
     public MeshInstance3D Apron(float depth, float exit, float width)
     {
         var start = depth / 2 - 0.55f;
         var length = exit - start;
         var mesh = new ArtMesh();
         // Paint and surfacing outside the building footprint are purely decorative.
-        mesh.Box(new(0, 0.022f, -length / 2), new(width, 0.036f, length + 0.45f), Footing);
         foreach (var side in new[] { -1, 1 })
         {
             mesh.Box(new(side * width * 0.43f, 0.043f, -length / 2), new(0.12f, 0.014f, length), Paint);
@@ -75,11 +78,13 @@ internal sealed class DepotBuildingArt
                 Paint, new Basis(Vector3.Up, -side * 0.55f));
         }
         mesh.Box(new(0, 0.05f, 0), new(0.17f, 0.015f, 0.17f), Paint);
-        return new MeshInstance3D
+        var apron = new MeshInstance3D
         {
             Name = "ProductionApron", Position = Vector3.Back * exit, Mesh = mesh.Build(Surface),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
+        apron.AddChild(_ground.Access(width, length));
+        return apron;
     }
 
     private static void Headquarters(ModelBuilder m, Color team)

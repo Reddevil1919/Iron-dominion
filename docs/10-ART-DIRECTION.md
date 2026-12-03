@@ -231,3 +231,17 @@ without adding collision. The H is centered on the aircraft spawn.
 Preplaced barracks and legacy tank-producing headquarters use their
 authored exit markers. The comparison board uses the same two fixed
 orthographic zooms, view direction and building positions for both versions.
+
+## Building ground finishes
+
+Concrete skirts give the five building types a visible ground contact.
+The ground-production lanes follow the same local orientation and
+endpoint as their spawn markings. The concrete thresholds transition to
+worn asphalt, with gravel at the shoulders. Shallow aggregate relief
+and slab joints fade with pixel footprint to keep the tactical view
+stable. A soft contact band darkens the immediate wall perimeter.
+The same depot palette drives the terrain, cover and building pads.
+
+The finish is visual geometry beneath the fog plane. It adds no obstacle
+or saved state. A producer's associated marks follow the existing actor
+visibility and are removed with the building view.
