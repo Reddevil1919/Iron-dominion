@@ -298,7 +298,11 @@ public partial class Battlefield : Node3D
                 if (visibleActors.Contains(repair.Engineer) && visibleActors.Contains(repair.Tank)
                     && _views.Find(view => view.Id == repair.Engineer) is { } engineer
                     && _views.Find(view => view.Id == repair.Tank)?.ArmorMesh is { } armor)
-                    _feedback?.Weld(repair, engineer.WeldContact(armor, repair.Tick));
+                {
+                    var contact = engineer.WeldContact(armor, repair.Tick);
+                    if (engineer.TorchAt(contact.Point))
+                        _feedback?.Weld(repair, contact);
+                }
             }
             if (gameEvent is UnitSpawned spawn)
                 AddUnitView(spawn.Unit);

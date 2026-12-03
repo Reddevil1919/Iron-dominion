@@ -231,3 +231,19 @@ without adding collision. The H is centered on the aircraft spawn.
 Preplaced barracks and legacy tank-producing headquarters use their
 authored exit markers. The comparison board uses the same two fixed
 orthographic zooms, view direction and building positions for both versions.
+
+## Uniform detail and transitions
+
+The blue and orange uniforms use a filtered textile weave and double
+stitching in the weighted mesh's bind coordinates. Stitch lines follow
+the sleeve and trouser bends. Webbing, buckles, elbow and knee pads,
+and dusty boot edges give the equipment separate finishes. The shoulder
+patches and helmet panels carry faction color. Tool packs with amber
+trim and paired canisters identify engineers at tactical zoom.
+
+The lead boot settles early when a squad stops in cover or under
+suppression. The existing support-foot transfer carries the lead
+soldiers back into the gait as they resume movement. On approach to a
+repair, the welder's reach feeds the lead soldier's foot cycle. Sparks
+appear on a repair pulse once the torch reaches the hull. Loading an
+active repair restores the working pose from the existing order.

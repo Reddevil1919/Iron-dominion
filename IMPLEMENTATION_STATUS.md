@@ -920,6 +920,26 @@ rendering and Windows graphics were outside this visual validation.
 GitHub Actions reported a billing lock before the .NET and Godot jobs
 could start on PR #47.
 
+## Infantry uniforms and transitions
+
+Both factions get cloth grain, double stitching on the weighted shells,
+reinforced elbows and knees, and worn webbing and hardware. The shoulder
+and helmet colors and the engineer's amber tool pack read at tactical
+zoom. The close and tactical before-and-after views use fixed cameras.
+
+Lead soldiers plant a boot before settling low and reuse the existing
+weight transfer to move off under suppression. Engineers step into
+their working pose and sparks wait for the tool to reach the hull on
+a repair pulse. Loading a repair restores the pose from the saved order.
+These changes add no checkpoint fields or gameplay rules.
+
+The Release build, 176 xUnit tests and 22 headless Godot scenarios
+passed locally. Targeted Godot checks cover movement, turning, cover,
+suppression recovery, and repair including a paused restore. Captures
+were rendered with Godot 4.6.3 .NET Compatibility and Mesa llvmpipe
+on Linux. GitHub Actions reported a billing lock before the .NET,
+Godot and Windows jobs could start on PR #49.
+
 ## Next
 
 RTS-020 remains in the backlog.
