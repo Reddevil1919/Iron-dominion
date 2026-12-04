@@ -14,16 +14,22 @@ public partial class RtsCamera : Node3D
     [Export] private CollisionShape3D _terrain = null!;
 
     private Rect2 _panBounds;
+    private float _groundHeight;
+    internal bool RightButtonHeld { get; set; }
 
     public override void _Ready()
     {
         var box = (BoxShape3D)_terrain.Shape;
         var bounds = _terrain.GlobalTransform * new Aabb(-box.Size / 2f, box.Size);
+        _groundHeight = bounds.End.Y;
         _panBounds = new Rect2(bounds.Position.X, bounds.Position.Z, bounds.Size.X, bounds.Size.Z);
     }
 
     public override void _Process(double delta)
     {
+        if (RightButtonHeld)
+            return;
+
         var direction = Input.GetVector("camera_pan_left", "camera_pan_right", "camera_pan_up", "camera_pan_down");
         if (Input.IsActionPressed("order_attack_move", exactMatch: true) && !Input.IsPhysicalKeyPressed(Key.Left))
         {
@@ -39,6 +45,19 @@ public partial class RtsCamera : Node3D
         var right = new Vector2(basis.X.X, basis.X.Z).Normalized();
         var back = new Vector2(basis.Z.X, basis.Z.Z).Normalized();
         var displacement = (right * direction.X + back * direction.Y) * (_view.Size * PanSpeedFactor * (float)delta);
+        Pan(displacement);
+    }
+
+    internal void DragGround(Vector2 previous, Vector2 current)
+    {
+        var plane = new Plane(Vector3.Up, _groundHeight);
+        if (plane.IntersectsRay(_view.ProjectRayOrigin(previous), _view.ProjectRayNormal(previous)) is { } before
+            && plane.IntersectsRay(_view.ProjectRayOrigin(current), _view.ProjectRayNormal(current)) is { } after)
+            Pan(new Vector2(before.X - after.X, before.Z - after.Z));
+    }
+
+    private void Pan(Vector2 displacement)
+    {
         var focus = GlobalPosition;
         GlobalPosition = new Vector3(
             Mathf.Clamp(focus.X + displacement.X, _panBounds.Position.X, _panBounds.End.X),
