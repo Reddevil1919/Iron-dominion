@@ -72,7 +72,7 @@ func _verify_right_drag(rig: Node3D, camera: Camera3D) -> bool:
 	for tick in range(3):
 		await physics_frame
 	assert(squad.get_node("SelectionRing").visible)
-	var start := root.get_visible_rect().get_center()
+	var start := camera.unproject_position(Vector3(-10, 0, 15))
 	var end := start + Vector2(85, -39)
 	var ground := Plane(Vector3.UP, 0)
 	var anchor: Vector3 = ground.intersects_ray(camera.project_ray_origin(start), camera.project_ray_normal(start))

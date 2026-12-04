@@ -62,6 +62,24 @@ camera size between 32 m and 136 m around the current focus.
 | Graphical Linux smoke test | Launched the game in Godot .NET and observed the view change with an arrow key, the mouse wheel and the pointer at the left edge. |
 | Headless Windows x64 export | Generated the executable and PCK from Linux and verified that the published game assembly contains `RtsCamera`. Native Windows execution remains to be tested. |
 
+### Camera drag and combat aim
+
+Hold the right mouse button and drag to pull the ground under the
+pointer. A short click still issues the usual order on release. Drags
+keep the selection and respect the existing terrain bounds.
+
+Infantry keeps its travel heading while moving and turns gradually to
+aim at a stop. A tank tracks its visible target between shots, with
+recoil handled independently. A destroyed or hidden target releases
+the visual lock. Focused attacks continue to use the existing saved
+orders.
+
+The Release build, 176 xUnit tests and 22 Godot headless scenarios
+passed locally. The drag was also exercised under Linux X11 with
+Compatibility. The combat scenario checks the turret during cooldown,
+and the cover scenario samples infantry heading during combat and
+departure.
+
 ## RTS-005 unit selection and control groups
 
 The battlefield starts with two infantry squads and one tank per side.
