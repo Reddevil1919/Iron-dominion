@@ -146,7 +146,7 @@ public partial class Battlefield : Node3D
         var feedback = new BattlefieldFeedback(this, canvas, surfaces);
         _feedback = feedback;
         _selectionPanel = new SelectionPanel(canvas, selection, configuration, _unitSelection);
-        _unitSelection.Initialize(selection, _views, ground,
+        _unitSelection.Initialize(selection, _views, ground, GetNode<RtsCamera>("CameraRig"),
             (selected, destination, attackMove) =>
             {
                 if (attackMove)
@@ -273,8 +273,13 @@ public partial class Battlefield : Node3D
         var destroyed = false;
         foreach (var gameEvent in events)
         {
-            if (gameEvent is CommandProcessed order && order.Command.Player == LocalPlayer && !order.Result.Accepted)
-                _feedback?.Reject(order.Result.RejectionCode, order.Tick);
+            if (gameEvent is CommandProcessed order)
+            {
+                if (order.Result.Accepted)
+                    ClearReplacedTankTargets(order.Command);
+                else if (order.Command.Player == LocalPlayer)
+                    _feedback?.Reject(order.Result.RejectionCode, order.Tick);
+            }
             if (gameEvent is WorkshopResearchInterrupted interrupted && interrupted.Player == LocalPlayer)
                 _feedback?.ShowNotice("Research paused. Select another research center to resume for free.", interrupted.Tick);
             if (gameEvent is ShotFired shot
@@ -284,7 +289,7 @@ public partial class Battlefield : Node3D
                 && FindActorPosition(shot.Target, session.World) is { } target
                 && _views.Find(view => view.Id == shot.Attacker) is { } attacker)
             {
-                attacker.PlayShot(origin, target);
+                attacker.PlayShot(origin, target, shot.Target);
                 var impact = ResolveShotSurface(shot.Target, target);
                 _feedback?.Fire(shot, attacker, impact,
                     _visibleLosses.Contains(shot.Attacker), _visibleLosses.Contains(shot.Target));
@@ -420,6 +425,7 @@ public partial class Battlefield : Node3D
 
             if (world.TryGetHitPoints(view.Id, out var hitPoints))
                 view.ShowTankDamage(hitPoints);
+            UpdateTankAim(view, world);
             if (!emitEffects || !view.Visible)
                 continue;
 
@@ -428,6 +434,39 @@ public partial class Battlefield : Node3D
             if ((world.Tick + view.Id.Value) % EngineSmokeIntervalTicks == 0 && view.EngineSmokeOrigin is { } engine)
                 _feedback?.EngineSmoke(view.Id, world.Tick, engine);
         }
+    }
+
+    private void UpdateTankAim(UnitView tank, IReadOnlyWorld world)
+    {
+        var target = world.FocusedTarget(tank.Id) ?? tank.LastTankTarget;
+        if (target is { } id && _fog!.VisibleActors.Contains(id)
+            && world.TryGetHitPoints(id, out var hitPoints) && hitPoints > 0)
+        {
+            var actor = _buildings.TryGetValue(id, out var building)
+                ? (Node3D)building : _views.Find(view => view.Id == id);
+            tank.ShowTankAim(actor);
+            return;
+        }
+
+        tank.ClearShotTarget();
+        tank.ShowTankAim(null);
+    }
+
+    private void ClearReplacedTankTargets(GameCommand command)
+    {
+        var units = command switch
+        {
+            MoveCommand move => move.Units,
+            HoldPositionCommand hold => hold.Units,
+            AttackCommand attack => attack.Units,
+            _ => []
+        };
+        if (units.IsEmpty)
+            return;
+
+        foreach (var view in _views)
+            if (view.Kind == UnitKind.Tank && units.Contains(view.Id))
+                view.ClearShotTarget();
     }
 
     private void DestroyView(EntityId id, long tick)
