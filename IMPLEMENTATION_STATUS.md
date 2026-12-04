@@ -78,7 +78,8 @@ The Release build, 176 xUnit tests and 22 Godot headless scenarios
 passed locally. The drag was also exercised under Linux X11 with
 Compatibility. The combat scenario checks the turret during cooldown,
 and the cover scenario samples infantry heading during combat and
-departure.
+departure. GitHub Actions reported a billing lock before the .NET,
+Godot and Windows jobs started on PR #51.
 
 ## RTS-005 unit selection and control groups
 
