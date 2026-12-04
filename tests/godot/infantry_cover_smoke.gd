@@ -80,6 +80,10 @@ func _run() -> void:
 		await physics_frame
 	assert(rig.get_bone_global_pose(pelvis).origin.y < rest_height - 0.11, "Suppression lowers the skeleton")
 
+	var model := squad.get_node("Model") as Node3D
+	var headings: Array[float] = []
+	var record_heading := func() -> void: headings.append(model.rotation.y)
+	process_frame.connect(record_heading)
 	var aimed := false
 	for tick in range(44):
 		await physics_frame
@@ -90,18 +94,19 @@ func _run() -> void:
 	assert(aimed, "A visible combat shot shoulders the rifle in the low stance")
 
 	var exposed := covered + Vector3(0.0, 0.0, 6.0)
-	var model := squad.get_node("Model") as Node3D
-	var previous_heading := model.rotation.y
-	await _click(camera.unproject_position(exposed), MOUSE_BUTTON_RIGHT, 0)
-	for frame in range(195):
-		await process_frame
-		assert(absf(angle_difference(previous_heading, model.rotation.y)) < 0.14,
-			"Infantry under fire turns through the gait without a shot-induced yaw snap")
-		previous_heading = model.rotation.y
+	await _click(camera.unproject_position(exposed), MOUSE_BUTTON_RIGHT)
+	for tick in range(65):
+		await physics_frame
 		if squad.global_position.distance_to(exposed) < 0.08:
 			break
 	assert(squad.global_position.distance_to(exposed) < 0.08, "The squad moves out of cover")
 	assert(not marker.visible or not marker.text.contains("COVER"), "The cover indicator clears after leaving")
+
+	process_frame.disconnect(record_heading)
+	assert(headings.size() > 10)
+	for sample in range(1, headings.size()):
+		assert(absf(angle_difference(headings[sample - 1], headings[sample])) < 0.14,
+			"Infantry under fire turns through the gait without a shot-induced yaw snap")
 
 	print("Infantry cover smoke checks passed.")
 	quit()
