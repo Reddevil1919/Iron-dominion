@@ -84,16 +84,35 @@ Left-click or drag to select. Right-click the ground to move, or a visible
 enemy to attack. Arrow keys or WASD pan the map, and the mouse wheel zooms.
 Escape opens the pause menu.
 
-Parcours de test
-1. Cliquez sur la caserne bleue et commandez Infantry. Déplacez
-   l'escouade hors de la sortie pour laisser passer les suivantes.
-2. Appuyez sur B et placez un Research center. Cliquez sur le centre
-   achevé et lancez Workshop tooling lorsque vous avez 200 crédits.
-3. Appuyez sur Échap, choisissez Save match puis Load saved match.
-   Reprenez la partie et vérifiez que la recherche continue.
-4. Recrutez des renforts à la caserne ou à l'usine. Détruisez le dernier
-   QG orange achevé pour afficher Victory. Si l'IA perd un producteur,
-   surveillez son chantier de remplacement quand elle a assez de crédits.
+Parcours de test · 10 minutes
+
+00:00–02:00  Démarrage et commandes
+Lancez une partie. Maintenez le clic droit et faites glisser la souris.
+Relâchez avec une escouade sélectionnée. Elle doit rester en place.
+Donnez ensuite un ordre au clic droit simple et observez le virage
+des soldats avec la caméra rapprochée.
+
+02:00–04:00  Chantier et production
+Appuyez sur B et placez une caserne dans une zone autorisée. Vérifiez le
+contour, puis les fondations, l'ossature et le bâtiment terminé.
+Commandez un char à l'usine et des ingénieurs à la caserne initiale.
+Au besoin, déplacez une unité qui occupe la sortie. La porte de l'usine
+doit accompagner la sortie d'un char, et l'état d'attente doit être lisible.
+
+04:00–07:00  Combat et réparation
+Avancez avec un char et visez une cible visible au clic droit simple.
+La tourelle doit rester orientée pendant le rechargement. Ramenez un
+char endommagé et ordonnez la réparation avec les ingénieurs. Observez
+leur approche, puis les étincelles une fois la torche sur le blindage.
+
+07:00–10:00  Sauvegarde et reprise
+Appuyez sur Échap, enregistrez pendant une réparation ou un chantier,
+puis rechargez et reprenez la partie. Vérifiez que le travail repart au
+bon stade. Si la bataille s'y prête, poursuivez jusqu'à la destruction
+du dernier QG adverse et vérifiez l'écran de victoire.
+
+Pour signaler un problème, notez la phase, l'action effectuée, le
+résultat observé et le commit dans BUILD.txt.
 
 See BUILD.txt for the source commit and LICENCES for runtime notices.
 INSTRUCTIONS
