@@ -17,7 +17,7 @@ public partial class UnitView : StaticBody3D
     private long? _launchTick;
     private Node3D _model = null!;
     private float _movementHeading;
-    private float _aimHeading;
+    private Node3D? _tankAimTarget;
     private float _speed;
     private float _shotTime;
     private bool _covered;
@@ -79,7 +79,6 @@ public partial class UnitView : StaticBody3D
 
         var heading = view.Player.Value == 1 ? -Mathf.Pi / 2f : Mathf.Pi / 2f;
         view._movementHeading = heading;
-        view._aimHeading = heading;
         view._model = new Node3D { Name = "Model", Rotation = new Vector3(0f, heading, 0f) };
         view.AddChild(view._model);
         if (tank)
@@ -143,23 +142,31 @@ public partial class UnitView : StaticBody3D
         return infantry;
     }
 
-    public void PlayShot(Vector3 origin, Vector3 target)
+    internal EntityId? LastTankTarget { get; private set; }
+
+    internal void ClearShotTarget() => LastTankTarget = null;
+
+    internal void ShowTankAim(Node3D? target) => _tankAimTarget = target;
+
+    public void PlayShot(Vector3 origin, Vector3 target, EntityId targetId)
     {
         var direction = target - origin;
         if (new Vector2(direction.X, direction.Z).LengthSquared() < 0.001f)
             return;
 
-        _aimHeading = Heading(direction);
+        var aim = Heading(direction);
         _shotTime = ShotAimDuration;
         if (_infantry is { } infantry)
         {
             if (_speed < 0.05f)
-                _movementHeading = _aimHeading;
-            _model.Rotation = new Vector3(0f, _aimHeading, 0f);
+                _movementHeading = aim;
             infantry.BeginBurst();
         }
-        else
-            _tank?.Fire(_model.Rotation.Y, _aimHeading);
+        else if (_tank is { } tank)
+        {
+            LastTankTarget = targetId;
+            tank.Fire(_model.Rotation.Y, aim);
+        }
     }
 
     public override void _Process(double delta)
@@ -172,8 +179,8 @@ public partial class UnitView : StaticBody3D
         var recoil = Mathf.Clamp((_shotTime - 0.27f) / 0.21f, 0f, 1f);
         var weld = GodotObject.IsInstanceValid(_repairArmor) && _repairArmor is { } armor
             ? WeldContact(armor, _repairTick + Engine.GetPhysicsInterpolationFraction()).Point : (Vector3?)null;
-        var desiredHeading = weld is { } contact ? Heading(contact - GlobalPosition)
-            : _tank is null && aiming ? _aimHeading : _movementHeading;
+        // Infantry travel heading and shot timing are independent while the squad moves.
+        var desiredHeading = weld is { } contact ? Heading(contact - GlobalPosition) : _movementHeading;
         var previousHeading = _model.Rotation.Y;
         var turn = 1f - Mathf.Exp(-seconds * 11f);
         var rotation = Mathf.AngleDifference(previousHeading, desiredHeading) * turn;
@@ -182,7 +189,7 @@ public partial class UnitView : StaticBody3D
         var heading = previousHeading + rotation;
         _model.Rotation = new Vector3(0f, heading, 0f);
         if (_tank is { } tank)
-            tank.Update(seconds, _speed, previousHeading, heading, aiming ? _aimHeading : null, recoil);
+            tank.Update(seconds, _speed, previousHeading, heading, TankAimHeading(), recoil);
         else if (_helicopter is { } helicopter)
             helicopter.UpdateTilt(seconds, _speed);
         else if (_infantry is { } infantry && seconds > 0f)
@@ -192,6 +199,15 @@ public partial class UnitView : StaticBody3D
                 aiming ? ShotAimDuration - _shotTime : null, _covered, _suppressed, weld);
         }
         _shotTime = Mathf.Max(0f, _shotTime - seconds);
+    }
+
+    private float? TankAimHeading()
+    {
+        if (!GodotObject.IsInstanceValid(_tankAimTarget) || _tankAimTarget is not { } target)
+            return null;
+
+        var direction = target.GetGlobalTransformInterpolated().Origin - GetGlobalTransformInterpolated().Origin;
+        return new Vector2(direction.X, direction.Z).LengthSquared() > 0.001f ? Heading(direction) : null;
     }
 
     private static float Heading(Vector3 direction) => Mathf.Atan2(-direction.X, -direction.Z);

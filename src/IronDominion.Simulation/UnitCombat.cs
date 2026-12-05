@@ -14,8 +14,10 @@ internal sealed class UnitCombat(
     private readonly List<WorldEntity> _targets = world.Units.Cast<WorldEntity>().Concat(world.Buildings)
         .OrderBy(entity => entity.Id.Value).ToList();
     private readonly Dictionary<UnitKind, UnitDefinition> _definitions = configuration.Units.ToDictionary(unit => unit.Kind);
-    private readonly Dictionary<EntityId, EntityId> _orderedTargets = new();
     private readonly Dictionary<EntityId, long> _nextShot = new();
+
+    public ImmutableDictionary<EntityId, EntityId> OrderedTargets { get; private set; } =
+        ImmutableDictionary<EntityId, EntityId>.Empty;
 
     public ImmutableDictionary<EntityId, int> Health { get; private set; } = InitialHealth(world);
 
@@ -29,7 +31,7 @@ internal sealed class UnitCombat(
             .Concat(world.Buildings.Select(building => (building.Id, building.HitPoints)))
             .ToImmutableDictionary(entity => entity.Id, entity => entity.HitPoints);
 
-    public EntityId? FocusedTarget(EntityId id) => _orderedTargets.TryGetValue(id, out var target) ? target : null;
+    public EntityId? FocusedTarget(EntityId id) => OrderedTargets.TryGetValue(id, out var target) ? target : null;
 
     public long? NextShot(EntityId id) => _nextShot.TryGetValue(id, out var tick) ? tick : null;
 
@@ -42,7 +44,7 @@ internal sealed class UnitCombat(
         foreach (var unit in units)
         {
             if (unit.FocusedTarget is { } target)
-                _orderedTargets.Add(unit.Id, target);
+                OrderedTargets = OrderedTargets.Add(unit.Id, target);
             if (unit.NextShot is { } tick)
                 _nextShot.Add(unit.Id, tick);
         }
@@ -80,7 +82,7 @@ internal sealed class UnitCombat(
 
         foreach (var (id, path) in approaches)
         {
-            _orderedTargets[id] = target.Id;
+            OrderedTargets = OrderedTargets.SetItem(id, target.Id);
             movement.SetApproach(id, path);
         }
 
@@ -89,13 +91,13 @@ internal sealed class UnitCombat(
 
     public void UpdateApproaches(UnitMovement movement, long tick)
     {
-        if (_orderedTargets.Count == 0)
+        if (OrderedTargets.Count == 0)
             return;
 
         var positions = movement.Positions;
         foreach (var unit in _units)
         {
-            if (!_orderedTargets.TryGetValue(unit.Id, out var id))
+            if (!OrderedTargets.TryGetValue(unit.Id, out var id))
                 continue;
 
             var target = world.Find(id)!;
@@ -108,7 +110,7 @@ internal sealed class UnitCombat(
 
             if (!Alive(id) || !CanSeeTarget(unit.Owner!.Value, target, positions, tick))
             {
-                _orderedTargets.Remove(unit.Id);
+                OrderedTargets = OrderedTargets.Remove(unit.Id);
                 movement.Stop(unit.Id);
                 continue;
             }
@@ -189,7 +191,7 @@ internal sealed class UnitCombat(
     public void CancelOrders(IEnumerable<EntityId> units)
     {
         foreach (var id in units)
-            _orderedTargets.Remove(id);
+            OrderedTargets = OrderedTargets.Remove(id);
     }
 
     public int RestoreTankHealth(Unit tank, int amount)
@@ -239,7 +241,7 @@ internal sealed class UnitCombat(
             if (health[id] == 0)
             {
                 events.Add(new EntityDestroyed(tick, id));
-                _orderedTargets.Remove(id);
+                OrderedTargets = OrderedTargets.Remove(id);
                 _nextShot.Remove(id);
                 suppression.Remove(id);
                 movement.Remove(id);
@@ -279,7 +281,7 @@ internal sealed class UnitCombat(
 
         var origin = positions[attacker.Id];
         var maxDistanceSquared = range * range;
-        if (_orderedTargets.TryGetValue(attacker.Id, out var id) && world.Find(id) is { } ordered)
+        if (OrderedTargets.TryGetValue(attacker.Id, out var id) && world.Find(id) is { } ordered)
             return CanFireAt(attacker, ordered, origin, maxDistanceSquared, positions) ? ordered : null;
 
         WorldEntity? nearest = null;
