@@ -1,5 +1,21 @@
 # Implementation status
 
+## Consolidated Windows playtest
+
+The `codex/windows-playtest` branch combines PRs #48–#51 on top of
+`main` at `ece8926`. The Windows x64 archive was exported from
+`afe68b4df95653b9102fd82613e1f0618372b636`. It bundles the .NET runtime and
+a ten-minute French walkthrough in `README.txt` covering camera drag,
+infantry turns, tank tracking, construction, production, repair and save
+resumption.
+
+| Check | Observed result |
+| --- | --- |
+| Release build and xUnit | Build passed with 0 warnings and 0 errors. All 177 tests passed. |
+| `scripts/validate-godot.sh` | All 23 Godot 4.6.3 .NET headless scenarios passed on Linux, including saves and the AI production and victory loop. |
+| `scripts/export-windows.sh` | Exported on Linux. ZIP integrity, SHA-256, PE x64 executable and packaged source commit verified. The download server returned the same bytes via the full ZIP and nine blocks. |
+| [Windows workflow](https://github.com/Reddevil1919/Iron-dominion/actions/runs/47581533772) | GitHub Actions stopped before export due to an account billing lock and skipped the Windows smoke test. Native Windows launch and rendering remain unverified for this archive. |
+
 ## RTS-003 fixed ticks and command scheduling
 
 The simulation processes due commands every 50 ms in the order of their
