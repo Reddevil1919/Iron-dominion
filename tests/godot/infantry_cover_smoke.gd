@@ -25,6 +25,10 @@ func _run() -> void:
 	var skin_view := rig.get_node("InfantrySkin") as MeshInstance3D
 	assert(skin_view.skin.get_bind_count() == rig.get_bone_count(), "Every joint has a skin bind")
 	assert((skin_view.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_WEIGHTS) != 0, "The mesh has vertex weights")
+	var arrays := skin_view.mesh.surface_get_arrays(0)
+	var seams: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	assert(seams.size() == arrays[Mesh.ARRAY_VERTEX].size() and seams.has(Vector2(1, 1)),
+		"Stitch coordinates are attached to the weighted shells, including both sides of the wrap")
 	var ankle_l := rig.find_bone("S0_AnkleL")
 	var ankle_r := rig.find_bone("S0_AnkleR")
 	var pelvis := rig.find_bone("S0_Pelvis")
@@ -90,11 +94,20 @@ func _run() -> void:
 	assert(aimed, "A visible combat shot shoulders the rifle in the low stance")
 
 	var exposed := covered + Vector3(0.0, 0.0, 6.0)
-	await _click(camera.unproject_position(exposed), MOUSE_BUTTON_RIGHT)
+	var previous_height := rig.get_bone_global_pose(pelvis).origin.y
+	var low_departure := false
+	await _click(camera.unproject_position(exposed), MOUSE_BUTTON_RIGHT, 0)
 	for tick in range(65):
 		await physics_frame
+		var height := rig.get_bone_global_pose(pelvis).origin.y
+		if tick < 15:
+			assert(absf(height - previous_height) < 0.14, "The low pose blends into locomotion without a hip snap")
+		low_departure = low_departure or (squad.global_position.distance_to(covered) > 0.5
+			and height < rest_height - 0.17)
+		previous_height = height
 		if squad.global_position.distance_to(exposed) < 0.08:
 			break
+	assert(low_departure, "The squad resumes moving with a low profile while under fire")
 	assert(squad.global_position.distance_to(exposed) < 0.08, "The squad moves out of cover")
 	assert(not marker.visible or not marker.text.contains("COVER"), "The cover indicator clears after leaving")
 
