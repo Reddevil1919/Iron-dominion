@@ -25,6 +25,10 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
     private int _rejected;
     private int _shots;
     private bool _finished;
+    private int _repairTicks;
+    private int _allQueuesTicks;
+    private int _scoutTicks;
+    private long DepotEndTick => DepotBenchmarkScenario.WarmupTicks + (long)options.Seconds * GameConfiguration.FixedTickRate;
 
     public static Unit[] CreateRoster(BenchmarkOptions options, PlayerId blue, PlayerId orange)
     {
@@ -40,6 +44,8 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             units[team * count + i] = new Unit(new EntityId(100 + team * count + i),
                 team == 0 ? blue : orange, new SimVector(x, z), kind, 1_000_000);
         }
+        if (options.Depot)
+            DepotBenchmarkScenario.PlaceSupportUnits(units);
         return units;
     }
 
@@ -52,6 +58,9 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
         var advance = tick / OrderIntervalTicks % 2 == 1;
         foreach (var unit in units)
         {
+            if (options.Depot && (unit.Id == DepotBenchmarkScenario.Tank || unit.Id == DepotBenchmarkScenario.Engineer
+                || unit.Id == DepotBenchmarkScenario.Scout))
+                continue;
             if (session.World.LivingUnitOwner(unit.Id) is not { } owner)
                 continue;
 
@@ -64,12 +73,26 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
         }
     }
 
-    public void RecordTick(long startedAt, IReadOnlyList<IGameEvent> events)
+    public void RecordTick(long startedAt, IReadOnlyList<IGameEvent> events, IReadOnlyWorld world)
     {
-        if (_startedAt == 0 || _finished)
+        var elapsed = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
+        if (_finished || (options.Depot
+            ? world.Tick <= DepotBenchmarkScenario.WarmupTicks || world.Tick > DepotEndTick
+            : _startedAt == 0))
             return;
 
-        _tickMs.Add(Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
+        _tickMs.Add(elapsed);
+        if (options.Depot)
+        {
+            if (world.RepairingTank(DepotBenchmarkScenario.Engineer) == DepotBenchmarkScenario.Tank)
+                _repairTicks++;
+            if (world.UnitAltitude(DepotBenchmarkScenario.Scout) > 0)
+                _scoutTicks++;
+            if (world.TrainingQueue(DepotBenchmarkScenario.Barracks).Count > 0
+                && world.TrainingQueue(DepotBenchmarkScenario.Factory).Count > 0
+                && world.TrainingQueue(DepotBenchmarkScenario.Airport(options.Units)).Count > 0)
+                _allQueuesTicks++;
+        }
         foreach (var gameEvent in events)
         {
             if (gameEvent is ShotFired)
@@ -84,7 +107,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
         }
     }
 
-    public bool RecordFrame(int activeUnits, long pathRequests)
+    public bool RecordFrame(int activeUnits, long pathRequests, long tick)
     {
         if (_finished)
             return false;
@@ -92,7 +115,8 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
         var now = Stopwatch.GetTimestamp();
         if (_startedAt == 0)
         {
-            if (Stopwatch.GetElapsedTime(_createdAt, now).TotalSeconds < WarmupSeconds)
+            if (options.Depot ? tick < DepotBenchmarkScenario.WarmupTicks
+                : Stopwatch.GetElapsedTime(_createdAt, now).TotalSeconds < WarmupSeconds)
                 return false;
 
             _startedAt = _lastFrame = now;
@@ -107,7 +131,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             SampleMemory(now);
 
         var duration = Stopwatch.GetElapsedTime(_startedAt, now).TotalSeconds;
-        if (duration < options.Seconds)
+        if (options.Depot ? tick < DepotEndTick : duration < options.Seconds)
             return false;
 
         _finished = true;
@@ -132,7 +156,17 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             requestedUnits = options.Units,
             activeUnits,
             requestedSeconds = options.Seconds,
-            warmupSeconds = WarmupSeconds,
+            warmupSeconds = options.Depot
+                ? DepotBenchmarkScenario.WarmupTicks / GameConfiguration.FixedTickRate : WarmupSeconds,
+            scenario = options.Depot ? new
+            {
+                name = "depot-milestone",
+                firstMeasuredTick = DepotBenchmarkScenario.WarmupTicks + 1,
+                lastMeasuredTick = DepotEndTick,
+                simultaneousQueueTicks = _allQueuesTicks,
+                activeRepairTicks = _repairTicks,
+                airborneScoutTicks = _scoutTicks
+            } : null,
             wallSeconds,
             display,
             renderer = RenderingServer.GetCurrentRenderingMethod(),
@@ -177,7 +211,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
     public void Dispose() => _process.Dispose();
 }
 
-internal sealed record BenchmarkOptions(int Units, int Seconds, string ReportPath)
+internal sealed record BenchmarkOptions(int Units, int Seconds, string ReportPath, bool Depot)
 {
     public static BenchmarkOptions? Parse(string[] args)
     {
@@ -193,9 +227,13 @@ internal sealed record BenchmarkOptions(int Units, int Seconds, string ReportPat
             || string.IsNullOrWhiteSpace(args[index + 3]))
             throw new InvalidDataException("Usage: -- --benchmark <50|100|200> <seconds> <report.json>");
 
+        var depot = args.Contains("--depot-milestone");
+        if (depot && (units == 200 || seconds > 6))
+            throw new InvalidDataException("The depot milestone uses 50 or 100 units and at most six measured simulation seconds.");
+
         try
         {
-            return new BenchmarkOptions(units, seconds, Path.GetFullPath(args[index + 3]));
+            return new BenchmarkOptions(units, seconds, Path.GetFullPath(args[index + 3]), depot);
         }
         catch (ArgumentException exception)
         {

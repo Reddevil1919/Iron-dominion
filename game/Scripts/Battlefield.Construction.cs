@@ -110,6 +110,7 @@ public partial class Battlefield
         {
             Name = "Base", Mesh = _buildingArt.Model(placement.Kind, plan, _teamMaterials[placement.Owner].AlbedoColor)
         });
+        body.AddChild(_buildingArt.Foundation(plan));
         var hasPad = placement.Kind == BuildingKind.Airport;
         if (placement.Kind is BuildingKind.TankFactory or BuildingKind.Airport)
             _productionViews.Add(id, new BuildingProductionView(body, placement.Kind, plan, _buildingArt));
