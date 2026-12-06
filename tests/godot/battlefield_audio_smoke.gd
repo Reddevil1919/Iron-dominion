@@ -66,6 +66,11 @@ func _run() -> void:
 			if voice == null or voice.stream == null:
 				continue
 			cues[voice.stream.resource_name] = true
+			if voice.stream.resource_name == "Cannon":
+				var report := voice.stream as AudioStreamWAV
+				assert(report.mix_rate == 48000 and report.get_length() >= 1.15,
+					"The cannon loads the high-resolution report with a long reflection tail")
+				assert(voice.volume_db >= -5.0, "The cannon is mixed above the impact")
 		for unit_id in [4, 5, 6]:
 			var orange := current_scene.get_node_or_null("Units/Unit%d" % unit_id) as Node3D
 			enemy_visible = enemy_visible or (orange != null and orange.visible)
