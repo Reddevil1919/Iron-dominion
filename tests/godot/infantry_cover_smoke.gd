@@ -88,6 +88,11 @@ func _run() -> void:
 		if aimed:
 			break
 	assert(aimed, "A visible combat shot shoulders the rifle in the low stance")
+	var voices := current_scene.get_node("BattlefieldAudio").get_children()
+	assert(voices.any(func(node): return node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_name == "Rifle"),
+		"The presentation starts the rifle sound")
+	assert(voices.any(func(node): return node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_name == "Footstep"),
+		"The presentation starts the footstep sound")
 
 	var exposed := covered + Vector3(0.0, 0.0, 6.0)
 	await _click(camera.unproject_position(exposed), MOUSE_BUTTON_RIGHT)

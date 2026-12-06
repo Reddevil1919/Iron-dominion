@@ -20,6 +20,8 @@ public partial class MatchMenu : Control
     private Func<GameSession>? _loadMatch;
     private Func<bool>? _hasSave;
     private bool _restarting;
+    private Action<float>? _setEffectsLevel;
+    private Action<float>? _setAmbienceLevel;
     internal Func<bool>? CloseConstruction { get; set; }
 
     public void Initialize(GameSession session, PlayerId localPlayer)
@@ -33,6 +35,12 @@ public partial class MatchMenu : Control
         _saveMatch = save;
         _loadMatch = load;
         _hasSave = hasSave;
+    }
+
+    internal void EnableAudio(Action<float> setEffectsLevel, Action<float> setAmbienceLevel)
+    {
+        _setEffectsLevel = setEffectsLevel;
+        _setAmbienceLevel = setAmbienceLevel;
     }
 
     public override void _Ready()
@@ -80,6 +88,12 @@ public partial class MatchMenu : Control
         _resume = AddButton(content, "ResumeButton", "Resume", TogglePause);
         _save = AddButton(content, "SaveButton", "Save match", SavePausedMatch);
         _load = AddButton(content, "LoadButton", "Load saved match", LoadSavedMatch);
+        if (_setEffectsLevel is not null && _setAmbienceLevel is not null)
+        {
+            AddVolumeSlider(content, "EffectsVolume", "Sound effects", _setEffectsLevel);
+            AddVolumeSlider(content, "AmbienceVolume", "Ambience", _setAmbienceLevel);
+        }
+
         _restart = AddButton(content, "RestartButton", "Restart match", RequestRestart);
         AddButton(content, "QuitButton", "Quit game", () => GetTree().Quit());
         _overlay.Hide();
@@ -216,6 +230,29 @@ public partial class MatchMenu : Control
             _detail.Show();
             GD.PushError($"Could not reload the battlefield ({result}).");
         }
+    }
+
+    private static void AddVolumeSlider(VBoxContainer parent, string name, string title, Action<float> updateLevel)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        parent.AddChild(row);
+        var label = HudStyle.Label(name + "Label", 15, HudStyle.Text);
+        label.Text = title;
+        label.CustomMinimumSize = new Vector2(112f, 0f);
+        row.AddChild(label);
+        var slider = new HSlider
+        {
+            Name = name,
+            TooltipText = title,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            MinValue = 0,
+            MaxValue = 100,
+            Step = 1,
+            Value = 100
+        };
+        slider.ValueChanged += value => updateLevel((float)(value / 100));
+        row.AddChild(slider);
     }
 
     private static Button AddButton(Node parent, string name, string text, Action command)

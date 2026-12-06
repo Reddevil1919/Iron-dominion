@@ -11,9 +11,9 @@ internal sealed class BattlefieldFeedback
     private readonly Label _message = HudStyle.Label("OrderMessage", 15, HudStyle.Amber);
     private long _noticeUntil;
 
-    public BattlefieldFeedback(Node3D battlefield, Node canvas, DepotImpactSurfaces surfaces)
+    public BattlefieldFeedback(Node3D battlefield, Node canvas, DepotImpactSurfaces surfaces, BattlefieldAudio? audio)
     {
-        _effects = new BattlefieldEffects(battlefield, surfaces);
+        _effects = new BattlefieldEffects(battlefield, surfaces, audio);
 
         _notice.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
         _notice.OffsetLeft = -304;
