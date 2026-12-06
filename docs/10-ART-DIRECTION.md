@@ -262,3 +262,17 @@ soldiers back into the gait as they resume movement. On approach to a
 repair, the welder's reach feeds the lead soldier's foot cycle. Sparks
 appear on a repair pulse once the torch reaches the hull. Loading an
 active repair restores the working pose from the existing order.
+
+## Building ground finishes
+
+Concrete skirts give the five building types a visible ground contact.
+The ground-production lanes follow the same local orientation and
+endpoint as their spawn markings. The concrete thresholds transition to
+worn asphalt, with gravel at the shoulders. Shallow aggregate relief
+and slab joints fade with pixel footprint to keep the tactical view
+stable. A soft contact band darkens the immediate wall perimeter.
+The same depot palette drives the terrain, cover and building pads.
+
+The finish is visual geometry beneath the fog plane. It adds no obstacle
+or saved state. A producer's associated marks follow the existing actor
+visibility and are removed with the building view.

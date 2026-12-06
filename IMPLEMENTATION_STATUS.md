@@ -959,6 +959,39 @@ were rendered with Godot 4.6.3 .NET Compatibility and Mesa llvmpipe
 on Linux. GitHub Actions reported a billing lock before the .NET,
 Godot and Windows jobs could start on PR #49.
 
+## Depot grounds and renderer comparison
+
+Concrete skirts and soft contact bands anchor the five building
+types. Gravel shoulders blend into the surrounding ground and
+worn asphalt lanes follow production exits. The procedural detail
+is distance-filtered. Decorative patches preserve navigation and
+sit below the existing fog plane. They add no checkpoint state.
+
+Compatibility and Forward+ rendered the same restored match in
+two fixed cameras. The tactical image shows access paths and the
+visibility boundary. The close image keeps the compact health
+bars visible beside the surface detail. The comparison is a single
+board. Both renderers use Mesa software rasterization in Linux.
+
+The Release build, 176 xUnit tests and 22 Godot headless scenarios
+passed. The depot scenario also checks the rotated lane and the
+foundation against the fog plane. GitHub Actions reported a
+billing lock before the .NET, Godot and Windows jobs started on
+PR #50.
+
+The Release benchmark measured two runs per renderer and unit count
+at 960 × 540 on the cloud's two-CPU quota. Both 50- and 100-unit
+scenarios recorded the three live production queues, an airborne scout
+and an active repair for all 100 measured ticks. The eight samples
+and their hardware and timing limits are recorded in the
+[performance report](docs/09-PERFORMANCE.md#depot-ground-finishes-milestone).
+
+The milestone Windows x64 ZIP was exported from `984b8dd` with
+Godot 4.6.3 .NET and the self-contained .NET 10.0.15 runtime. The ZIP
+CRC and SHA-256 passed. The PE architecture, PCK shader and runtime
+DLLs were inspected on Linux. Native Windows execution remains
+unverified in this environment.
+
 ## Next
 
 RTS-020 remains in the backlog.
