@@ -193,8 +193,7 @@ func _verify_casualties(blue: Node3D, worn_armor: bool, engine_smoke: bool) -> b
 			last_position = shard.position
 		saw_explosion = saw_explosion or (saw_tank_loss and explosion.visible)
 		if saw_tank_loss and not heard_explosion:
-			heard_explosion = voices.any(func(node): return node is AudioStreamPlayer3D and node.stream != null
-				and node.stream.resource_name == "Explosion")
+			heard_explosion = voices.any(func(node): return node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_name == "Explosion")
 		if is_instance_valid(shard) and shard.visible:
 			var position := shard.position
 			airborne = airborne or position.y > first_height + 0.25
