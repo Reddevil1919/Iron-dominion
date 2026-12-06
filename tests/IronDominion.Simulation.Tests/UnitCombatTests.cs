@@ -347,14 +347,20 @@ public sealed class UnitCombatTests
         var match = Match(new Sight(), Tank(First, Blue, 0),
             new Building(Second, Orange, new SimVector(2, 0), BuildingKind.Barracks, 700),
             new Building(Third, Orange, new SimVector(8, 0), BuildingKind.Barracks, 700));
+        var initial = match.World;
         match.Schedule(new AttackCommand(Blue, 1, 1, [First], Third));
         Assert.Equal(Third, Assert.Single(match.Tick().OfType<ShotFired>()).Target);
+        var engaged = match.World;
+        Assert.Equal(Third, engaged.FocusedTarget(First));
+        Assert.Null(initial.FocusedTarget(First));
 
         match.Schedule(new HoldPositionCommand(Blue, 2, 2, [First]));
         for (var i = 0; i < 39; i++)
             match.Tick();
         Assert.Equal(Second, Assert.Single(match.Tick().OfType<ShotFired>()).Target);
         Assert.Equal(default, Position(match, First));
+        Assert.Null(match.World.FocusedTarget(First));
+        Assert.Equal(Third, engaged.FocusedTarget(First));
     }
 
     [Theory]

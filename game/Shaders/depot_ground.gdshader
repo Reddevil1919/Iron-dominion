@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://Shaders/depot_palette.gdshaderinc"
+#include "res://Shaders/depot_aggregate.gdshaderinc"
 render_mode specular_disabled;
 
 varying vec3 world_position;
@@ -12,22 +13,6 @@ float edge(vec2 p, vec4 rectangle) {
     return max(offset.x, offset.y);
 }
 
-float hash_cell(vec2 cell) {
-    vec3 p = fract(vec3(cell.xyx) * 0.1031);
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
-}
-
-float noise_at(vec2 p) {
-    vec2 cell = floor(p);
-    vec2 mix_weight = smoothstep(vec2(0.0), vec2(1.0), fract(p));
-    return mix(
-        mix(hash_cell(cell), hash_cell(cell + vec2(1.0, 0.0)), mix_weight.x),
-        mix(hash_cell(cell + vec2(0.0, 1.0)), hash_cell(cell + vec2(1.0)), mix_weight.x),
-        mix_weight.y
-    );
-}
-
 void vertex() {
     world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -35,10 +20,10 @@ void vertex() {
 void fragment() {
     vec2 p = world_position.xz;
     vec2 a = abs(p);
-    float macro = noise_at(p * 0.055);
-    float grit = noise_at(p * 1.18);
-    float fine = noise_at(p * 3.6);
-    float soil_mottle = noise_at(p * 0.29);
+    float macro = depot_noise(p * 0.055);
+    float grit = depot_noise(p * 1.18);
+    float fine = depot_noise(p * 3.6);
+    float soil_mottle = depot_noise(p * 0.29);
     float surface_detail = (grit - 0.5) * 0.05 + (fine - 0.5) * 0.022;
 
     float road = min(min(edge(a, roads[0]), edge(a, roads[1])), edge(a, roads[2]));
@@ -53,16 +38,16 @@ void fragment() {
         smoothstep(0.26, 0.82, macro * 0.67 + soil_mottle * 0.33));
     vec3 verge = vec3(0.42, 0.39, 0.31) + vec3((grit - 0.5) * 0.11);
     vec3 ground = mix(scrub, verge, 1.0 - smoothstep(0.08, 1.8, min(road, concrete) + grit * 0.7));
-    vec3 aggregate = vec3(0.31, 0.33, 0.32) + vec3((soil_mottle - 0.5) * 0.07);
+    vec3 aggregate = DEPOT_ASPHALT + vec3((soil_mottle - 0.5) * 0.07);
     float tire_wear = exp(-pow((a.y - 1.33) * 2.0, 2.0)) * smoothstep(0.22, 0.75, macro);
     aggregate -= vec3(tire_wear * 0.049);
     ground = mix(ground, aggregate, 1.0 - smoothstep(-0.18, 0.20, road + (grit - 0.5) * 0.2));
 
     vec2 slab = abs(fract((p + vec2(2.0, 0.7)) / 3.8) - 0.5);
     float seam = smoothstep(0.465, 0.495, max(slab.x, slab.y));
-    float slab_tone = hash_cell(floor((p + vec2(2.0, 0.7)) / 3.8));
+    float slab_tone = depot_hash(floor((p + vec2(2.0, 0.7)) / 3.8));
     float patchwork = smoothstep(0.33, 0.77, macro * 0.54 + soil_mottle * 0.46);
-    vec3 cement = mix(vec3(0.44, 0.43, 0.38), vec3(0.49, 0.49, 0.44), patchwork)
+    vec3 cement = mix(DEPOT_CONCRETE, vec3(0.49, 0.49, 0.44), patchwork)
         + vec3(slab_tone * 0.06 - seam * 0.10);
     ground = mix(ground, cement, 1.0 - smoothstep(-0.12, 0.28, concrete));
 

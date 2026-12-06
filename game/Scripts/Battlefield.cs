@@ -102,7 +102,8 @@ public partial class Battlefield : Node3D
         WorldEntity[] legacyRoster = [.. units, blueHq, orangeHq, blueBarracks, orangeBarracks, .. sectorBoard.Sectors];
         var legacyMap = new WorldEntities(legacyRoster, cover, layout);
         var world = legacyMap;
-        if (benchmark is null)
+        var completed = benchmark is { Depot: true } ? DepotBenchmarkScenario.Buildings(benchmark.Units, _buildingDefinitions) : [];
+        if (benchmark is null || benchmark.Depot)
         {
             var factories = StartingFactories();
             var roster = legacyRoster.Select(actor => actor is Building { Kind: BuildingKind.Headquarters } hq
@@ -116,6 +117,8 @@ public partial class Battlefield : Node3D
         _navigation = navigation;
         foreach (var factory in world.Buildings.Where(building => _startingFactories.ContainsKey(building.Id)))
             AddStartingFactory(factory.Id, factory.HitPoints);
+        foreach (var building in completed)
+            AddConstructedBuilding(building.Id, building.Placement!, building.HitPoints);
         var sight = new BattlefieldSight(GetWorld3D(), _buildings);
         var fog = new BattlefieldFog(this, BattlefieldNavigation.BoxBounds(groundCollision), sight);
         _fog = fog;
@@ -123,6 +126,13 @@ public partial class Battlefield : Node3D
         DepotLighting.Configure(this, GetNode<WorldEnvironment>("WorldEnvironment"));
         _contactShadows = new BattlefieldContactShadows(this, BattlefieldNavigation.BoxBounds(groundCollision).End.Y);
         var session = new GameSession(world, configuration, navigation, sight);
+        if (benchmark is { Depot: true })
+        {
+            NavigationServer3D.MapSetUseAsyncIterations(_navigationRegion.GetNavigationMap(), false);
+            session = DepotBenchmarkScenario.Start(session, world, configuration, navigation, sight, completed);
+            DepotBenchmarkScenario.SetCamera(GetNode<Node3D>("CameraRig"), GetViewport().GetCamera3D());
+            _healthBars[DepotBenchmarkScenario.Tank].SetHitPoints(120);
+        }
         _session = session;
         var menuLayer = new CanvasLayer { Name = "MatchMenuLayer", Layer = 2, ProcessMode = ProcessModeEnum.Always };
         var menu = new MatchMenu { Name = "MatchMenu" };
@@ -152,7 +162,7 @@ public partial class Battlefield : Node3D
         var feedback = new BattlefieldFeedback(this, canvas, surfaces, _audio);
         _feedback = feedback;
         _selectionPanel = new SelectionPanel(canvas, selection, configuration, _unitSelection);
-        _unitSelection.Initialize(selection, _views, ground,
+        _unitSelection.Initialize(selection, _views, ground, GetNode<RtsCamera>("CameraRig"),
             (selected, destination, attackMove) =>
             {
                 if (attackMove)
@@ -228,6 +238,7 @@ public partial class Battlefield : Node3D
         mesh.Mesh = _buildingArt.Model(definition.Kind, plan, _teamMaterials[owner].AlbedoColor,
             body.GetMeta("relay_roof", false).AsBool());
         mesh.Rotation = Vector3.Up * front;
+        body.AddChild(_buildingArt.Foundation(plan, front));
         var apron = _buildingArt.Apron(plan.Depth, marker.Position.Length(), ApronWidth(definition.Kind, plan.Width));
         apron.Position = new Vector3(marker.Position.X, 0, marker.Position.Z);
         apron.Rotation = mesh.Rotation;
@@ -261,7 +272,7 @@ public partial class Battlefield : Node3D
         _benchmark?.ScheduleOrders(session);
         var startedAt = _benchmark is null ? 0 : Stopwatch.GetTimestamp();
         var events = session.AdvanceOneTick();
-        _benchmark?.RecordTick(startedAt, events);
+        _benchmark?.RecordTick(startedAt, events, session.World);
         if (session.World.Result == MatchResult.Running
             && _enemyCommander is { } commander && _enemyCommands is { } commands
             && EnemyCommander.IsDecisionTick(session.World.Tick))
@@ -279,8 +290,13 @@ public partial class Battlefield : Node3D
         var destroyed = false;
         foreach (var gameEvent in events)
         {
-            if (gameEvent is CommandProcessed order && order.Command.Player == LocalPlayer && !order.Result.Accepted)
-                _feedback?.Reject(order.Result.RejectionCode, order.Tick);
+            if (gameEvent is CommandProcessed order)
+            {
+                if (order.Result.Accepted)
+                    ClearReplacedTankTargets(order.Command);
+                else if (order.Command.Player == LocalPlayer)
+                    _feedback?.Reject(order.Result.RejectionCode, order.Tick);
+            }
             if (gameEvent is WorkshopResearchInterrupted interrupted && interrupted.Player == LocalPlayer)
                 _feedback?.ShowNotice("Research paused. Select another research center to resume for free.", interrupted.Tick);
             if (gameEvent is ShotFired shot
@@ -290,7 +306,7 @@ public partial class Battlefield : Node3D
                 && FindActorPosition(shot.Target, session.World) is { } target
                 && _views.Find(view => view.Id == shot.Attacker) is { } attacker)
             {
-                attacker.PlayShot(origin, target);
+                attacker.PlayShot(origin, target, shot.Target);
                 var impact = ResolveShotSurface(shot.Target, target);
                 _feedback?.Fire(shot, attacker, impact,
                     _visibleLosses.Contains(shot.Attacker), _visibleLosses.Contains(shot.Target));
@@ -304,7 +320,11 @@ public partial class Battlefield : Node3D
                 if (visibleActors.Contains(repair.Engineer) && visibleActors.Contains(repair.Tank)
                     && _views.Find(view => view.Id == repair.Engineer) is { } engineer
                     && _views.Find(view => view.Id == repair.Tank)?.ArmorMesh is { } armor)
-                    _feedback?.Weld(repair, engineer.WeldContact(armor, repair.Tick));
+                {
+                    var contact = engineer.WeldContact(armor, repair.Tick);
+                    if (engineer.TorchAt(contact.Point))
+                        _feedback?.Weld(repair, contact);
+                }
             }
             if (gameEvent is UnitSpawned spawn)
                 AddUnitView(spawn.Unit);
@@ -321,6 +341,7 @@ public partial class Battlefield : Node3D
             _unitSelection.RefreshSelection();
 
         UpdateConstructionSites(session.World, fog);
+        UpdateBuildingProduction(session.World);
         _constructionMenu?.Update(events);
         _productionPanel?.Update(session.World);
         _sectorBoard?.Update(session.World, fog.CanSeeGround);
@@ -345,7 +366,7 @@ public partial class Battlefield : Node3D
 
         try
         {
-            if (_benchmark.RecordFrame(_views.Count, _navigation.PathRequests))
+            if (_benchmark.RecordFrame(_views.Count, _navigation.PathRequests, _session!.World.Tick))
                 GetTree().Quit();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -414,7 +435,10 @@ public partial class Battlefield : Node3D
             var travelled = view.ApplyPosition(new Vector3(position.X, world.UnitAltitude(view.Id), position.Z),
                 Engine.PhysicsTicksPerSecond);
             if (view.Kind.IsAirborne())
+            {
+                view.UpdateRotors(world.Tick, Engine.PhysicsTicksPerSecond);
                 continue;
+            }
             if (view.Kind.UsesCover())
             {
                 if (view.Kind == UnitKind.EngineerSquad)
@@ -428,6 +452,7 @@ public partial class Battlefield : Node3D
 
             if (world.TryGetHitPoints(view.Id, out var hitPoints))
                 view.ShowTankDamage(hitPoints);
+            UpdateTankAim(view, world);
             if (!emitEffects || !view.Visible)
                 continue;
 
@@ -436,6 +461,39 @@ public partial class Battlefield : Node3D
             if ((world.Tick + view.Id.Value) % EngineSmokeIntervalTicks == 0 && view.EngineSmokeOrigin is { } engine)
                 _feedback?.EngineSmoke(view.Id, world.Tick, engine);
         }
+    }
+
+    private void UpdateTankAim(UnitView tank, IReadOnlyWorld world)
+    {
+        var target = world.FocusedTarget(tank.Id) ?? tank.LastTankTarget;
+        if (target is { } id && _fog!.VisibleActors.Contains(id)
+            && world.TryGetHitPoints(id, out var hitPoints) && hitPoints > 0)
+        {
+            var actor = _buildings.TryGetValue(id, out var building)
+                ? (Node3D)building : _views.Find(view => view.Id == id);
+            tank.ShowTankAim(actor);
+            return;
+        }
+
+        tank.ClearShotTarget();
+        tank.ShowTankAim(null);
+    }
+
+    private void ClearReplacedTankTargets(GameCommand command)
+    {
+        var units = command switch
+        {
+            MoveCommand move => move.Units,
+            HoldPositionCommand hold => hold.Units,
+            AttackCommand attack => attack.Units,
+            _ => []
+        };
+        if (units.IsEmpty)
+            return;
+
+        foreach (var view in _views)
+            if (view.Kind == UnitKind.Tank && units.Contains(view.Id))
+                view.ClearShotTarget();
     }
 
     private void DestroyView(EntityId id, long tick)

@@ -66,6 +66,44 @@ public sealed class UnitProductionTests
         Assert.Equal(Exit, tank.Position);
     }
 
+    [Fact]
+    public void FactoryDispatchIsPublishedOnlyWhenTheExitClearsAndSurvivesRestore()
+    {
+        var factory = new EntityId(14);
+        var map = new WorldEntities([
+            new Building(factory, Blue, default, BuildingKind.TankFactory, 1000, Exit)
+        ]);
+        var navigation = new Navigation { BlockedExit = Exit };
+        var sight = new Sight(false);
+        var match = new GameSimulation(map, Configuration, navigation, sight);
+        match.Schedule(new TrainUnitCommand(Blue, 1, 1, factory, UnitKind.Tank));
+        for (var tick = 0; tick < 5; tick++)
+            Assert.Empty(match.Tick().OfType<UnitSpawned>());
+        var blocked = match.World;
+        Assert.Equal(0, Assert.Single(blocked.TrainingQueue(factory)).RemainingTicks);
+        Assert.Null(blocked.LastTankSpawnTick(factory));
+
+        match = GameSimulation.Restore(map, Configuration, navigation, sight, match.Capture());
+        Assert.Empty(match.Tick());
+        Assert.Null(match.World.LastTankSpawnTick(factory));
+        navigation.BlockedExit = null;
+        var spawn = Assert.IsType<UnitSpawned>(Assert.Single(match.Tick()));
+        Assert.Equal(Exit, spawn.Unit.Position);
+        Assert.Equal(spawn.Tick, match.World.LastTankSpawnTick(factory));
+        Assert.Null(blocked.LastTankSpawnTick(factory));
+
+        var checkpoint = match.Capture();
+        match = GameSimulation.Restore(map, Configuration, navigation, sight, checkpoint);
+        Assert.Equal(spawn.Tick, match.World.LastTankSpawnTick(factory));
+        Assert.Empty(match.Tick().OfType<UnitSpawned>());
+        Assert.Equal(spawn.Tick, match.World.LastTankSpawnTick(factory));
+        var invalid = checkpoint with
+        {
+            Buildings = [checkpoint.Buildings[0] with { LastTankSpawnTick = checkpoint.Tick + 1 }]
+        };
+        Assert.Throws<InvalidDataException>(() => GameSimulation.Restore(map, Configuration, navigation, sight, invalid));
+    }
+
     [Theory]
     [InlineData(1, 9, UnitKind.Tank, "invalid_production_type")]
     [InlineData(2, 9, UnitKind.InfantrySquad, "not_owner")]

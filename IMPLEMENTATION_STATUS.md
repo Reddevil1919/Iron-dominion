@@ -88,6 +88,25 @@ camera size between 32 m and 136 m around the current focus.
 | Graphical Linux smoke test | Launched the game in Godot .NET and observed the view change with an arrow key, the mouse wheel and the pointer at the left edge. |
 | Headless Windows x64 export | Generated the executable and PCK from Linux and verified that the published game assembly contains `RtsCamera`. Native Windows execution remains to be tested. |
 
+### Camera drag and combat aim
+
+Hold the right mouse button and drag to pull the ground under the
+pointer. A short click still issues the usual order on release. Drags
+keep the selection and respect the existing terrain bounds.
+
+Infantry keeps its travel heading while moving and turns gradually to
+aim at a stop. A tank tracks its visible target between shots, with
+recoil handled independently. A destroyed or hidden target releases
+the visual lock. Focused attacks continue to use the existing saved
+orders.
+
+The Release build, 176 xUnit tests and 22 Godot headless scenarios
+passed locally. The drag was also exercised under Linux X11 with
+Compatibility. The combat scenario checks the turret during cooldown,
+and the cover scenario samples infantry heading during combat and
+departure. GitHub Actions reported a billing lock before the .NET,
+Godot and Windows jobs started on PR #51.
+
 ## RTS-005 unit selection and control groups
 
 The battlefield starts with two infantry squads and one tank per side.
@@ -945,6 +964,78 @@ Godot 4.6.3 .NET on Linux with Compatibility and Mesa llvmpipe. Hardware
 rendering and Windows graphics were outside this visual validation.
 GitHub Actions reported a billing lock before the .NET and Godot jobs
 could start on PR #47.
+
+## Construction and production motion
+
+Foundations, structure and partial cladding follow the real build
+progress at 0, 35 and 75 percent. The completed actor takes over when
+the simulation completes construction. Factory shutters animate only
+after a tank spawns on its apron. A blocked exit keeps the shutter
+closed and shows an amber lamp. The helipad also signals a waiting
+launch. Helicopter lift follows the existing two-second trajectory
+and rotor speed builds from the saved launch tick.
+
+Format 7 adds the last successful factory dispatch tick. Matching
+older saves load with the shutter closed. Tests exercise restoring
+the structural phase, a blocked queue, a partially open shutter and
+the rotor phase during takeoff. The Release build, 177 xUnit tests
+and 23 Godot headless scenarios passed locally. The three-sequence
+video uses Godot 4.6.3 .NET Compatibility on Linux with Mesa llvmpipe.
+GitHub Actions reported a billing lock before the .NET, Godot and
+Windows jobs could start on PR #48.
+
+## Infantry uniforms and transitions
+
+Both factions get cloth grain, double stitching on the weighted shells,
+reinforced elbows and knees, and worn webbing and hardware. The shoulder
+and helmet colors and the engineer's amber tool pack read at tactical
+zoom. The close and tactical before-and-after views use fixed cameras.
+
+Lead soldiers plant a boot before settling low and reuse the existing
+weight transfer to move off under suppression. Engineers step into
+their working pose and sparks wait for the tool to reach the hull on
+a repair pulse. Loading a repair restores the pose from the saved order.
+These changes add no checkpoint fields or gameplay rules.
+
+The Release build, 176 xUnit tests and 22 headless Godot scenarios
+passed locally. Targeted Godot checks cover movement, turning, cover,
+suppression recovery, and repair including a paused restore. Captures
+were rendered with Godot 4.6.3 .NET Compatibility and Mesa llvmpipe
+on Linux. GitHub Actions reported a billing lock before the .NET,
+Godot and Windows jobs could start on PR #49.
+
+## Depot grounds and renderer comparison
+
+Concrete skirts and soft contact bands anchor the five building
+types. Gravel shoulders blend into the surrounding ground and
+worn asphalt lanes follow production exits. The procedural detail
+is distance-filtered. Decorative patches preserve navigation and
+sit below the existing fog plane. They add no checkpoint state.
+
+Compatibility and Forward+ rendered the same restored match in
+two fixed cameras. The tactical image shows access paths and the
+visibility boundary. The close image keeps the compact health
+bars visible beside the surface detail. The comparison is a single
+board. Both renderers use Mesa software rasterization in Linux.
+
+The Release build, 176 xUnit tests and 22 Godot headless scenarios
+passed. The depot scenario also checks the rotated lane and the
+foundation against the fog plane. GitHub Actions reported a
+billing lock before the .NET, Godot and Windows jobs started on
+PR #50.
+
+The Release benchmark measured two runs per renderer and unit count
+at 960 × 540 on the cloud's two-CPU quota. Both 50- and 100-unit
+scenarios recorded the three live production queues, an airborne scout
+and an active repair for all 100 measured ticks. The eight samples
+and their hardware and timing limits are recorded in the
+[performance report](docs/09-PERFORMANCE.md#depot-ground-finishes-milestone).
+
+The milestone Windows x64 ZIP was exported from `984b8dd` with
+Godot 4.6.3 .NET and the self-contained .NET 10.0.15 runtime. The ZIP
+CRC and SHA-256 passed. The PE architecture, PCK shader and runtime
+DLLs were inspected on Linux. Native Windows execution remains
+unverified in this environment.
 
 ## Next
 

@@ -14,6 +14,7 @@ public partial class UnitSelectionController : Control
     private UnitSelection? _selection;
     private IReadOnlyList<UnitView> _units = [];
     private StaticBody3D _ground = null!;
+    private RtsCamera _camera = null!;
     private Action<IReadOnlyList<EntityId>, SimVector, bool> _move = null!;
     private Action<IReadOnlyList<EntityId>> _hold = null!;
     private Func<GodotObject, EntityId?> _hostile = null!;
@@ -24,6 +25,9 @@ public partial class UnitSelectionController : Control
     private Vector2? _start;
     private Vector2 _pointer;
     private bool _dragging;
+    private Vector2? _rightStart;
+    private Vector2 _rightPointer;
+    private bool _panning;
     private bool _mouseInWindow = true;
     private bool _windowFocused = true;
     private Input.CursorShape _cursor = Input.CursorShape.Arrow;
@@ -34,7 +38,7 @@ public partial class UnitSelectionController : Control
     public bool HasRepairCursor() => _cursor == Input.CursorShape.Help;
 
     public void Initialize(UnitSelection selection, IReadOnlyList<UnitView> units,
-        StaticBody3D ground, Action<IReadOnlyList<EntityId>, SimVector, bool> move,
+        StaticBody3D ground, RtsCamera camera, Action<IReadOnlyList<EntityId>, SimVector, bool> move,
         Action<IReadOnlyList<EntityId>> hold,
         Func<GodotObject, EntityId?> hostile, Action<IReadOnlyList<EntityId>, EntityId> attack,
         Action<IReadOnlyList<EntityId>, EntityId> repair, Action<string> reject, Func<GodotObject?, bool> selectBuilding)
@@ -42,6 +46,7 @@ public partial class UnitSelectionController : Control
         _selection = selection;
         _units = units;
         _ground = ground;
+        _camera = camera;
         _move = move;
         _hold = hold;
         _hostile = hostile;
@@ -86,6 +91,9 @@ public partial class UnitSelectionController : Control
 
         if (inputEvent is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } button)
         {
+            if (_rightStart.HasValue)
+                return;
+
             var point = button.Position;
             if (AttackMoveArmed)
             {
@@ -100,9 +108,11 @@ public partial class UnitSelectionController : Control
         }
         else if (inputEvent is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } move)
         {
-            AttackMoveArmed = false;
-            var point = move.Position;
-            _pending.Enqueue(() => OrderSelected(selection, point));
+            if (_start.HasValue)
+                return;
+
+            _rightStart = _rightPointer = move.Position;
+            _camera.RightButtonHeld = true;
             GetViewport().SetInputAsHandled();
         }
         else if (inputEvent.IsActionPressed("order_attack_move", exactMatch: true))
@@ -140,7 +150,13 @@ public partial class UnitSelectionController : Control
 
     public override void _Input(InputEvent inputEvent)
     {
-        if (_start is not { } start || _selection is not { } selection)
+        if (_selection is not { } selection)
+            return;
+
+        if (_rightStart is { } rightStart && HandleRightGesture(inputEvent, selection, rightStart))
+            return;
+
+        if (_start is not { } start)
             return;
 
         if (inputEvent is InputEventMouseMotion motion)
@@ -165,6 +181,46 @@ public partial class UnitSelectionController : Control
         }
     }
 
+    private bool HandleRightGesture(InputEvent input, UnitSelection selection, Vector2 start)
+    {
+        var viewport = GetViewport();
+        if (input is InputEventMouseMotion motion)
+        {
+            PanTo(start, motion.Position);
+        }
+        else if (input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } button)
+        {
+            if (!button.Canceled)
+            {
+                PanTo(start, button.Position);
+                if (!_panning && viewport.GuiGetHoveredControl() is null)
+                {
+                    AttackMoveArmed = false;
+                    var point = button.Position;
+                    _pending.Enqueue(() => OrderSelected(selection, point));
+                }
+            }
+            CancelRightGesture();
+        }
+        else
+        {
+            return false;
+        }
+
+        viewport.SetInputAsHandled();
+        return true;
+    }
+
+    private void PanTo(Vector2 start, Vector2 pointer)
+    {
+        if (!_panning && start.DistanceSquaredTo(pointer) < DragThreshold * DragThreshold)
+            return;
+
+        _panning = true;
+        _camera.DragGround(_rightPointer, pointer);
+        _rightPointer = pointer;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         if (_selection is not { } selection)
@@ -178,7 +234,12 @@ public partial class UnitSelectionController : Control
         }
 
         var viewport = GetViewport();
-        if (!_mouseInWindow || !_windowFocused || _start.HasValue || AttackMoveArmed
+        if (_panning)
+        {
+            SetCursor(Input.CursorShape.Drag);
+            return;
+        }
+        if (!_mouseInWindow || !_windowFocused || _start.HasValue || _rightStart.HasValue || AttackMoveArmed
             || viewport.GuiGetHoveredControl() is not null)
         {
             SetCursor(Input.CursorShape.Arrow);
@@ -213,6 +274,7 @@ public partial class UnitSelectionController : Control
     private void OnMouseExited()
     {
         _mouseInWindow = false;
+        CancelRightGesture();
         SetCursor(Input.CursorShape.Arrow);
     }
 
@@ -389,6 +451,7 @@ public partial class UnitSelectionController : Control
     {
         AttackMoveArmed = false;
         CancelGesture();
+        CancelRightGesture();
         SetCursor(Input.CursorShape.Arrow);
     }
 
@@ -397,6 +460,14 @@ public partial class UnitSelectionController : Control
 
     private static UnitView? FriendlyTank(GodotObject? actor, UnitSelection selection) =>
         actor is UnitView { Kind: UnitKind.Tank } tank && selection.CanSelect(tank.Id) ? tank : null;
+
+    private void CancelRightGesture()
+    {
+        _rightStart = null;
+        _panning = false;
+        if (_camera is not null)
+            _camera.RightButtonHeld = false;
+    }
 
     private void CancelGesture()
     {

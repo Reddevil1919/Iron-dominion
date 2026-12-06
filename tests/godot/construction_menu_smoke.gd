@@ -63,7 +63,10 @@ func _run() -> void:
 	assert(current_scene.has_node("ConstructionSite") and not panel.visible)
 	assert((current_scene.get_node("ConstructionSite") as Node3D).global_position.distance_to(SITE) < 0.15)
 
-	await _ticks(20)
+	var site := current_scene.get_node("ConstructionSite")
+	assert(site.get_node("Foundations").visible and not site.get_node("Structure").visible)
+	await _ticks(95)
+	assert(site.get_node("Structure").visible and not site.get_node("Finishing").visible)
 	var construction := current_scene.get_node("ConstructionSite/Progress") as Label3D
 	var paused_at := ""
 	await _key(KEY_ESCAPE)
@@ -71,10 +74,13 @@ func _run() -> void:
 	paused_at = construction.text
 	await _click(_menu_button("SaveButton").get_global_rect().get_center())
 	await _click(_menu_button("ResumeButton").get_global_rect().get_center())
-	await _ticks(12)
+	await _ticks(100)
+	assert(site.get_node("Finishing").visible, "Cladding follows the progress of the structure")
 	await _key(KEY_ESCAPE)
 	await _click(_menu_button("LoadButton").get_global_rect().get_center())
 	assert(current_scene.get_node("ConstructionSite/Progress").text == paused_at and paused)
+	assert(site.get_node("Structure").visible and not site.get_node("Finishing").visible,
+		"Reloading an earlier tick restores the earlier build stage")
 	await _click(_menu_button("ResumeButton").get_global_rect().get_center())
 
 	tank = _tank()

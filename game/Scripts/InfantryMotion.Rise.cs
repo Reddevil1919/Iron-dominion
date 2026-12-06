@@ -18,7 +18,7 @@ internal sealed partial class InfantryMotion
 
     private bool AdvanceRise(float delta, bool moving)
     {
-        if (moving && !_wasMoving && !IsRising && _stationaryCover >= KneelingThreshold)
+        if (moving && !_wasMoving && !IsRising && _stationaryLow >= KneelingThreshold)
         {
             // Capture the last kneeling pose before the interpolated squad root moves away from it.
             for (var soldier = 0; soldier < _kneeling.Length; soldier++)

@@ -100,10 +100,17 @@ public partial class Battlefield
         session.SyncRestoredConstructionNavigation();
         fog.Update(observation);
         UpdateConstructionSites(session.World, fog);
+        UpdateBuildingProduction(session.World);
+        foreach (var id in _productionViews.Keys)
+            _buildings[id].ResetPhysicsInterpolation();
         UpdateActorVisibility(fog.VisibleActors);
-        UpdateUnitViews(session.World);
         foreach (var view in _views)
+        {
+            if (session.World.TryGetUnitPosition(view.Id, out var position))
+                view.Position = new Vector3(position.X, session.World.UnitAltitude(view.Id), position.Z);
             view.ResetPhysicsInterpolation();
+        }
+        UpdateUnitViews(session.World);
         _contactShadows?.Render(_views);
         _productionPanel?.Update(session.World);
         _sectorBoard?.Update(session.World, fog.CanSeeGround);

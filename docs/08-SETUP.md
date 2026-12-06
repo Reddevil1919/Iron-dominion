@@ -127,7 +127,9 @@ The prototype runs a 128 m × 128 m battlefield with two bases and a 20 Hz
 simulation clock. Each base starts with a headquarters, a barracks and a tank
 factory. Use the arrow
 keys, the physical WASD positions (ZQSD on AZERTY), or the 24 pixels
-inside the window edges to pan. The wheel zooms between the 32 m close
+inside the window edges to pan. Hold the right mouse button and drag
+to pull the map under the pointer. A short right-click still issues the
+normal unit order. The wheel zooms between the 32 m close
 view and the 136 m overview while keeping the same ground focus. The
 terrain bounds limit how far the focus can move.
 
@@ -157,7 +159,8 @@ visible enemies within range.
 The pointer becomes a crosshair over a visible orange unit or building.
 Right-click the enemy to focus fire. Selected units
 approach a reachable position if needed and stop once they can
-fire. Units also fire automatically at visible enemies in range.
+fire. A tank keeps tracking its visible target through the reload.
+Units also fire automatically at visible enemies in range.
 The roadblock and buildings block line of sight. Infantry fire shows
 staggered flashes at the rifles and small impact puffs. Cannon fire has
 a larger flash, a compact shell and a heavier impact. Dirt and gravel
@@ -221,9 +224,10 @@ resume, save, load, restart or quit. **Save match** replaces the local
 slot. **Load saved match** restores the saved tick and leaves the game
 paused so you can inspect it before clicking **Resume**. Loading resets
 selection and control groups. The result screen can load the slot, start
-a new match or quit. Format 6 saves preserve research alongside aircraft
-flight and airport queues. Matching saves in formats 1 through 5 can
-still be loaded.
+a new match or quit. Format 7 saves preserve factory dispatch timing
+alongside construction, research and aircraft flight. Matching saves
+in formats 1 through 6 can still be loaded. A factory from an older
+save stays closed until its next successful dispatch.
 
 The local slot is `user://match-save.json`. Godot resolves this path in the
 application data directory for the signed-in system user. On Windows it is

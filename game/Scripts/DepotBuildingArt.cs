@@ -4,7 +4,7 @@ using IronDominion.Domain;
 namespace IronDominion.Game;
 
 /// <summary>Depot kit authored with the front facing local +Z.</summary>
-internal sealed class DepotBuildingArt
+internal sealed partial class DepotBuildingArt
 {
     private static readonly Color Concrete = Weathered("9a9a88");
     private static readonly Color Footing = Weathered("686f65");
@@ -17,6 +17,7 @@ internal sealed class DepotBuildingArt
 
     private readonly Dictionary<(BuildingKind Kind, float Width, float Depth, Color Team, bool Relay), ArrayMesh> _models = new();
     private ShaderMaterial? _surface;
+    private readonly DepotGroundArt _ground = new();
 
     private ShaderMaterial Surface
     {
@@ -61,13 +62,15 @@ internal sealed class DepotBuildingArt
     public static SimVector? LocalProductionExit(BuildingKind kind, ConstructionDefinition plan) =>
         new BuildingPlacement(default, kind, default, 0).ProductionExit(plan);
 
+    public MeshInstance3D Foundation(ConstructionDefinition plan, float front = 0f) =>
+        _ground.Foundation(plan.Width, plan.Depth, front);
+
     public MeshInstance3D Apron(float depth, float exit, float width)
     {
         var start = depth / 2 - 0.55f;
         var length = exit - start;
         var mesh = new ArtMesh();
         // Paint and surfacing outside the building footprint are purely decorative.
-        mesh.Box(new(0, 0.022f, -length / 2), new(width, 0.036f, length + 0.45f), Footing);
         foreach (var side in new[] { -1, 1 })
         {
             mesh.Box(new(side * width * 0.43f, 0.043f, -length / 2), new(0.12f, 0.014f, length), Paint);
@@ -75,11 +78,13 @@ internal sealed class DepotBuildingArt
                 Paint, new Basis(Vector3.Up, -side * 0.55f));
         }
         mesh.Box(new(0, 0.05f, 0), new(0.17f, 0.015f, 0.17f), Paint);
-        return new MeshInstance3D
+        var apron = new MeshInstance3D
         {
             Name = "ProductionApron", Position = Vector3.Back * exit, Mesh = mesh.Build(Surface),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
+        apron.AddChild(_ground.Access(width, length));
+        return apron;
     }
 
     private static void Headquarters(ModelBuilder m, Color team)
@@ -155,7 +160,12 @@ internal sealed class DepotBuildingArt
 
     private static void Factory(ModelBuilder m, Color team)
     {
-        m.Box(0, 1.82f, -0.053f, 0.89f, 3.28f, 0.81f, Steel);
+        // The opening is a recessed bay so the shutter can reveal actual depth.
+        m.Box(0, 1.82f, -0.158f, 0.89f, 3.28f, 0.60f, Steel);
+        foreach (var side in new[] { -1, 1 })
+            m.Box(side * 0.361f, 1.82f, 0.245f, 0.168f, 3.28f, 0.21f, Steel);
+        m.Box(0, 1.67f, 0.144f, 0.56f, 2.98f, 0.015f, Iron);
+        m.Box(0, 3.30f, 0.245f, 0.56f, 0.26f, 0.21f, Steel);
         m.Box(0, 3.50f, -0.053f, 0.94f, 0.21f, 0.84f, Roof);
         m.Box(-0.03f, 3.99f, -0.17f, 0.82f, 0.85f, 0.25f, Iron);
         m.Box(-0.03f, 4.54f, -0.17f, 0.86f, 0.23f, 0.30f, Frame);
@@ -165,10 +175,6 @@ internal sealed class DepotBuildingArt
             foreach (var side in new[] { -1, 1 })
                 m.Box(side * 0.45f, 1.93f, bay * 0.105f - 0.056f, 0.022f, 2.92f, 0.022f, Concrete);
         }
-        m.Box(0, 1.66f, 0.356f, 0.61f, 3.00f, 0.048f, Iron);
-        m.Box(0, 1.65f, 0.384f, 0.51f, 2.88f, 0.02f, Roof);
-        for (var slat = 0; slat < 13; slat++)
-            m.Box(0, 0.38f + slat * 0.20f, 0.40f, 0.50f, 0.042f, 0.02f, Steel);
         foreach (var side in new[] { -1, 1 })
         {
             m.Box(side * 0.289f, 1.62f, 0.403f, 0.045f, 2.91f, 0.105f, Frame);

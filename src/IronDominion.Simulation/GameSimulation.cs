@@ -260,24 +260,28 @@ public sealed partial class GameSimulation : IGameSimulation
     private WorldSnapshot Snapshot(long tick, MatchResult result = MatchResult.Running) => new(
         tick, result, _movement?.Positions ?? _initialPositions, _combat?.Health ?? _initialHealth, _units, _entities.CoverZones,
         _combat?.Suppression ?? ImmutableDictionary<EntityId, long>.Empty,
+        _combat?.OrderedTargets ?? ImmutableDictionary<EntityId, EntityId>.Empty,
         _economy?.Credits ?? ImmutableDictionary<PlayerId, int>.Empty,
         _economy?.Income ?? ImmutableDictionary<PlayerId, long>.Empty,
         _sectorControl?.Sectors ?? _initialSectors,
         _construction?.Sites ?? [],
         _repairs?.Active ?? ImmutableDictionary<EntityId, EntityId>.Empty,
         _production?.Queues ?? ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>>.Empty,
+        _production?.FactorySpawnTicks ?? ImmutableDictionary<EntityId, long>.Empty,
         _research?.States ?? ImmutableDictionary<PlayerId, WorkshopResearchState>.Empty);
 
     private sealed record WorldSnapshot(long Tick, MatchResult Result, ImmutableDictionary<EntityId, SimVector> Positions,
         ImmutableDictionary<EntityId, int> Health, ImmutableDictionary<EntityId, Unit> Units,
         ImmutableArray<CoverZone> CoverZones,
         ImmutableDictionary<EntityId, long> Suppression,
+        ImmutableDictionary<EntityId, EntityId> FocusedTargets,
         ImmutableDictionary<PlayerId, int> Balances,
         ImmutableDictionary<PlayerId, long> IncomeRates,
         ImmutableArray<SectorState> Sectors,
         ImmutableArray<ConstructionSite> ConstructionSites,
         ImmutableDictionary<EntityId, EntityId> Repairs,
         ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>> Queues,
+        ImmutableDictionary<EntityId, long> FactorySpawnTicks,
         ImmutableDictionary<PlayerId, WorkshopResearchState> Research) : IReadOnlyWorld
     {
         public float UnitAltitude(EntityId id) => Units.TryGetValue(id, out var unit) ? unit.AltitudeAt(Tick) : 0;
@@ -290,9 +294,13 @@ public sealed partial class GameSimulation : IGameSimulation
             Health.GetValueOrDefault(id) > 0 && Units.TryGetValue(id, out var unit)
             && CoverZone.Protects(CoverZones, unit, Positions[id]);
         public bool IsSuppressed(EntityId id) => Suppression.TryGetValue(id, out var through) && Tick <= through;
+        public EntityId? FocusedTarget(EntityId attacker) =>
+            FocusedTargets.TryGetValue(attacker, out var target) ? target : null;
         public EntityId? RepairingTank(EntityId engineer) => Repairs.TryGetValue(engineer, out var tank) ? tank : null;
         public int Credits(PlayerId player) => Balances.GetValueOrDefault(player);
         public long IncomePerSecond(PlayerId player) => IncomeRates.GetValueOrDefault(player);
+        public long? LastTankSpawnTick(EntityId factory) =>
+            FactorySpawnTicks.TryGetValue(factory, out var tick) ? tick : null;
         public IReadOnlyList<TrainingOrder> TrainingQueue(EntityId producer) =>
             Queues.GetValueOrDefault(producer, ImmutableList<TrainingOrder>.Empty);
     }
