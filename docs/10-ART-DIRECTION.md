@@ -232,6 +232,21 @@ Preplaced barracks and legacy tank-producing headquarters use their
 authored exit markers. The comparison board uses the same two fixed
 orthographic zooms, view direction and building positions for both versions.
 
+## Depot construction and dispatch motion
+
+A concrete footing and exposed anchors mark the start of construction.
+Steel frames appear at 35 percent and partial cladding at 75 percent.
+The finished model replaces the site on the construction-completed tick.
+The airport uses the same stages on its control booth and landing pad.
+
+Factory shutters roll into the header when a tank spawns at the marked
+point on the apron. The shutter opens over eight ticks, holds until
+the closing phase at tick 22 and is closed at tick 32. An amber lamp
+marks a ready queue item waiting for a clear factory exit or helipad.
+Aircraft rotor speed builds during the existing two-second ascent.
+Construction, shutter and rotor poses take their timing from the match
+snapshot so they freeze in pause and reconstruct on load.
+
 ## Uniform detail and transitions
 
 The blue and orange uniforms use a filtered textile weave and double

@@ -920,6 +920,25 @@ rendering and Windows graphics were outside this visual validation.
 GitHub Actions reported a billing lock before the .NET and Godot jobs
 could start on PR #47.
 
+## Construction and production motion
+
+Foundations, structure and partial cladding follow the real build
+progress at 0, 35 and 75 percent. The completed actor takes over when
+the simulation completes construction. Factory shutters animate only
+after a tank spawns on its apron. A blocked exit keeps the shutter
+closed and shows an amber lamp. The helipad also signals a waiting
+launch. Helicopter lift follows the existing two-second trajectory
+and rotor speed builds from the saved launch tick.
+
+Format 7 adds the last successful factory dispatch tick. Matching
+older saves load with the shutter closed. Tests exercise restoring
+the structural phase, a blocked queue, a partially open shutter and
+the rotor phase during takeoff. The Release build, 177 xUnit tests
+and 23 Godot headless scenarios passed locally. The three-sequence
+video uses Godot 4.6.3 .NET Compatibility on Linux with Mesa llvmpipe.
+GitHub Actions reported a billing lock before the .NET, Godot and
+Windows jobs could start on PR #48.
+
 ## Infantry uniforms and transitions
 
 Both factions get cloth grain, double stitching on the weighted shells,

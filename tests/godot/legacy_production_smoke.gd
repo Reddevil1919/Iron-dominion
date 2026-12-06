@@ -18,7 +18,7 @@ func _run() -> void:
 	await _menu("SaveButton")
 	var modern := FileAccess.get_file_as_string(SAVE)
 	var legacy: Dictionary = JSON.parse_string(modern)
-	assert(legacy.schemaVersion == 6)
+	assert(legacy.schemaVersion == 7)
 	legacy.schemaVersion = 4
 	legacy.configurationHash = "C8C81DEB284515965FF90DF9E254E1E560659D8AA9421CD47D5BE81C9BF827C0"
 	var simulation: Dictionary = legacy.state.session.simulation

@@ -221,9 +221,10 @@ resume, save, load, restart or quit. **Save match** replaces the local
 slot. **Load saved match** restores the saved tick and leaves the game
 paused so you can inspect it before clicking **Resume**. Loading resets
 selection and control groups. The result screen can load the slot, start
-a new match or quit. Format 6 saves preserve research alongside aircraft
-flight and airport queues. Matching saves in formats 1 through 5 can
-still be loaded.
+a new match or quit. Format 7 saves preserve factory dispatch timing
+alongside construction, research and aircraft flight. Matching saves
+in formats 1 through 6 can still be loaded. A factory from an older
+save stays closed until its next successful dispatch.
 
 The local slot is `user://match-save.json`. Godot resolves this path in the
 application data directory for the signed-in system user. On Windows it is

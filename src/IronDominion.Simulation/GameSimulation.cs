@@ -266,6 +266,7 @@ public sealed partial class GameSimulation : IGameSimulation
         _construction?.Sites ?? [],
         _repairs?.Active ?? ImmutableDictionary<EntityId, EntityId>.Empty,
         _production?.Queues ?? ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>>.Empty,
+        _production?.FactorySpawnTicks ?? ImmutableDictionary<EntityId, long>.Empty,
         _research?.States ?? ImmutableDictionary<PlayerId, WorkshopResearchState>.Empty);
 
     private sealed record WorldSnapshot(long Tick, MatchResult Result, ImmutableDictionary<EntityId, SimVector> Positions,
@@ -278,6 +279,7 @@ public sealed partial class GameSimulation : IGameSimulation
         ImmutableArray<ConstructionSite> ConstructionSites,
         ImmutableDictionary<EntityId, EntityId> Repairs,
         ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>> Queues,
+        ImmutableDictionary<EntityId, long> FactorySpawnTicks,
         ImmutableDictionary<PlayerId, WorkshopResearchState> Research) : IReadOnlyWorld
     {
         public float UnitAltitude(EntityId id) => Units.TryGetValue(id, out var unit) ? unit.AltitudeAt(Tick) : 0;
@@ -293,6 +295,8 @@ public sealed partial class GameSimulation : IGameSimulation
         public EntityId? RepairingTank(EntityId engineer) => Repairs.TryGetValue(engineer, out var tank) ? tank : null;
         public int Credits(PlayerId player) => Balances.GetValueOrDefault(player);
         public long IncomePerSecond(PlayerId player) => IncomeRates.GetValueOrDefault(player);
+        public long? LastTankSpawnTick(EntityId factory) =>
+            FactorySpawnTicks.TryGetValue(factory, out var tick) ? tick : null;
         public IReadOnlyList<TrainingOrder> TrainingQueue(EntityId producer) =>
             Queues.GetValueOrDefault(producer, ImmutableList<TrainingOrder>.Empty);
     }

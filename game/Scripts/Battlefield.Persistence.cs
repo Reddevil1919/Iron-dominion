@@ -100,6 +100,9 @@ public partial class Battlefield
         session.SyncRestoredConstructionNavigation();
         fog.Update(observation);
         UpdateConstructionSites(session.World, fog);
+        UpdateBuildingProduction(session.World);
+        foreach (var id in _productionViews.Keys)
+            _buildings[id].ResetPhysicsInterpolation();
         UpdateActorVisibility(fog.VisibleActors);
         foreach (var view in _views)
         {
