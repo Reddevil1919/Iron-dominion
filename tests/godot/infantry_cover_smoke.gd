@@ -84,6 +84,10 @@ func _run() -> void:
 		await physics_frame
 	assert(rig.get_bone_global_pose(pelvis).origin.y < rest_height - 0.11, "Suppression lowers the skeleton")
 
+	var model := squad.get_node("Model") as Node3D
+	var headings: Array[float] = []
+	var record_heading := func() -> void: headings.append(model.rotation.y)
+	process_frame.connect(record_heading)
 	var aimed := false
 	for tick in range(44):
 		await physics_frame
@@ -110,6 +114,12 @@ func _run() -> void:
 	assert(low_departure, "The squad resumes moving with a low profile while under fire")
 	assert(squad.global_position.distance_to(exposed) < 0.08, "The squad moves out of cover")
 	assert(not marker.visible or not marker.text.contains("COVER"), "The cover indicator clears after leaving")
+
+	process_frame.disconnect(record_heading)
+	assert(headings.size() > 10)
+	for sample in range(1, headings.size()):
+		assert(absf(angle_difference(headings[sample - 1], headings[sample])) < 0.14,
+			"Infantry under fire turns through the gait without a shot-induced yaw snap")
 
 	print("Infantry cover smoke checks passed.")
 	quit()

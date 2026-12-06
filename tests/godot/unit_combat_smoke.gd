@@ -49,6 +49,8 @@ func _run() -> void:
 	var recoiled := false
 	var aimed := false
 	var recovered := false
+	var rest_ticks := 0
+	var stayed_on_target := false
 	var burst_seen := false
 	var soil_seen := false
 	var armor_seen := false
@@ -78,6 +80,12 @@ func _run() -> void:
 		recovered = recovered or (recoiled and is_equal_approx(gun.position.z, gun_rest))
 		if not is_instance_valid(orange):
 			break
+		rest_ticks = rest_ticks + 1 if recovered and is_equal_approx(gun.position.z, gun_rest) else 0
+		if rest_ticks >= 15:
+			var to_target := (orange.global_position - blue.global_position).slide(Vector3.UP).normalized()
+			var barrel := (-turret.global_basis.z).slide(Vector3.UP).normalized()
+			stayed_on_target = stayed_on_target or barrel.dot(to_target) > 0.97
+	assert(stayed_on_target, "The turret keeps its off-axis target after recoil and through the cooldown")
 	assert(recoiled and recovered, "The tank's gun recoils and returns after firing")
 	assert(aimed, "The turret can turn independently of its hull")
 	assert(burst_seen, "Visible fire emits localized burst geometry")
