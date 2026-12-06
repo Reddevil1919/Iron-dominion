@@ -16,6 +16,7 @@ internal sealed class BattlefieldAudio : IDisposable
     private readonly AudioStreamPlayer _ambience = new() { Name = "DepotAmbience", VolumeDb = AmbienceVolumeDb };
     private readonly AudioStreamPlayer3D[] _voices = new AudioStreamPlayer3D[VoiceCount];
     private readonly float[] _voiceVolumeDb = new float[VoiceCount];
+    private readonly int[] _voicePriority = new int[VoiceCount];
     private readonly List<PendingCue> _pending = [];
     private float _effectsLevel = 1f;
     private int _nextVoice;
@@ -86,8 +87,13 @@ internal sealed class BattlefieldAudio : IDisposable
         if (_effectsLevel <= 0 || cue.Position.DistanceSquaredTo(_listener.GlobalPosition) >= SoundRange * SoundRange)
             return;
 
-        var heavy = cue.Kind is BattlefieldCue.Cannon or BattlefieldCue.ShellImpact or BattlefieldCue.Explosion;
-        var index = FindVoice(heavy);
+        var priority = cue.Kind switch
+        {
+            BattlefieldCue.Explosion => 2,
+            BattlefieldCue.Cannon or BattlefieldCue.ShellImpact => 1,
+            _ => 0
+        };
+        var index = FindVoice(priority);
         if (index < 0)
             return;
 
@@ -106,24 +112,33 @@ internal sealed class BattlefieldAudio : IDisposable
         voice.GlobalPosition = cue.Position;
         voice.Stream = _bank.Get(cue.Kind);
         _voiceVolumeDb[index] = volume;
+        _voicePriority[index] = priority;
         voice.VolumeDb = volume + Mathf.LinearToDb(_effectsLevel);
         voice.PitchScale = 0.95f + (float)(cue.Tick * 0.071 + Math.Abs(cue.Position.X) * 0.13) % 0.10f;
         voice.Play();
     }
 
-    private int FindVoice(bool heavy)
+    private int FindVoice(int priority)
     {
-        var sharedCount = VoiceCount - ReservedHeavyVoices;
-        var count = heavy ? VoiceCount : sharedCount;
+        var count = priority > 0 ? VoiceCount : VoiceCount - ReservedHeavyVoices;
+        var replacement = -1;
         for (var offset = 0; offset < count; offset++)
         {
             var index = (_nextVoice + offset) % count;
-            if (_voices[index].Playing)
-                continue;
-            _nextVoice = (index + 1) % count;
-            return index;
+            if (!_voices[index].Playing)
+            {
+                _nextVoice = (index + 1) % count;
+                return index;
+            }
+            if (_voicePriority[index] < priority
+                && (replacement < 0 || _voicePriority[index] < _voicePriority[replacement]))
+                replacement = index;
         }
-        return -1;
+
+        // A busy fight may drop a light tail to preserve a cannon shot or a tank loss.
+        if (replacement >= 0)
+            _nextVoice = (replacement + 1) % count;
+        return replacement;
     }
 
     public void SetEffectsLevel(float level)
