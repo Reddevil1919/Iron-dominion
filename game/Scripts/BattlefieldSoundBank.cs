@@ -15,8 +15,20 @@ internal sealed class BattlefieldSoundBank : IDisposable
     private const int SampleRate = 24000;
     private readonly Dictionary<BattlefieldCue, AudioStreamWav> _streams = new();
 
+    private readonly AudioStreamWav[] _rifleReports = RenderReports(BattlefieldCue.Rifle);
+    private readonly AudioStreamWav[] _cannonReports = RenderReports(BattlefieldCue.Cannon);
+    private int _nextRifle;
+    private int _nextCannon;
+
+    private static AudioStreamWav[] RenderReports(BattlefieldCue cue) =>
+        Enumerable.Range(0, WeaponReports.VariantCount).Select(variant => WeaponReports.Render(cue, variant)).ToArray();
+
     public AudioStreamWav Get(BattlefieldCue cue)
     {
+        if (cue == BattlefieldCue.Rifle)
+            return NextReport(_rifleReports, ref _nextRifle);
+        if (cue == BattlefieldCue.Cannon)
+            return NextReport(_cannonReports, ref _nextCannon);
         if (!_streams.TryGetValue(cue, out var stream))
         {
             stream = Render(cue);
@@ -25,12 +37,17 @@ internal sealed class BattlefieldSoundBank : IDisposable
         return stream;
     }
 
+    private static AudioStreamWav NextReport(AudioStreamWav[] reports, ref int index)
+    {
+        var report = reports[index];
+        index = (index + 1) % reports.Length;
+        return report;
+    }
+
     private static AudioStreamWav Render(BattlefieldCue cue)
     {
         var duration = cue switch
         {
-            BattlefieldCue.Rifle => 0.22,
-            BattlefieldCue.Cannon => 0.74,
             BattlefieldCue.ArmorImpact => 0.24,
             BattlefieldCue.ShellImpact => 0.48,
             BattlefieldCue.Explosion => 1.20,
@@ -56,10 +73,6 @@ internal sealed class BattlefieldSoundBank : IDisposable
             var grit = noise - mid;
             var value = cue switch
             {
-                BattlefieldCue.Rifle => (0.79 * grit + 0.48 * mid) * Decay(t, 67)
-                    + (1.2 * bass + 0.16 * Wave(t, 175, -110)) * Decay(t, 20),
-                BattlefieldCue.Cannon => (0.45 * grit + mid) * Decay(t, 29)
-                    + (1.65 * bass + 0.60 * Wave(t, 76, -37)) * Decay(t, 7),
                 BattlefieldCue.Impact => (0.53 * mid + 0.22 * grit) * Decay(t, 34),
                 BattlefieldCue.ArmorImpact => 0.46 * grit * Decay(t, 72)
                     + (0.17 * Wave(t, 1269) + 0.14 * Wave(t, 2017)) * Decay(t, 24),
@@ -102,5 +115,9 @@ internal sealed class BattlefieldSoundBank : IDisposable
         foreach (var stream in _streams.Values)
             stream.Dispose();
         _streams.Clear();
+        foreach (var stream in _rifleReports)
+            stream.Dispose();
+        foreach (var stream in _cannonReports)
+            stream.Dispose();
     }
 }

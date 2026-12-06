@@ -97,8 +97,18 @@ func _run() -> void:
 			break
 	assert(aimed, "A visible combat shot shoulders the rifle in the low stance")
 	var voices := current_scene.get_node("BattlefieldAudio").get_children()
-	assert(voices.any(func(node): return node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_name == "Rifle"),
-		"The presentation starts the rifle sound")
+	var rifle_variants := {}
+	for tick in range(12):
+		await physics_frame
+		for node in voices:
+			if node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_name == "Rifle":
+				var report := node.stream as AudioStreamWAV
+				assert(report.mix_rate == 48000 and report.get_length() < 0.30,
+					"Each rifle pulse uses a short high-resolution report")
+				rifle_variants[report.get_instance_id()] = true
+		if rifle_variants.size() >= 2:
+			break
+	assert(rifle_variants.size() >= 2, "Adjacent rifle pulses use distinct samples from the report bank")
 	assert(voices.any(func(node): return node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_name == "Footstep"),
 		"The presentation starts the footstep sound")
 

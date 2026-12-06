@@ -26,6 +26,29 @@ scenes skip the audio layer so their workloads remain comparable.
 Godot intermittently reported a retained WAV and playback reference at exit
 during accelerated headless runs. The audio and save/load scenarios completed.
 
+## Rifle and cannon reports
+
+Rifle bursts cycle three short 48 kHz samples with a fast transient and
+short depot reflections. The cannon has three separate 48 kHz reports
+with a lower body, a brief recoil texture and a longer reflection tail.
+Both report levels increased by 6 dB at the source. The existing stereo
+positioning, visibility gates, impact timing and master limiter still
+apply. The waveforms are synthesized at scene setup from source code.
+
+The comparison plays a three-round burst and one cannon shot using the
+streams Godot played before and after the change, with their respective
+in-game source gains. They are auditioned without spatial attenuation.
+The first 15 ms of the saved samples gained approximately 6.8 dB RMS for
+the rifle and 4.7 dB RMS for the cannon. This measures the report attack.
+
+| Check | Observed result |
+| --- | --- |
+| Release build and xUnit | 0 warnings, 0 errors and all 177 tests passed. |
+| `scripts/validate-godot.sh` | All 24 headless scenarios passed. Combat exercised both weapons, the infantry scenario observed distinct rifle samples, and the audio scenario verified the cannon report and positional playback. Existing intermittent audio cleanup warnings remained at exit. |
+| Godot mixer | A real-time capture confirmed stereo combat output with the ambience muted and no clipping in that run. Listening on Windows remains to be verified. |
+| Windows x64 export | Built from `811195824dddfa0468c818d9decab706fc1957aa` on Linux. The ZIP, PE architecture, direct download and nine-block fallback were verified. |
+| [GitHub Actions](https://github.com/Reddevil1919/Iron-dominion/actions/runs/47590705216) | An account billing lock stopped the workflow before the tests could run. |
+
 ## RTS-003 fixed ticks and command scheduling
 
 The simulation processes due commands every 50 ms in the order of their

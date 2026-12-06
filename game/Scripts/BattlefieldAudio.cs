@@ -101,9 +101,9 @@ internal sealed class BattlefieldAudio : IDisposable
         var volume = cue.Kind switch
         {
             BattlefieldCue.Explosion => -8f,
-            BattlefieldCue.Cannon => -11f,
+            BattlefieldCue.Cannon => -5f,
             BattlefieldCue.ShellImpact => -16f,
-            BattlefieldCue.Rifle => -15f,
+            BattlefieldCue.Rifle => -9f,
             BattlefieldCue.ArmorImpact => -21f,
             BattlefieldCue.Weld => -23f,
             BattlefieldCue.Footstep => -24f,
@@ -114,7 +114,10 @@ internal sealed class BattlefieldAudio : IDisposable
         _voiceVolumeDb[index] = volume;
         _voicePriority[index] = priority;
         voice.VolumeDb = volume + Mathf.LinearToDb(_effectsLevel);
-        voice.PitchScale = 0.95f + (float)(cue.Tick * 0.071 + Math.Abs(cue.Position.X) * 0.13) % 0.10f;
+        var variation = (float)(cue.Tick * 0.071 + Math.Abs(cue.Position.X) * 0.13) % 0.10f;
+        voice.PitchScale = cue.Kind == BattlefieldCue.Rifle || cue.Kind == BattlefieldCue.Cannon
+            ? 0.98f + variation * 0.4f
+            : 0.95f + variation;
         voice.Play();
     }
 
