@@ -100,6 +100,8 @@ Au besoin, déplacez une unité qui occupe la sortie. La porte de l'usine
 doit accompagner la sortie d'un char, et l'état d'attente doit être lisible.
 
 04:00–07:00  Combat et réparation
+Écoutez les tirs et les impacts en déplaçant la caméra. Dans le menu
+de pause, réglez Sound effects (bruitages) et Ambience (ambiance) séparément.
 Avancez avec un char et visez une cible visible au clic droit simple.
 La tourelle doit rester orientée pendant le rechargement. Ramenez un
 char endommagé et ordonnez la réparation avec les ingénieurs. Observez
