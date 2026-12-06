@@ -18,7 +18,8 @@ public sealed partial class GameSimulation
             _repairs?.TargetOf(unit.Id), unit.LaunchTick)).ToImmutableArray();
         var buildings = _entities.Buildings.OrderBy(building => building.Id.Value).Select(building =>
             new BuildingCheckpoint(building.Id, combat.Health[building.Id],
-                World.TrainingQueue(building.Id).ToImmutableArray(), building.Placement)).ToImmutableArray();
+                World.TrainingQueue(building.Id).ToImmutableArray(), building.Placement,
+                World.LastTankSpawnTick(building.Id))).ToImmutableArray();
         var pending = _pending.UnorderedItems.OrderBy(item => item.Priority)
             .Select(item => CommandCheckpoint.Capture(item.Element)).ToImmutableArray();
         var used = _scheduledSequences.OrderBy(item => item.Player.Value).ThenBy(item => item.Sequence)
@@ -170,6 +171,9 @@ public sealed partial class GameSimulation
                     && unitDefinitions.TryGetValue(order.Kind, out var definition)
                     && order.RemainingTicks >= 0 && order.RemainingTicks <= definition.BuildTicks)),
                 "Invalid saved production queue.");
+            Require(building.LastTankSpawnTick is not { } spawn || (building.HitPoints > 0
+                && producer.Kind == BuildingKind.TankFactory && producer.ProductionExit.HasValue
+                && spawn > 0 && spawn <= saved.Tick), "Invalid saved tank production tick.");
         }
         Require(buildingIds.Count == 0, "A saved match is missing buildings.");
 
