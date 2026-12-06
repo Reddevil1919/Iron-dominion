@@ -164,6 +164,8 @@ func _verify_casualties(blue: Node3D, worn_armor: bool, engine_smoke: bool) -> b
 	var last_stain_age := 0.0
 	var saw_tank_loss := false
 	var saw_explosion := false
+	var heard_explosion := false
+	var voices := current_scene.get_node("BattlefieldAudio").get_children()
 	var shard: Node3D
 	var first_height := 0.0
 	var airborne := false
@@ -195,12 +197,12 @@ func _verify_casualties(blue: Node3D, worn_armor: bool, engine_smoke: bool) -> b
 			assert(wreck.get_child_count() == 9, "Destroying the tank scatters several solid fragments")
 			shard = wreck.get_node("Fragment0") as Node3D
 			first_height = shard.position.y
-			await process_frame
-			assert(current_scene.get_node("BattlefieldAudio").get_children().any(
-				func(node): return node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_name == "Explosion"),
-				"A visible tank destruction starts the explosion sound")
+
 			last_position = shard.position
 		saw_explosion = saw_explosion or (saw_tank_loss and explosion.visible)
+		if saw_tank_loss and not heard_explosion:
+			heard_explosion = voices.any(func(node): return node is AudioStreamPlayer3D and node.stream != null
+				and node.stream.resource_name == "Explosion")
 		if is_instance_valid(shard) and shard.visible:
 			var position := shard.position
 			airborne = airborne or position.y > first_height + 0.25
@@ -219,6 +221,7 @@ func _verify_casualties(blue: Node3D, worn_armor: bool, engine_smoke: bool) -> b
 	assert(not _impact_visible("DamagedTankSmoke"), "The destroyed tank no longer emits engine smoke")
 	assert(settled_at >= 0 and expired_at - settled_at >= 57 and expired_at - settled_at <= 61,
 		"Each tracked fragment remains grounded for three seconds")
+	assert(heard_explosion, "A visible tank destruction starts the explosion sound")
 	assert(not casualty_effects.has_node("Wreck3"), "Wreck fragments are cleaned up")
 	return true
 
