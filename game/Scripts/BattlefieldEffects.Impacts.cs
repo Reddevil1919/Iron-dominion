@@ -26,6 +26,8 @@ internal sealed partial class BattlefieldEffects
             _ => Soil
         };
         var armor = hit.Material == ImpactMaterial.Armor;
+        var sound = heavy ? BattlefieldCue.ShellImpact : armor ? BattlefieldCue.ArmorImpact : BattlefieldCue.Impact;
+        _audio?.Queue(sound, hit.Point, time, visibility.Source, visibility.Target);
         var soil = hit.Material == ImpactMaterial.Soil;
         var scale = heavy ? 1f : 0.32f;
         var lifetime = look.CloudTicks * (heavy ? 1f : 0.62f);

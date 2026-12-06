@@ -30,6 +30,7 @@ public partial class Battlefield : Node3D
     private SectorBoard? _sectorBoard;
     private SelectionPanel? _selectionPanel;
     private BattlefieldFeedback? _feedback;
+    private BattlefieldAudio? _audio;
     private BattlefieldContactShadows? _contactShadows;
     private BattlefieldFog? _fog;
     private BattlefieldCasualties? _casualties;
@@ -142,6 +143,11 @@ public partial class Battlefield : Node3D
             menu.EnablePersistence(() => SaveMatch(save, fog),
                 () => LoadMatch(save, world, legacyMap, configuration, navigation, sight, fog), () => save.Exists);
         }
+        if (benchmark is null)
+        {
+            _audio = new BattlefieldAudio(this, GetNode<Camera3D>("CameraRig/OverviewCamera"));
+            menu.EnableAudio(_audio.SetEffectsLevel, _audio.SetAmbienceLevel);
+        }
         _matchMenu = menu;
         AddChild(menuLayer);
         menuLayer.AddChild(menu);
@@ -153,7 +159,7 @@ public partial class Battlefield : Node3D
         }
         var selection = new UnitSelection(LocalPlayer, id => _session!.World.LivingUnitOwner(id));
         var surfaces = new DepotImpactSurfaces(ground.GetNode<MeshInstance3D>("GroundMesh"), parcels);
-        var feedback = new BattlefieldFeedback(this, canvas, surfaces);
+        var feedback = new BattlefieldFeedback(this, canvas, surfaces, _audio);
         _feedback = feedback;
         _selectionPanel = new SelectionPanel(canvas, selection, configuration, _unitSelection);
         _unitSelection.Initialize(selection, _views, ground, GetNode<RtsCamera>("CameraRig"),
@@ -352,6 +358,7 @@ public partial class Battlefield : Node3D
     {
         _contactShadows?.Render(_views);
         var tickFraction = Engine.GetPhysicsInterpolationFraction();
+        _audio?.FollowCamera();
         _feedback?.Render(tickFraction);
         _casualties?.Render(tickFraction);
         if (_benchmark is null || _navigation is null)
@@ -371,6 +378,7 @@ public partial class Battlefield : Node3D
 
     public override void _ExitTree()
     {
+        _audio?.Dispose();
         _benchmark?.Dispose();
         _casualties?.Dispose();
         _fog?.Dispose();

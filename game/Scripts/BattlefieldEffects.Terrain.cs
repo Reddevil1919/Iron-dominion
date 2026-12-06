@@ -28,6 +28,7 @@ internal sealed partial class BattlefieldEffects
     public void FootstepDust(EntityId squad, long tick, Vector3 ankle)
     {
         var ground = _surfaces.GroundAt(ankle);
+        _audio?.Queue(BattlefieldCue.Footstep, ground.Point, tick, squad);
         if (LooseTerrain(ground.Material) is not { } look)
             return;
 
