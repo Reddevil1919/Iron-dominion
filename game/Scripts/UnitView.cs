@@ -14,6 +14,7 @@ public partial class UnitView : StaticBody3D
     private InfantryMotion? _infantry;
     private TankMotion? _tank;
     private HelicopterMotion? _helicopter;
+    private long? _launchTick;
     private Node3D _model = null!;
     private float _movementHeading;
     private float _aimHeading;
@@ -46,6 +47,7 @@ public partial class UnitView : StaticBody3D
         {
             Name = $"Unit{unit.Id.Value}",
             Id = unit.Id,
+            _launchTick = unit.LaunchTick,
             Kind = unit.Kind,
             Player = unit.Owner!.Value,
             Position = new Vector3(unit.Position.X, 0f, unit.Position.Z),
@@ -103,6 +105,10 @@ public partial class UnitView : StaticBody3D
         return distance;
     }
 
+    internal void UpdateRotors(long tick, double tickRate) =>
+        _helicopter?.UpdateRotors(_launchTick is { } launch
+            ? (tick - launch) / tickRate : tick / tickRate + 2);
+
     internal float? AdvanceTreadMarks(float distance) => _tank?.AdvanceTreadMarks(distance);
 
     internal Vector3? TakeFootfall() => _infantry?.TakeFootfall();
@@ -114,6 +120,8 @@ public partial class UnitView : StaticBody3D
         _repairArmor = armor;
         _repairTick = tick;
     }
+
+    internal bool TorchAt(Vector3 contact) => _infantry?.TorchAt(contact) == true;
 
     internal SurfaceImpact WeldContact(MeshInstance3D armor, double tick)
     {
@@ -176,7 +184,7 @@ public partial class UnitView : StaticBody3D
         if (_tank is { } tank)
             tank.Update(seconds, _speed, previousHeading, heading, aiming ? _aimHeading : null, recoil);
         else if (_helicopter is { } helicopter)
-            helicopter.Update(seconds, Position.Y, _speed);
+            helicopter.UpdateTilt(seconds, _speed);
         else if (_infantry is { } infantry && seconds > 0f)
         {
             var localVelocity = Vector3.Forward.Rotated(Vector3.Up, _movementHeading - heading) * _speed;
@@ -192,8 +200,17 @@ public partial class UnitView : StaticBody3D
     {
         _covered = covered;
         _suppressed = suppressed;
-        if (snapPose)
-            _infantry?.SetRestingStance(covered, suppressed);
+        if (snapPose && _infantry is { } infantry)
+        {
+            Vector3? weld = _repairArmor is { } armor ? WeldContact(armor, _repairTick).Point : null;
+            if (weld is { } contact)
+            {
+                _movementHeading = Heading(contact - GlobalPosition);
+                _model.Rotation = Vector3.Up * _movementHeading;
+                _model.ResetPhysicsInterpolation();
+            }
+            infantry.SetRestingStance(covered, suppressed, weld);
+        }
         if (_coverIndicator is not { } indicator)
             return;
 

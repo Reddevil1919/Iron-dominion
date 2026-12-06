@@ -24,6 +24,7 @@ internal sealed class ArtMesh
     private readonly List<Color> _colors = new();
     private readonly List<int> _indices = new();
     private readonly List<Vector2> _clothCoordinates = new();
+    private readonly List<Vector2> _seamCoordinates = new();
     private readonly List<int> _bones = new();
     private readonly List<float> _weights = new();
     private Vector3 _origin;
@@ -56,25 +57,27 @@ internal sealed class ArtMesh
     public void SkinnedShell(Color color, int bone, int nextBone, params Contour[] rings)
     {
         const int sides = 10;
+        const int ringWidth = sides + 1;
         var first = _vertices.Count;
         foreach (var ring in rings)
         {
-            for (var side = 0; side < sides; side++)
+            // Split the wrap so stitching stays in the same place as the shell bends.
+            for (var side = 0; side <= sides; side++)
             {
-                var angle = side * Mathf.Tau / sides;
+                var angle = (side % sides) * Mathf.Tau / sides;
                 var radial = new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle));
                 var point = ring.Center + new Vector3(radial.X * ring.Radius.X, 0f, radial.Z * ring.Radius.Y);
                 var normal = new Vector3(radial.X / ring.Radius.X, 0f, radial.Z / ring.Radius.Y).Normalized();
-                AddVertex(point, normal, color, bone, nextBone, ring.Blend);
+                AddVertex(point, normal, color, bone, nextBone, ring.Blend, new Vector2((float)side / sides, 1f));
             }
         }
 
         for (var row = 0; row < rings.Length - 1; row++)
         for (var side = 0; side < sides; side++)
         {
-            var a = first + row * sides + side;
-            var b = first + row * sides + (side + 1) % sides;
-            _indices.AddRange([a, b, a + sides, b, b + sides, a + sides]);
+            var a = first + row * ringWidth + side;
+            var b = a + 1;
+            _indices.AddRange([a, b, a + ringWidth, b, b + ringWidth, a + ringWidth]);
         }
     }
 
@@ -99,7 +102,7 @@ internal sealed class ArtMesh
             _indices.Add(firstVertex + index);
     }
 
-    private void AddVertex(Vector3 point, Vector3 normal, Color color, int bone, int nextBone, float blend)
+    private void AddVertex(Vector3 point, Vector3 normal, Color color, int bone, int nextBone, float blend, Vector2 seam = default)
     {
         _vertices.Add(point + _origin);
         _normals.Add(normal);
@@ -108,6 +111,7 @@ internal sealed class ArtMesh
             return;
 
         _clothCoordinates.Add(new Vector2(point.X + point.Z * 0.78f, point.Y + point.Z * 0.33f));
+        _seamCoordinates.Add(seam);
         _bones.AddRange([_boneOffset + bone, _boneOffset + nextBone, 0, 0]);
         _weights.AddRange([1f - blend, blend, 0f, 0f]);
     }
@@ -123,6 +127,7 @@ internal sealed class ArtMesh
         if (_boneOffset >= 0)
         {
             arrays[(int)Mesh.ArrayType.TexUV] = _clothCoordinates.ToArray();
+            arrays[(int)Mesh.ArrayType.TexUV2] = _seamCoordinates.ToArray();
             arrays[(int)Mesh.ArrayType.Bones] = _bones.ToArray();
             arrays[(int)Mesh.ArrayType.Weights] = _weights.ToArray();
         }

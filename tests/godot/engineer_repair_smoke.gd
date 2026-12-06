@@ -68,6 +68,9 @@ func _run() -> void:
 		var sparks := current_scene.get_node_or_null("WeldingSparks") as MeshInstance3D
 		sparks_seen = sparks_seen or (sparks != null and sparks.visible and sparks.mesh.get_surface_count() > 0)
 		if sparks_seen and status.text == "Repairing tank":
+			var tip_at_arc := rig.to_global(rig.get_bone_global_pose(gear) * Vector3(0, 0, -0.40))
+			assert(tip_at_arc.distance_to(tank.global_position + Vector3.UP) < 3.2,
+				"The visible arc starts after the tool reaches the tank")
 			break
 	assert(squad.global_position.distance_to(start) > 4.0, "Engineers approach the target using navigation")
 	assert(status.text == "Repairing tank" and sparks_seen, "The active repair produces a visible arc and sparks")
@@ -76,6 +79,20 @@ func _run() -> void:
 	var tip := rig.to_global(torch * Vector3(0, 0, -0.40))
 	assert(tip.distance_to(tank.global_position + Vector3.UP) < 3.2, "The welder reaches the hull with the torch")
 
+	await _key(KEY_ESCAPE)
+	var menu := current_scene.get_node("MatchMenuLayer/MatchMenu")
+	menu.find_child("SaveButton", true, false).pressed.emit()
+	menu.find_child("LoadButton", true, false).pressed.emit()
+	assert(menu.find_child("MatchDetail", true, false).text == "Saved match loaded.")
+	squad = units.get_node("Unit16")
+	tank = units.get_node("Unit3")
+	rig = squad.get_node("Model/InfantryRig")
+	var restored_tip := rig.to_global(rig.get_bone_global_pose(gear) * Vector3(0, 0, -0.40))
+	assert(restored_tip.distance_to(tank.global_position + Vector3.UP) < 3.2,
+		"The loaded repair order restores the working pose while paused")
+	menu.find_child("ResumeButton", true, false).pressed.emit()
+	await _click(camera.unproject_position(squad.global_position + Vector3.UP))
+	assert(status.text == "Repairing tank")
 	await _key(KEY_H)
 	await _wait_ticks(4)
 	assert(status.text != "Repairing tank", "Hold interrupts repair")

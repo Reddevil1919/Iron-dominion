@@ -67,9 +67,19 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 	await _menu("SaveButton")
 	var saved_lift := scout.position
+	var blade := "Model/Airframe/MainRotor"
+	var saved_rotor: float = scout.get_node(blade).rotation.y
+	for frame in range(12):
+		await process_frame
+	assert(is_equal_approx(scout.get_node(blade).rotation.y, saved_rotor))
+	await _menu("ResumeButton")
+	await _ticks(8)
+	assert(not is_equal_approx(scout.get_node(blade).rotation.y, saved_rotor))
+	await _key(KEY_ESCAPE)
 	await _menu("LoadButton")
 	scout = current_scene.get_node("Units/Unit17") as Node3D
 	assert(scout.position.distance_to(saved_lift) < 0.001, "Loading during takeoff preserves altitude")
+	assert(is_equal_approx(scout.get_node(blade).rotation.y, saved_rotor), "The rotor restores its launch phase")
 	await _menu("ResumeButton")
 	await _ticks(33)
 	assert(absf(scout.position.y - 12) < 0.01)

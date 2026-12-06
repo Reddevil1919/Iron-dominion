@@ -920,6 +920,45 @@ rendering and Windows graphics were outside this visual validation.
 GitHub Actions reported a billing lock before the .NET and Godot jobs
 could start on PR #47.
 
+## Construction and production motion
+
+Foundations, structure and partial cladding follow the real build
+progress at 0, 35 and 75 percent. The completed actor takes over when
+the simulation completes construction. Factory shutters animate only
+after a tank spawns on its apron. A blocked exit keeps the shutter
+closed and shows an amber lamp. The helipad also signals a waiting
+launch. Helicopter lift follows the existing two-second trajectory
+and rotor speed builds from the saved launch tick.
+
+Format 7 adds the last successful factory dispatch tick. Matching
+older saves load with the shutter closed. Tests exercise restoring
+the structural phase, a blocked queue, a partially open shutter and
+the rotor phase during takeoff. The Release build, 177 xUnit tests
+and 23 Godot headless scenarios passed locally. The three-sequence
+video uses Godot 4.6.3 .NET Compatibility on Linux with Mesa llvmpipe.
+GitHub Actions reported a billing lock before the .NET, Godot and
+Windows jobs could start on PR #48.
+
+## Infantry uniforms and transitions
+
+Both factions get cloth grain, double stitching on the weighted shells,
+reinforced elbows and knees, and worn webbing and hardware. The shoulder
+and helmet colors and the engineer's amber tool pack read at tactical
+zoom. The close and tactical before-and-after views use fixed cameras.
+
+Lead soldiers plant a boot before settling low and reuse the existing
+weight transfer to move off under suppression. Engineers step into
+their working pose and sparks wait for the tool to reach the hull on
+a repair pulse. Loading a repair restores the pose from the saved order.
+These changes add no checkpoint fields or gameplay rules.
+
+The Release build, 176 xUnit tests and 22 headless Godot scenarios
+passed locally. Targeted Godot checks cover movement, turning, cover,
+suppression recovery, and repair including a paused restore. Captures
+were rendered with Godot 4.6.3 .NET Compatibility and Mesa llvmpipe
+on Linux. GitHub Actions reported a billing lock before the .NET,
+Godot and Windows jobs could start on PR #49.
+
 ## Depot grounds and renderer comparison
 
 Concrete skirts and soft contact bands anchor the five building

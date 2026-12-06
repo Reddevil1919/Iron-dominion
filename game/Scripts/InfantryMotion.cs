@@ -18,10 +18,11 @@ internal sealed partial class InfantryMotion
     private float _turn;
     private float _suppression;
     private float _cover;
-    private float _stationaryCover;
+    private float _stationaryLow;
     private float _aim;
     private float _weld;
     private Vector3 _weldSite;
+    private Vector3 _weldReach;
     private Vector3? _footfall;
 
     private struct Step
@@ -68,14 +69,17 @@ internal sealed partial class InfantryMotion
         PoseSquad(0f);
     }
 
-    public void SetRestingStance(bool covered, bool suppressed)
-    {
-        if (!covered && !suppressed)
-            return;
+    public bool TorchAt(Vector3 contact) => _weld > 0.80f && Muzzle(0).DistanceSquaredTo(contact) < 0.30f * 0.30f;
 
+    public void SetRestingStance(bool covered, bool suppressed, Vector3? weld)
+    {
         _cover = covered ? 1f : 0f;
-        _stationaryCover = _cover;
         _suppression = suppressed ? 1f : 0f;
+        _stationaryLow = !weld.HasValue && (covered || suppressed) ? 1f : 0f;
+        _weld = weld.HasValue ? 1f : 0f;
+        if (weld is { } site)
+            _weldSite = site;
+        _weldReach = WeldReach();
         PoseSquad(null);
     }
 
@@ -87,22 +91,26 @@ internal sealed partial class InfantryMotion
         var targetSuppression = suppressed ? 1f : 0f;
         var targetCover = covered ? 1f : 0f;
         var moving = !velocity.IsZeroApprox();
-        var targetStationaryCover = covered && !moving && !weld.HasValue ? 1f : 0f;
+        var working = weld.HasValue && !moving;
+        var lowAtRest = (covered || suppressed) && !moving && !working ? 1f : 0f;
         var targetAim = aiming ? 1f : 0f;
         var rising = AdvanceRise(delta, moving);
         if (!moving && !rising && !weld.HasValue && _weld == 0f && targetTurn == 0f && _turn == 0f && !HasActiveSteps()
             && targetSuppression == _suppression
-            && targetCover == _cover && targetStationaryCover == _stationaryCover && targetAim == 0f && _aim == 0f)
+            && targetCover == _cover && lowAtRest == _stationaryLow && targetAim == 0f && _aim == 0f)
             return;
 
         _turn = Approach(_turn, targetTurn, delta, 10f);
         _suppression = Approach(_suppression, targetSuppression, delta, suppressed ? 13f : 6f);
         _cover = Approach(_cover, targetCover, delta, covered ? 7f : 5f);
-        _stationaryCover = Approach(_stationaryCover, targetStationaryCover, delta, targetStationaryCover > 0f ? 4.6f : 10f);
+        _stationaryLow = Approach(_stationaryLow, lowAtRest, delta, lowAtRest > 0f ? 4.6f : 8f);
         _aim = Approach(_aim, targetAim, delta, aiming ? 14f : 7f);
-        if (weld is { } site)
-            _weldSite = site;
-        _weld = Approach(_weld, weld.HasValue ? 1f : 0f, delta, 11f);
+        if (working)
+            _weldSite = weld!.Value;
+        _weld = Approach(_weld, working ? 1f : 0f, delta, working ? 6.6f : 10f);
+        var previousReach = _weldReach;
+        _weldReach = WeldReach();
+        var weldStep = (_weldReach - previousReach) * (DisplayScale / delta);
         var crouch = Crouch;
         var steer = 1f - Mathf.Exp(-delta * 15f);
         var footfall = -1;
@@ -111,6 +119,8 @@ internal sealed partial class InfantryMotion
             ref var step = ref _steps[soldier];
             // A turning formation gives each soldier a different direction and speed across the ground.
             var travel = velocity + Vector3.Up.Cross(Formation[soldier]) * turnRate;
+            if (soldier == 0)
+                travel += weldStep;
             var speed = travel.Length();
             if (speed > 0.05f)
                 step.Direction = step.Direction.Lerp(travel / speed, steer);
@@ -120,7 +130,7 @@ internal sealed partial class InfantryMotion
             step.Stride = Mathf.Lerp(0.99f, 1.49f, step.Pace) * (1f - 0.19f * crouch)
                 * (1f - 0.32f * Mathf.Abs(step.Direction.X));
             var nextPhase = step.Phase + speed * delta / (DisplayScale * step.Stride);
-            var landed = soldier == 0 && speed > 0.2f && _stationaryCover < 0.45f
+            var landed = soldier == 0 && speed > 0.2f && _stationaryLow < 0.45f
                 && Mathf.FloorToInt(nextPhase * 2f) != Mathf.FloorToInt(step.Phase * 2f);
             step.Phase = Mathf.PosMod(nextPhase, 1f);
             if (landed)
@@ -135,6 +145,17 @@ internal sealed partial class InfantryMotion
             if (step.Pace > 0f)
                 return true;
         return false;
+    }
+
+    private Vector3 WeldReach()
+    {
+        if (_weld == 0f)
+            return Vector3.Zero;
+
+        var weld = _skeleton.GetGlobalTransformInterpolated().AffineInverse() * _weldSite;
+        var direction = (weld - Offset(0)).Slide(Vector3.Up);
+        var reach = Mathf.Clamp(direction.Length() - 0.58f, 0f, 2.4f);
+        return direction.Normalized() * reach * Mathf.SmoothStep(0f, 1f, _weld);
     }
 
     private float Crouch => Mathf.Max(_suppression, _cover * 0.82f);
@@ -155,7 +176,7 @@ internal sealed partial class InfantryMotion
             var step = _steps[soldier];
             var recoil = shotAge is { } age ? RifleKick(soldier, age) : 0f;
             var front = soldier < 2;
-            var settled = Mathf.SmoothStep(0.05f + soldier * 0.15f, 0.98f, _stationaryCover)
+            var settled = Mathf.SmoothStep(0.05f + soldier * 0.15f, 0.98f, _stationaryLow)
                 * (1f - 0.65f * step.Pace * Mathf.Abs(_turn));
             var kneeSide = front ? (soldier == 0 ? 1 : -1) : 0;
             var aim = _aim * (front ? 1f : 1f - settled * 0.52f);
@@ -164,10 +185,9 @@ internal sealed partial class InfantryMotion
             var shift = Mathf.Sin(cycle) * 0.024f * step.Pace;
             var bob = Mathf.Cos(cycle * 2f) * 0.020f * step.Pace;
             var offset = Offset(soldier);
-            var welding = soldier == 0 ? _weld : 0f;
-            var workingDirection = (weld - offset).Slide(Vector3.Up);
-            if (welding > 0f)
-                offset += workingDirection.Normalized() * (Mathf.Clamp(workingDirection.Length() - 0.58f, 0f, 2.4f) * welding);
+            var welding = soldier == 0 ? Mathf.SmoothStep(0.20f, 0.96f, _weld) : 0f;
+            if (soldier == 0)
+                offset += _weldReach;
             var pelvisPitch = 0.06f * step.Pace + 0.13f * crouch;
             var hipDrop = settled * (front ? 0.26f : 0.105f);
             var pelvis = new Transform3D(new Basis(Vector3.Back, _turn * 0.09f) * new Basis(Vector3.Right, pelvisPitch), offset
@@ -213,7 +233,7 @@ internal sealed partial class InfantryMotion
             for (var bone = 0; bone < Joints.Length; bone++)
                 _skeleton.SetBonePose(boneOffset + bone, LocalPose(bone));
         }
-        if (!IsRising && _stationaryCover >= KneelingThreshold)
+        if (!IsRising && _stationaryLow >= KneelingThreshold)
             _kneelingFrame = _skeleton.GetGlobalTransformInterpolated();
     }
 
@@ -246,13 +266,14 @@ internal sealed partial class InfantryMotion
         var lift = Mathf.Sin(swing * Mathf.Pi) * step.Pace;
         var rearKnee = kneeSide == side;
         var stanceZ = kneeSide == 0 ? side * 0.16f : rearKnee ? 0.55f : -0.40f;
-        // Lift the foot over the ground as it repositions between the gait and the low stance.
-        var placementLift = settled * (1f - settled) * 0.27f;
+        // The lead boot reaches its support early. The trailing knee lowers after the plant.
+        var placement = kneeSide == 0 || rearKnee ? settled : Mathf.SmoothStep(0f, 0.60f, settled);
+        var placementLift = placement * (1f - placement) * 0.27f;
         var width = HipWidth + 0.020f + 0.016f * crouch + 0.031f * settled;
-        var ankle = offset + new Vector3(side * Mathf.Max(0.045f, width + side * excursion.X * (1f - settled)),
-            AnkleHeight + lift * (0.16f - 0.065f * crouch) * (1f - settled)
+        var ankle = offset + new Vector3(side * Mathf.Max(0.045f, width + side * excursion.X * (1f - placement)),
+            AnkleHeight + lift * (0.16f - 0.065f * crouch) * (1f - placement)
                 + placementLift + (rearKnee ? 0.065f * settled : 0f),
-            Mathf.Lerp(excursion.Z + side * 0.063f * (1f - step.Pace), stanceZ, settled));
+            Mathf.Lerp(excursion.Z + side * 0.063f * (1f - step.Pace), stanceZ, placement));
         var hip = pelvis * (Vector3.Right * (side * HipWidth));
         var footPitch = 0.18f * lift * Mathf.Cos(swing * Mathf.Pi) * (1f - settled)
             - (rearKnee ? 0.82f * settled : 0f);

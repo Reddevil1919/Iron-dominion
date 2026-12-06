@@ -7,7 +7,8 @@ namespace IronDominion.Game;
 public partial class Battlefield
 {
     private readonly DepotBuildingArt _buildingArt = new();
-    private readonly Dictionary<BuildingPlacement, Node3D> _siteViews = new();
+    private readonly Dictionary<BuildingPlacement, ConstructionSiteView> _siteViews = new();
+    private readonly Dictionary<EntityId, BuildingProductionView> _productionViews = new();
     private readonly HashSet<EntityId> _constructedBuildings = [];
     private readonly Dictionary<EntityId, BuildingPlacement> _startingFactories = new();
     private IReadOnlyDictionary<BuildingKind, BuildingDefinition> _buildingDefinitions = null!;
@@ -50,40 +51,26 @@ public partial class Battlefield
         {
             if (world.ConstructionSites.Any(site => site.Placement == placement))
                 continue;
-            _siteViews[placement].Hide();
-            _siteViews[placement].QueueFree();
+            var retired = _siteViews[placement].Root;
+            RemoveChild(retired);
+            retired.QueueFree();
             _siteViews.Remove(placement);
         }
         foreach (var site in world.ConstructionSites)
         {
             var placement = site.Placement;
-            var definition = _buildingDefinitions[placement.Kind];
-            var plan = definition.Construction!;
+            var plan = _buildingDefinitions[placement.Kind].Construction!;
             if (!_siteViews.TryGetValue(placement, out var view))
             {
-                view = new Node3D { Name = "ConstructionSite", Position = ConstructionPosition(placement),
-                    Rotation = new Vector3(0, placement.QuarterTurns * Mathf.Pi / 2, 0) };
-                AddChild(view, forceReadableName: true);
-                ConstructionModels.Box(view, new Vector3(0, 0.12f, 0), new Vector3(plan.Width, 0.24f, plan.Depth),
-                    new StandardMaterial3D { AlbedoColor = new Color("666357") });
-                foreach (var x in new[] { -0.43f, 0.43f })
-                foreach (var z in new[] { -0.43f, 0.43f })
-                    ConstructionModels.Box(view, new Vector3(x * plan.Width, 0.72f, z * plan.Depth),
-                        new Vector3(0.3f, 1.4f, 0.3f), _teamMaterials[placement.Owner]);
-                var progress = new Label3D
-                {
-                    Name = "Progress", Position = Vector3.Up * 2.2f, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                    PixelSize = 0.04f, FontSize = 25, Modulate = HudStyle.Amber
-                };
-                view.AddChild(progress);
+                view = new ConstructionSiteView(_buildingArt, placement.Kind, plan,
+                    _teamMaterials[placement.Owner].AlbedoColor);
+                view.Root.Position = ConstructionPosition(placement);
+                view.Root.Rotation = Vector3.Up * (placement.QuarterTurns * Mathf.Pi / 2);
+                AddChild(view.Root, forceReadableName: true);
                 _siteViews.Add(placement, view);
             }
-            view.Visible = placement.Owner == LocalPlayer || fog.CanSeeGround(placement.Position);
-            var label = view.GetNode<Label3D>("Progress");
-            var percent = (plan.BuildTicks - site.RemainingTicks) * 100L / plan.BuildTicks;
-            var text = $"Construction {percent}%";
-            if (label.Text != text)
-                label.Text = text;
+            view.Root.Visible = placement.Owner == LocalPlayer || fog.CanSeeGround(placement.Position);
+            view.Update(site.RemainingTicks);
         }
     }
 
@@ -125,6 +112,8 @@ public partial class Battlefield
         });
         body.AddChild(_buildingArt.Foundation(plan));
         var hasPad = placement.Kind == BuildingKind.Airport;
+        if (placement.Kind is BuildingKind.TankFactory or BuildingKind.Airport)
+            _productionViews.Add(id, new BuildingProductionView(body, placement.Kind, plan, _buildingArt));
         if (!hasPad && DepotBuildingArt.LocalProductionExit(placement.Kind, plan) is { } exit)
             body.AddChild(_buildingArt.Apron(plan.Depth, exit.Z, ApronWidth(placement.Kind, plan.Width)));
         var baseHeight = hasPad ? 0.28f : height;
@@ -143,6 +132,12 @@ public partial class Battlefield
         _healthBars.Add(id, bar);
     }
 
+    private void UpdateBuildingProduction(IReadOnlyWorld world)
+    {
+        foreach (var (id, view) in _productionViews)
+            view.Update(world, id);
+    }
+
     private static float ApronWidth(BuildingKind kind, float width) =>
         width * (kind == BuildingKind.Barracks ? 0.27f : 0.55f);
 
@@ -152,6 +147,7 @@ public partial class Battlefield
             return false;
         var body = _buildings[id];
         _buildings.Remove(id);
+        _productionViews.Remove(id);
         _enemyBuildings.Remove(body);
         _healthBars.Remove(id);
         RemoveChild(body);
