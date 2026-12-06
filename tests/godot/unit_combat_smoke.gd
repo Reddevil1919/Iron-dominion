@@ -187,6 +187,10 @@ func _verify_casualties(blue: Node3D, worn_armor: bool, engine_smoke: bool) -> b
 			assert(wreck.get_child_count() == 9, "Destroying the tank scatters several solid fragments")
 			shard = wreck.get_node("Fragment0") as Node3D
 			first_height = shard.position.y
+			await process_frame
+			assert(current_scene.get_node("BattlefieldAudio").get_children().any(
+				func(node): return node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_name == "Explosion"),
+				"A visible tank destruction starts the explosion sound")
 			last_position = shard.position
 		saw_explosion = saw_explosion or (saw_tank_loss and explosion.visible)
 		if is_instance_valid(shard) and shard.visible:

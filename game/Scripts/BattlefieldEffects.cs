@@ -14,6 +14,7 @@ internal sealed partial class BattlefieldEffects
 
     private readonly Node3D _battlefield;
     private readonly DepotImpactSurfaces _surfaces;
+    private readonly BattlefieldAudio? _audio;
     private readonly Dictionary<ImpactMaterial, EffectBatch> _impactBatches = [];
     private readonly EffectBatch _rifles;
     private readonly EffectBatch _cannons;
@@ -26,10 +27,11 @@ internal sealed partial class BattlefieldEffects
     private EffectBatch? _welding;
     private long _tick = -1;
 
-    public BattlefieldEffects(Node3D battlefield, DepotImpactSurfaces surfaces)
+    public BattlefieldEffects(Node3D battlefield, DepotImpactSurfaces surfaces, BattlefieldAudio? audio)
     {
         _battlefield = battlefield;
         _surfaces = surfaces;
+        _audio = audio;
         using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/battlefield_effect.gdshader") };
         _rifles = new EffectBatch(battlefield, "RifleBursts", material, 144);
         _cannons = new EffectBatch(battlefield, "CannonBursts", material, 96);
@@ -59,6 +61,7 @@ internal sealed partial class BattlefieldEffects
             var hit = _surfaces.Resolve(target, muzzle, (pulse - 1) * 0.34f);
             var direction = (hit.Point - muzzle).Normalized();
             var flash = muzzle + direction * 0.11f;
+            _audio?.Queue(BattlefieldCue.Rifle, muzzle, born, visibility.Source, visibility.Target);
             _rifles.Emit(new Particle(visibility, born, 0.85f, flash, direction * 1.8f,
                 0.34f, RifleFlash, 0.96f, Shape.Flash));
             if (pulse < 2)
@@ -75,6 +78,7 @@ internal sealed partial class BattlefieldEffects
         var direction = (hit.Point - muzzle).Normalized();
         var sideways = direction.Cross(Vector3.Up).Normalized();
         var flash = muzzle + direction * 0.35f;
+        _audio?.Queue(BattlefieldCue.Cannon, muzzle, tick, visibility.Source, visibility.Target);
         _cannons.Emit(new Particle(visibility, tick, 1.85f, flash, direction * 4f,
             1.65f, CannonFlash, 0.98f, Shape.Blast));
         _cannons.Emit(new Particle(visibility, tick + 0.10, 17f, flash,
@@ -106,6 +110,7 @@ internal sealed partial class BattlefieldEffects
 
         // This site was observed at destruction. The burst stays at that fixed location.
         var origin = site + Vector3.Up * 1.45f;
+        _audio?.Queue(BattlefieldCue.Explosion, origin, tick);
         _explosions.Emit(new Particle(default, tick, 5.2f, origin, Vector3.Up * 2.2f,
             3.7f, new Color("f98d48"), 0.94f, Shape.Blast));
         _explosions.Emit(new Particle(default, tick, 2.55f, origin + Vector3.Up * 0.45f, Vector3.Up * 3.0f,
@@ -155,6 +160,7 @@ internal sealed partial class BattlefieldEffects
 
         var visibility = new Visibility(repair.Engineer, repair.Tank);
         var point = contact.Point + contact.Normal * 0.055f;
+        _audio?.Queue(BattlefieldCue.Weld, point, repair.Tick, repair.Engineer, repair.Tank);
         var local = contact.Anchor?.ToLocal(point) ?? point;
         _welding.Emit(new Particle(visibility, repair.Tick, 2.15f, local, Vector3.Zero,
             0.32f, new Color("8cdbff"), 0.94f, Shape.Flash, Anchor: contact.Anchor));
@@ -176,6 +182,7 @@ internal sealed partial class BattlefieldEffects
     {
         var visibleActors = fog.VisibleActors;
         _tick = tick;
+        _audio?.Advance(visibleActors);
         _rifles.Prune(tick, visibleActors);
         _cannons.Prune(tick, visibleActors);
         _shells.Prune(tick, visibleActors);
@@ -195,6 +202,7 @@ internal sealed partial class BattlefieldEffects
             return;
 
         var time = _tick + fraction;
+        _audio?.Render(time);
         _rifles.Render(time);
         _cannons.Render(time);
         _shells.Render(time);
@@ -210,6 +218,7 @@ internal sealed partial class BattlefieldEffects
     public void Reset()
     {
         _tick = -1;
+        _audio?.Reset();
         _rifles.Reset();
         _cannons.Reset();
         _shells.Reset();
