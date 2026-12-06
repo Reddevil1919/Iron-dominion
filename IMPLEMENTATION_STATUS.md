@@ -1,5 +1,31 @@
 # Implementation status
 
+## Battlefield audio
+
+The battlefield plays original synthesized cues for rifle reports, cannon
+shots, impacts, visible tank destruction, footsteps and welding. It also plays a
+looping wind and industrial drone through a separate ambience control. A
+ground-level listener follows the camera focus. Positional cues share the visual
+effects timeline and fog visibility. The mixer uses a fixed pool of 20 voices
+and favors explosions and cannon fire when the pool is busy.
+
+The pause menu has separate Sound effects and Ambience sliders. The scene tree
+pauses playback. Loading a match clears pending and playing effects from the old
+timeline, and the sliders retain their current values. These are session-only
+levels. The save format and deterministic simulation are unchanged. Benchmark
+scenes skip the audio layer so their workloads remain comparable.
+
+| Check | Observed result |
+| --- | --- |
+| Release build and xUnit | 0 warnings, 0 errors and all 176 tests passed. |
+| `scripts/validate-godot.sh` | All 23 Godot 4.6.3 .NET headless scenarios passed on Linux. The audio scenario exercised camera-relative combat, fog, pause, volume controls at 960 × 540 and load cleanup. Combat, infantry and repair scenarios also verified explosion, rifle, footstep and welding cues. |
+| Godot mixer capture | Combat with ambience muted produced a 0.0704 linear peak and a 0.0250 peak difference between the stereo channels using the Dummy output driver in real time. |
+| Windows x64 playtest | Built and archive-verified from `437f3f91598e3302346ee080ce01b973877d712e`, which adds this audio pass to the previous combined playtest. The integrated headless audio scenario passed. Both the full HTTP download and the nine-block fallback matched SHA-256. Native Windows launch and speaker playback remain unverified. |
+| [GitHub Actions](https://github.com/Reddevil1919/Iron-dominion/actions/runs/47588983746) | A billing lock stopped the jobs before execution. |
+
+Godot intermittently reported a retained WAV and playback reference at exit
+during accelerated headless runs. The audio and save/load scenarios completed.
+
 ## RTS-003 fixed ticks and command scheduling
 
 The simulation processes due commands every 50 ms in the order of their

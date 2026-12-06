@@ -75,6 +75,9 @@ func _run() -> void:
 	assert(squad.global_position.distance_to(start) > 4.0, "Engineers approach the target using navigation")
 	assert(status.text == "Repairing tank" and sparks_seen, "The active repair produces a visible arc and sparks")
 	await _wait_ticks(12)
+	var voices := current_scene.get_node("BattlefieldAudio").get_children()
+	assert(voices.any(func(node): return node is AudioStreamPlayer3D and node.stream != null and node.stream.resource_name == "Weld"),
+		"The presentation starts the weld sound")
 	var torch := rig.get_bone_global_pose(gear)
 	var tip := rig.to_global(torch * Vector3(0, 0, -0.40))
 	assert(tip.distance_to(tank.global_position + Vector3.UP) < 3.2, "The welder reaches the hull with the torch")
