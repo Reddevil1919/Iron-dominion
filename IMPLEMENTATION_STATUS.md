@@ -1,5 +1,52 @@
 # Implementation status
 
+## V2 Sprint 2 — verification on 9 December 2026
+
+Sprint 2 started from main at `cb000b5a88638ec41d08d45b4a6b398996e60c4c`.
+V2-005 introduces the immutable format-2 registry, ID and reference
+validation, stable ordering and the canonical catalog SHA-256.
+V2-006 projects the only shipped catalog into the existing enum-based
+depot, resolving weapon values and Workshop tooling from registry data.
+The four units, five buildings, two mirrored sides and their original
+balance remain in use. [ADR-007](docs/03-ARCHITECTURE.md#adr-007-string-id-catalog-with-a-legacy-depot-projection)
+and the [content authoring guide](docs/v2/17-CONTENT-AUTHORING.md) describe
+the format and extension points.
+
+### V2-007 Test execution
+
+| Check | Observed result |
+| --- | --- |
+| `dotnet restore IronDominion.sln` | Passed with SDK 10.0.404 and runtime 10.0.15 on Debian 13 x86-64. |
+| `dotnet build IronDominion.sln -c Release --no-restore` | Passed with zero warnings and errors. |
+| `dotnet test IronDominion.sln -c Release --no-build` | All 216 tests passed. Coverage includes invalid catalog input, ID mapping, ordering, both fingerprints, and the Workshop effect before and after restore. |
+| Golden match and replays | The fixture still ends at tick 855 with the expected digest `9E9B435E33DA9A41E2506F26CD8D0325A135B2BF0771F849B13E916BD95092C4`. Save/load and replay ordering tests pass. |
+| `scripts/validate-godot.sh` | Godot 4.6.3 .NET imported and launched the depot headlessly. All 24 scenarios passed, including loading the original Sprint 1 format-7 depot save and restoring the legacy production roster. The existing intermittent audio exit warning remains. |
+| [GitHub Actions](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48401483796) | The account billing lock prevented all three jobs from starting. |
+
+The stock depot still writes format 7 with its original configuration hash.
+Non-default Workshop rules contribute to checkpoint compatibility.
+Native Windows launch, a human playthrough and physical GPU measurements
+remain unverified. The runner exposed no physical GPU graphics device.
+
+### Sprint 1 benchmark comparison
+
+The Linux headless Debug runs used the same fixed-step profile, start
+camera, actor counts and measured tick windows as Sprint 1. FPS is null.
+The values below are sampled simulation timings and process memory from a
+shared cloud runner. They do not establish a hardware performance trend.
+
+| Actors | Measured ticks | Tick p95/p99 ms, S1 → S2 | Peak working set MiB, S1 → S2 |
+| ---: | ---: | --- | --- |
+| 50 | 600 | 0.82 / 1.53 → 0.80 / 1.14 | 482.2 → 488.7 |
+| 100 | 600 | 1.68 / 3.65 → 1.16 / 1.68 | 494.8 → 506.4 |
+| 200 | 600 | 10.52 / 39.06 → 4.33 / 6.10 | 512.6 → 519.5 |
+| 400 | 80 | 34.72 / 53.43 → 13.97 / 31.85 | 528.0 → 535.1 |
+
+Accepted and rejected moves, path requests and fired shots matched at all four sizes.
+Sprint 1 timed out before completing the full 400-actor window.
+Sprint 2 repeated the available 80-tick 400-actor profile.
+The [Windows benchmark runbook](docs/09-PERFORMANCE.md#v2-002-windows-physical-gpu-baseline) remains applicable.
+
 ## V2 Sprint 1 — verification on 9 December 2026
 
 The clean starting point was `bfb7cf16a78780eef1e8e62ee93fd05b5d195eed`
