@@ -1,0 +1,6 @@
+# Technology and abilities
+Tier 1: HQ, supply, power, rifle, builder, scout. Tier 2: factory, AT, AA, recon helicopter, research center. Tier 3: advanced armor, artillery, attack aviation and faction abilities. Exact prerequisites differ by faction and are data-driven.
+TechnologyDefinition: id, prerequisites, producer tag, cost, duration ticks, effects, faction eligibility. Validate DAG, no missing references, cycles or unreachable nodes. Effects are declarative modifiers with explicit stacking and integer/rational rounding. Research queue reserves cost, completes once, survives save/load; destroyed center cancels per defined refund rule.
+Unlocks checked by authoritative command validation. If prerequisite building destroyed, existing units remain; future production blocked until rebuilt. Completed research persists for match. Abilities specify cost/cooldown/targeting/range/duration and fog rules; no real-world weapon modeling required.
+Veterancy: experience from verified combat events; thresholds and capped modifiers defined per role; no XP farming via friendly attacks. Display rank, progress and effects.
+Tests: cycles, prerequisites, duplicate research, concurrent commands, interrupted research, expiry, persistence, deterministic effect order and legacy workshop compatibility.

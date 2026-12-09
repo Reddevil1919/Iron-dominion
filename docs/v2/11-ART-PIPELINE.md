@@ -1,0 +1,6 @@
+# Art and audio pipeline
+Preserve current procedural art as fallback. Use Blender -> UV/rig -> PBR textures -> glTF/GLB -> Godot imported resources. Original or permissively licensed assets only; asset manifest records author, source, license, modification and attribution. No copied Generals/CoH assets. Reference images not production assets.
+Define consistent meters, pivot, forward axis, turret socket, muzzle socket, footprint and team-color mask. Infantry animation states idle, run, aim, fire, cover, suppressed, fall; vehicle track motion, steering, recoil; buildings construction, damaged, destroyed. LOD0/1/2 and simplified collision, shared materials, instancing and pooled VFX. Use readability tests at minimum/maximum tactical zoom. No per-unit expensive unique shaders by default.
+Audio: original cues, spatial positioning, voice priorities, music/ambience buses, independent persisted levels, no hidden contact leaks. Fix retained WAV/playback references; benchmark with audio separately.
+## Acceptance
+One complete reference unit and building imported and reviewed before mass production; no missing textures, correct sockets, acceptable silhouette at zoom, documented LOD budgets, before/after GPU metrics. Human review of animations, clipping, mix and asset licenses.
