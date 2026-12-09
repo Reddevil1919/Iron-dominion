@@ -3,10 +3,12 @@ using IronDominion.Domain;
 
 namespace IronDominion.Simulation;
 
-internal sealed class WorkshopResearch(WorldEntities world, UnitCombat combat, PlayerEconomy economy)
+internal sealed class WorkshopResearch(WorldEntities world, UnitCombat combat, PlayerEconomy economy, WorkshopRules rules)
 {
     public ImmutableDictionary<PlayerId, WorkshopResearchState> States { get; private set; } =
         ImmutableDictionary<PlayerId, WorkshopResearchState>.Empty;
+
+    public WorkshopRules Rules => rules;
 
     public bool IsAcquired(PlayerId player) => States.GetValueOrDefault(player) is { RemainingTicks: 0 };
 
@@ -29,10 +31,10 @@ internal sealed class WorkshopResearch(WorldEntities world, UnitCombat combat, P
         }
         else
         {
-            if (!economy.TrySpend(command.Player, WorkshopTechnology.Cost))
+            if (!economy.TrySpend(command.Player, rules.Cost))
                 return new(false, "insufficient_credits");
             States = States.Add(command.Player,
-                new WorkshopResearchState(command.Player, center.Id, WorkshopTechnology.DurationTicks));
+                new WorkshopResearchState(command.Player, center.Id, rules.DurationTicks));
         }
 
         return new(true, null);
@@ -69,7 +71,7 @@ internal sealed class WorkshopResearch(WorldEntities world, UnitCombat combat, P
         foreach (var state in saved)
         {
             if (state is null || !economy.Credits.ContainsKey(state.Player)
-                || state.RemainingTicks is < 0 or > WorkshopTechnology.DurationTicks
+                || state.RemainingTicks < 0 || state.RemainingTicks > rules.DurationTicks
                 || (state.Center is { } id && (state.RemainingTicks == 0
                     || world.Find(id) is not Building { Kind: BuildingKind.ResearchCenter } center
                     || center.Owner != state.Player || combat.Health[id] == 0))

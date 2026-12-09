@@ -87,3 +87,18 @@ do not establish bitwise parity for Godot navigation across platforms.
 Review an ADR before changing authoritative tick ordering, save or
 replay compatibility, core dependencies, or the network boundary.
 Sprint 1 keeps the existing contracts and configuration format.
+
+## ADR-007 String-ID catalog with a legacy depot projection
+
+Load authored content through Infrastructure into one immutable format-2
+registry. Use case-sensitive, category-specific stable IDs, cross-reference
+validation and an ordinal canonical fingerprint. Keep the runtime simulation
+on its current pure C# contracts. A compatibility projection resolves weapons
+and Workshop tooling and emits unit and building values in legacy enum order.
+The shipped catalog is the source of those values.
+
+The depot continues to write checkpoint format 7. Its stock configuration
+hash matches the pre-migration value. Older hashes and enum wire values
+remain supported. Non-default Workshop rules join the effective checkpoint
+hash. The full catalog fingerprint remains available for tooling and future
+content-aware formats. See the [content authoring reference](v2/17-CONTENT-AUTHORING.md).

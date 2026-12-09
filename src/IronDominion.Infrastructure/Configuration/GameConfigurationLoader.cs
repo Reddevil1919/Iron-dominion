@@ -1,13 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using IronDominion.Domain;
+using IronDominion.Infrastructure.Content;
 
 namespace IronDominion.Infrastructure.Configuration;
 
 public static class GameConfigurationLoader
 {
-    private const string DefaultResourceName = "IronDominion.DefaultGameConfiguration.json";
-
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -22,13 +21,7 @@ public static class GameConfigurationLoader
         }
     };
 
-    public static GameConfiguration LoadDefault()
-    {
-        using var json = typeof(GameConfigurationLoader).Assembly.GetManifestResourceStream(DefaultResourceName)
-            ?? throw new InvalidDataException($"Missing embedded configuration: {DefaultResourceName}.");
-
-        return Load(json);
-    }
+    public static GameConfiguration LoadDefault() => LegacyContentAdapter.ToGameConfiguration(ContentLoader.LoadDefault());
 
     public static GameConfiguration Load(Stream json)
     {

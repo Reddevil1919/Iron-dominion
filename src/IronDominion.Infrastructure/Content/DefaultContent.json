@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 2,
+  "rules": {
+    "tickRate": 20,
+    "startingCredits": 500,
+    "headquartersIncomePerSecond": 5,
+    "sectorIncomePerSecond": 2,
+    "captureSeconds": 10,
+    "captureRadiusMeters": 6,
+    "infantryCoverMultiplier": 0.7,
+    "suppression": {
+      "durationTicks": 24,
+      "movementMultiplier": 0.65
+    }
+  },
+  "units": [
+    {
+      "id": "rifle",
+      "maxHp": 400,
+      "cost": 100,
+      "buildTicks": 160,
+      "speedMetersPerSecond": 4,
+      "weaponId": "rifle_burst"
+    },
+    {
+      "id": "tank",
+      "maxHp": 600,
+      "cost": 500,
+      "buildTicks": 400,
+      "speedMetersPerSecond": 3,
+      "weaponId": "tank_cannon"
+    },
+    {
+      "id": "engineer",
+      "maxHp": 300,
+      "cost": 150,
+      "buildTicks": 200,
+      "speedMetersPerSecond": 4,
+      "weaponId": null
+    },
+    {
+      "id": "recon_heli",
+      "maxHp": 250,
+      "cost": 180,
+      "buildTicks": 240,
+      "speedMetersPerSecond": 12,
+      "visionRangeMeters": 55,
+      "weaponId": null
+    }
+  ],
+  "buildings": [
+    {
+      "id": "headquarters",
+      "maxHp": 1500,
+      "construction": {
+        "cost": 650,
+        "buildTicks": 500,
+        "width": 11,
+        "depth": 9
+      }
+    },
+    {
+      "id": "barracks",
+      "maxHp": 700,
+      "construction": {
+        "cost": 250,
+        "buildTicks": 240,
+        "width": 11,
+        "depth": 9
+      }
+    },
+    {
+      "id": "tank_factory",
+      "maxHp": 1000,
+      "construction": {
+        "cost": 450,
+        "buildTicks": 400,
+        "width": 14,
+        "depth": 10
+      }
+    },
+    {
+      "id": "airport",
+      "maxHp": 900,
+      "construction": {
+        "cost": 500,
+        "buildTicks": 440,
+        "width": 16,
+        "depth": 14
+      }
+    },
+    {
+      "id": "research_center",
+      "maxHp": 750,
+      "construction": {
+        "cost": 350,
+        "buildTicks": 360,
+        "width": 10,
+        "depth": 8
+      }
+    }
+  ],
+  "factions": [
+    {
+      "id": "blue",
+      "unitIds": [
+        "rifle",
+        "tank",
+        "engineer",
+        "recon_heli"
+      ],
+      "buildingIds": [
+        "headquarters",
+        "barracks",
+        "tank_factory",
+        "airport",
+        "research_center"
+      ],
+      "technologyIds": [
+        "workshop_tooling"
+      ]
+    },
+    {
+      "id": "orange",
+      "unitIds": [
+        "rifle",
+        "tank",
+        "engineer",
+        "recon_heli"
+      ],
+      "buildingIds": [
+        "headquarters",
+        "barracks",
+        "tank_factory",
+        "airport",
+        "research_center"
+      ],
+      "technologyIds": [
+        "workshop_tooling"
+      ]
+    }
+  ],
+  "weapons": [
+    {
+      "id": "rifle_burst",
+      "attackRangeMeters": 12,
+      "damagePerShot": 10,
+      "cooldownTicks": 20
+    },
+    {
+      "id": "tank_cannon",
+      "attackRangeMeters": 16,
+      "damagePerShot": 45,
+      "cooldownTicks": 40
+    }
+  ],
+  "technologies": [
+    {
+      "id": "workshop_tooling",
+      "producerId": "research_center",
+      "cost": 200,
+      "durationTicks": 300,
+      "prerequisiteIds": [],
+      "repairBonusPerPulse": 1
+    }
+  ]
+}

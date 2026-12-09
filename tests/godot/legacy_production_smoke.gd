@@ -14,6 +14,17 @@ func _run() -> void:
 	NavigationServer3D.map_set_use_async_iterations(region.get_navigation_map(), false)
 	await _ticks(8)
 
+	var fixture_path := str(get_script().resource_path).get_base_dir().path_join("fixtures/sprint1-depot-format7.json")
+	var sprint_one_checkpoint := FileAccess.get_file_as_string(fixture_path)
+	assert(not sprint_one_checkpoint.is_empty(), "The Sprint 1 checkpoint fixture exists")
+	_write(sprint_one_checkpoint)
+	await _escape()
+	await _menu("LoadButton")
+	assert(_detail() == "Saved match loaded." and current_scene.has_node("BlueTankFactory"),
+		"The unchanged pre-migration format 7 depot save loads with the registry")
+	await _menu("ResumeButton")
+	await _ticks(2)
+
 	await _escape()
 	await _menu("SaveButton")
 	var modern := FileAccess.get_file_as_string(SAVE)

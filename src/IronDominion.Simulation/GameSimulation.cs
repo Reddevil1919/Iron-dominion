@@ -61,7 +61,7 @@ public sealed partial class GameSimulation : IGameSimulation
             && _entities.Buildings.Any(building => IsHeadquarters(building, new PlayerId(2)));
         _sectorControl = new SectorControl(_initialSectors, _entities, configuration);
         _economy = new PlayerEconomy(_entities, configuration, _combat.Health, _initialSectors);
-        _research = new WorkshopResearch(_entities, _combat, _economy);
+        _research = new WorkshopResearch(_entities, _combat, _economy, configuration.Workshop);
         _repairs = new UnitRepairs(_entities, _movement!, _combat, sight, _research);
         _production = new UnitProduction(_entities, configuration, navigation, _movement!, _combat, _economy);
         _construction = new BuildingConstruction(_entities, configuration, _movement!, _combat, _economy);

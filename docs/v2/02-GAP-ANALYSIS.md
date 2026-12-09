@@ -8,7 +8,7 @@ Baseline tree/commit 9fd2d73fa50ada52a87136ce8f9de7450ff8d984. No fresh runtime 
 | Air targets rejected | Simulation/UnitCombat.cs OrderAttack | P0 domain targeting |
 | Group move all-or-nothing, 9m grid | Simulation/UnitMovement.cs Plan | P0 partial success and formations |
 | HQ/sector passive economy | Simulation/PlayerEconomy.cs | P0 active supply |
-| Four unit kinds, five building kinds | Infrastructure/Configuration/DefaultGameConfiguration.json | P1 content expansion |
+| Four unit kinds, five building kinds | [Embedded content catalog](../../src/IronDominion.Infrastructure/Content/DefaultContent.json) | P1 content expansion |
 | Godot-dependent navigation | docs/03-ARCHITECTURE.md | P0 preserve adapter, document determinism limits |
 | Software-rendered FPS not representative | docs/09-PERFORMANCE.md | P0 physical GPU baseline |
 | Synthesized audio and exit warnings | IMPLEMENTATION_STATUS.md | P1 reproduce cleanup, improve sound |

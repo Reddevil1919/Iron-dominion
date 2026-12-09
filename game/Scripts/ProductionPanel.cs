@@ -8,6 +8,7 @@ internal sealed class ProductionPanel
     private const int PanelWidth = 310;
     private readonly PlayerId _player;
     private readonly int _tickRate;
+    private readonly WorkshopRules _workshop;
     private readonly Label _credits = HudStyle.Label("Credits", 24, HudStyle.Text);
     private readonly Label _income = HudStyle.Label("Income", 14, HudStyle.Green);
     private readonly PanelContainer _panel = HudStyle.Panel("ProductionPanel", Control.MouseFilterEnum.Stop);
@@ -41,6 +42,7 @@ internal sealed class ProductionPanel
     {
         _player = player;
         _tickRate = configuration.TickRate;
+        _workshop = configuration.Workshop;
         _definitions = configuration.Units.ToDictionary(unit => unit.Kind);
 
         var economy = HudStyle.Panel("EconomyPanel");
@@ -200,12 +202,12 @@ internal sealed class ProductionPanel
     private void UpdateResearch(IReadOnlyWorld world, EntityId center)
     {
         var state = world.WorkshopResearch(_player);
-        var canAfford = world.Credits(_player) >= WorkshopTechnology.Cost;
+        var canAfford = world.Credits(_player) >= _workshop.Cost;
         var paused = state is { RemainingTicks: > 0, Center: null };
-        _researchButton.Text = paused ? "Resume · No additional cost" : $"Research · {WorkshopTechnology.Cost} cr";
+        _researchButton.Text = paused ? "Resume · No additional cost" : $"Research · {_workshop.Cost} cr";
         _researchButton.Disabled = !paused && (state is not null || !canAfford);
-        var remaining = state?.RemainingTicks ?? WorkshopTechnology.DurationTicks;
-        _researchProgress.Value = 1 - (double)remaining / WorkshopTechnology.DurationTicks;
+        var remaining = state?.RemainingTicks ?? _workshop.DurationTicks;
+        _researchProgress.Value = 1 - (double)remaining / _workshop.DurationTicks;
         HudStyle.SetProgressColor(_researchProgress, paused ? HudStyle.Amber : HudStyle.Blue);
         HudStyle.SetText(_researchStatus, state switch
         {

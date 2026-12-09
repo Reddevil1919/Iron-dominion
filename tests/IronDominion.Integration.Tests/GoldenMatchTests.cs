@@ -59,6 +59,28 @@ public sealed class GoldenMatchTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ChangedWorkshopRulesCannotRestoreAStockCheckpoint()
+    {
+        using var slot = new TemporarySaveSlot();
+        var map = CreateWorld();
+        var terrain = new GoldenBattlefield(Seed);
+        var session = new GameSession(map, Configuration, terrain, terrain);
+        slot.File.Write(session.Capture());
+
+        var changed = new GameConfiguration(Configuration.SchemaVersion, Configuration.TickRate, Configuration.StartingCredits,
+            Configuration.HeadquartersIncomePerSecond, Configuration.SectorIncomePerSecond, Configuration.CaptureSeconds,
+            Configuration.CaptureRadiusMeters, Configuration.InfantryCoverMultiplier, Configuration.Units, Configuration.Buildings,
+            Configuration.Suppression, new WorkshopRules(120, 30, 2));
+        var changedSlot = new MatchSaveFile(slot.Path, "golden-battlefield", changed);
+
+        Assert.Contains("different battlefield or game configuration",
+            Assert.Throws<InvalidDataException>(() => changedSlot.Read<SessionCheckpoint>()).Message);
+        changedSlot.Write(session.Capture());
+        Assert.Equal(session.World.Tick, changedSlot.Read<SessionCheckpoint>().Simulation.Tick);
+        Assert.Throws<InvalidDataException>(() => slot.File.Read<SessionCheckpoint>());
+    }
+
+    [Fact]
     public void RecordedOrdersReplayToTheSameHashesInDifferentArrivalOrders()
     {
         var live = PlayGoldenMatch();

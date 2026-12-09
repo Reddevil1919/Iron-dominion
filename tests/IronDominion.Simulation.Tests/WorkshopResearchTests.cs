@@ -106,6 +106,33 @@ public sealed class WorkshopResearchTests
         Assert.Equal(500 - WorkshopTechnology.Cost, match.World.Credits(Blue));
     }
 
+    [Fact]
+    public void ConfiguredWorkshopRulesSurviveRestoreAndApplyOnCompletion()
+    {
+        var rules = new WorkshopRules(120, 4, 2);
+        var configuration = new GameConfiguration(1, 20, 500, 0, 0, 10, 6, 0.7m,
+            Configuration.Units, Configuration.Buildings, workshop: rules);
+        var map = new WorldEntities([
+            new Unit(Engineers, Blue, new SimVector(4.65f, 0), UnitKind.EngineerSquad, 300),
+            new Unit(Tank, Blue, default, UnitKind.Tank, 600),
+            new Building(Center, Blue, new SimVector(-10, 15), BuildingKind.ResearchCenter, 750)
+        ]);
+        var terrain = new Terrain();
+        var initial = new GameSimulation(map, configuration, terrain, terrain).Capture();
+        var match = GameSimulation.Restore(map, configuration, terrain, terrain,
+            initial with { Units = initial.Units.SetItem(1, initial.Units[1] with { HitPoints = 100 }) });
+        match.Schedule(new ResearchWorkshopCommand(Blue, 1, 1, Center));
+        match.Schedule(new RepairCommand(Blue, 1, 2, [Engineers], Tank));
+
+        match.Tick();
+        Assert.Equal(380, match.World.Credits(Blue));
+        Assert.Equal(3, match.World.WorkshopResearch(Blue)!.RemainingTicks);
+        match = GameSimulation.Restore(map, configuration, terrain, terrain, match.Capture());
+        match.Tick();
+        match.Tick();
+        Assert.Equal(8, Assert.Single(match.Tick().OfType<TankRepaired>()).RestoredHitPoints);
+    }
+
     private sealed class Terrain : INavigationService, ILineOfSightService
     {
         public bool CenterExposed { get; set; } = true;
