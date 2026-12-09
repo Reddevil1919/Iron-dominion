@@ -230,8 +230,9 @@ zero-initialized. A neutral sector has a null owner.
 ## RTS-016 battlefield fog
 
 `GameSession.Observe` provides the contacts used for rendering and picking.
-The Godot line-of-sight adapter limits vision to 42 m from each living
-unit and checks the existing roadblock and building collision shapes.
+The Godot line-of-sight adapter checks the roadblock and building
+collision shapes. The default ground vision range is 42 m and the
+recon helicopter uses a configured 55 m horizontal range.
 The same adapter applies to both sides. All current weapon ranges fit
 inside the sight radius.
 

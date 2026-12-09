@@ -193,7 +193,7 @@ Select a completed research center to start Workshop tooling. It costs
 If the center is destroyed, select another and use Resume to continue
 from the saved progress without paying again.
 
-Each living HQ earns 5 credits per second. To capture one of the three
+Each player earns 5 base credits per second while at least one completed HQ is alive. To capture one of the three
 marked sectors, move an infantry squad inside its ring and hold it for
 10 seconds uncontested. Tanks can fight in the area. Living infantry
 determines capture. The top-left panel shows ownership, the progress bar
@@ -204,8 +204,8 @@ The two ochre rectangles provide directional cover. Move infantry inside
 one and keep threats on the side with the dark stripe for damage reduction. Incoming
 shots within 45° of that side deal reduced damage, so a 10-damage hit
 deals 7 HP and a 45-damage hit deals 32 HP. Flank shots deal full damage.
-A damaging hit marks surviving infantry **SUPPRESSED** and slows them to
-65% speed for 1.2 seconds. Further hits refresh the duration. Tanks and
+A damaging hit suppresses surviving infantry, slowing them to 65%
+speed for 1.2 seconds. Further hits refresh the duration. Tanks and
 buildings take full damage and are unaffected by suppression.
 
 The orange commander trains reinforcements, claims neutral sectors
@@ -217,8 +217,9 @@ within 42 m along a clear line of sight. The map is darkest in unexplored
 areas and dims again once the scouts leave. Visible enemies can be targeted
 with a right-click. Sector ownership stays on the HUD.
 
-Destroy the orange HQ to win. If your HQ falls, the match ends in defeat.
-If both fall on the same simulation tick, the match is a draw. Press
+Destroy the last completed orange HQ to win. You lose when your last
+completed HQ is destroyed. If both players lose their last completed HQ
+on the same simulation tick, the match is a draw. Press
 **Esc** or click **Pause** to freeze the match. The pause menu lets you
 resume, save, load, restart or quit. **Save match** replaces the local
 slot. **Load saved match** restores the saved tick and leaves the game

@@ -1,5 +1,93 @@
 # Implementation status
 
+## V2 Sprint 1 — verification on 9 December 2026
+
+The clean starting point was `bfb7cf16a78780eef1e8e62ee93fd05b5d195eed`
+after the V2 design merge. This sprint covers V2-001 through V2-004.
+
+### V2-001 Runtime and automated test baseline
+
+The runner used Debian 13.6 x86-64, three visible logical CPUs on an
+Intel Xeon Platinum 8573C and 9.7 GiB of visible RAM. It had .NET SDK
+10.0.404, .NET runtime 10.0.15 and Godot
+`4.6.3.stable.mono.official.7d41c59c4`. The runner exposed no hardware
+graphics device and had no native Windows runtime.
+
+Both the clean baseline and the Sprint 1 code passed
+`dotnet restore IronDominion.sln`,
+`dotnet build IronDominion.sln -c Release --no-restore` with zero
+warnings and errors, `dotnet test IronDominion.sln -c Release --no-build`
+with 177 xUnit cases, and `scripts/validate-godot.sh` with headless
+editor import, main-scene launch and all 24 Godot scenarios. The
+audio shutdown warning described below still occurs in some runs.
+The Windows x64 Release archive was exported from
+`598c11c1bb1b8cdbd7836dba8ebc1f663699fb20`. The bundled runtime,
+executable architecture, ZIP integrity and SHA-256 were checked on
+Linux. A native Windows launch, human match and hardware GPU run
+remain unverified. [GitHub Actions](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48397555841)
+reported that the .NET, Godot and Windows jobs could not start because
+of the account billing lock.
+
+### V2-002 Performance benchmarking
+
+The opt-in `--v2-baseline` profile samples a fixed simulation tick
+window at 50, 100, 200 and 400 mobile actors. The existing time-based
+50-unit profile and feature-rich depot profile both passed headless
+checks. The parser rejects using both fixed-window profiles together.
+The [Windows runbook](docs/09-PERFORMANCE.md#v2-002-windows-physical-gpu-baseline)
+covers matching 1080p Release runs with three repetitions per size.
+Windows hardware FPS, frame latency and throughput remain unmeasured.
+
+The accelerated Linux headless checks validate the workload and report
+generation. Their frame timing and throughput are synthetic.
+
+| Actors | Measured ticks | Accepted moves | Rejected moves | Path requests | Shots |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 50 | 600 | 350 | 0 | 350 | 200 |
+| 100 | 600 | 700 | 0 | 700 | 472 |
+| 200 | 600 | 1400 | 0 | 1616 | 840 |
+| 400 | 80 | 400 | 0 | 1138 | 368 |
+
+The full 400-actor headless attempt reached its 180-second wall-clock
+timeout without emitting a report. A four-second simulation window
+completed at the same actor count. The Windows runbook retains the
+30-second window for all four sizes.
+
+### V2-003 Documentation reconciliation
+
+The depot rules now describe recon flight, Workshop tooling, reserve HQs
+and current controls. The V2 documents identify planned features as
+future work. [ADR-006](docs/03-ARCHITECTURE.md#adr-006-depot-and-replay-compatibility)
+records which depot roster, legacy saves and same-adapter golden replay
+tests define compatibility. This sprint changes no gameplay, content
+registry, save schema or replay contract.
+
+### V2-004 Audio resource cleanup investigation
+
+The three original save/load audio smoke runs passed without a shutdown
+warning. The extended scenario saves, loads, resumes and restarts twice.
+It verifies that the old audio scene is freed and the new scene has
+its own playing ambience and empty positional streams. All six runs
+passed. Godot printed retained `AudioStreamWAV` and
+`AudioStreamPlaybackWAV` references at process exit in three of three
+accelerated runs and two of three real-time paced runs.
+
+The minimal GDScript below reproduces the same retained classes without
+loading the game scene or managed code. It reproduced in three of three
+accelerated runs and zero of three paced runs using Dummy output. The
+paced control uses `--max-fps 60` in place of `--fixed-fps 60`.
+
+```bash
+"$GODOT_BIN" --headless --verbose --path game --fixed-fps 60 \
+  --script "$PWD/tests/godot/diagnostics/audio_exit_repro.gd"
+```
+
+The warning is reproducible in the engine-only playback lifecycle.
+Sprint 1 adds a regression check for the project-owned audio scene
+lifecycle and leaves the game's playback code unchanged. These runs do
+not establish memory growth during gameplay or behavior on the Windows
+audio driver.
+
 ## Battlefield audio
 
 The battlefield plays original synthesized cues for rifle reports, cannon

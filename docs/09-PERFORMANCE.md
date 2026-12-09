@@ -162,3 +162,97 @@ renderer. They do not represent native Windows or GPU performance.
 Forward+ has few frame samples in this fixed-tick window and its p95
 is sensitive to individual slow frames. The matched board used
 1000 × 562 captures from the same paused checkpoint.
+
+## V2-002 Windows physical GPU baseline
+
+Use a Windows x64 Release export from the Sprint 1 branch, following
+[the pinned export instructions](08-SETUP.md#windows-x64-package).
+Record the archived build hash, Windows version, processor and GPU
+driver. Use the same GPU, driver, export, power mode and renderer for
+the entire series. Set the display to 1920 × 1080 at 100% scale and
+leave the starting camera alone. Run each renderer as its own series.
+
+The V2 profile reuses the scripted depot workload above at 50, 100,
+200 and 400 initial mobile actors. A squad counts as one actor. The
+roster is 80% infantry squads and 20% tanks. It uses high HP to keep the
+workload stable. Audio and AI planning are disabled in this benchmark;
+scripted movement and automatic combat are active. This is a scaling
+fixture. The older `--depot-milestone` exercises a different workload.
+
+The following Windows PowerShell commands run a Compatibility series
+with three independent processes per size. In a second run, set
+`$renderer` to `'forward_plus'` and `$driver` to `'vulkan'` to run a
+separate series. Use a fresh report directory for each series.
+
+```powershell
+Set-Location 'C:\Games\IronDominion'
+$game = (Get-Location).Path
+$renderer = 'gl_compatibility'
+$driver = 'opengl3'
+$reports = Join-Path $game ('benchmark-' + $renderer + '-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $reports -ErrorAction Stop | Out-Null
+[ordered]@{
+    build = Get-Content .\BUILD.txt
+    os = Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber
+    cpu = Get-CimInstance Win32_Processor | Select-Object Name, NumberOfLogicalProcessors
+    gpu = Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion
+} | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $reports 'machine.json')
+
+foreach ($actors in 50, 100, 200, 400) {
+    foreach ($run in 1..3) {
+        $prefix = Join-Path $reports ("{0}-{1}" -f $actors, $run)
+        $json = "$prefix.json"
+        $log = "$prefix.log"
+        $arguments = @('--rendering-method', $renderer, '--rendering-driver', $driver,
+            '--fullscreen', '--resolution', '1920x1080', '--disable-vsync',
+            '--log-file', ('"{0}"' -f $log), '--',
+            '--benchmark', "$actors", '30', ('"{0}"' -f $json), '--v2-baseline')
+        $process = Start-Process -FilePath .\IronDominion.exe -WorkingDirectory $game -ArgumentList $arguments -PassThru
+        if (-not $process.WaitForExit(900000)) {
+            $process.Kill()
+            throw "Benchmark timed out. See $log"
+        }
+        if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $json) -or
+            !(Test-Path -LiteralPath $log) -or (Select-String -LiteralPath $log -Pattern '(^|\s)(ERROR|Error):' -Quiet)) {
+            throw "Benchmark failed. See $log"
+        }
+        $sample = Get-Content -LiteralPath $json -Raw | ConvertFrom-Json
+        if ($sample.profile -ne 'v2-sprint-1' -or $sample.display -eq 'headless' -or
+            $sample.viewport -ne '(1920, 1080)' -or $sample.renderer -ne $renderer -or
+            $sample.driver -ne $driver -or $sample.activeUnits -ne $actors -or
+            $sample.simulationSamples -ne 600 -or $sample.renderedFps -le 0) {
+            throw "Unexpected benchmark conditions. Inspect $json"
+        }
+    }
+}
+```
+
+Confirm the Godot adapter matches the physical GPU in `machine.json`.
+Keep all 12 logs and JSON reports. For each size, report median
+`renderedFps`, per-run frame and simulation p95/p99, sustained
+`simulationTicksPerSecond`, peak sampled working set, path requests,
+rejected orders and errors. The window warms up through tick 100, then
+samples simulation ticks 101–700. Frame timings span the rendered
+frames that bracket this window. Wall-clock throughput drops if the
+machine cannot process the workload at 20 Hz.
+
+In an accelerated headless run, `renderedFps` is null and frame pacing
+is synthetic. Use those runs to verify workload and report generation.
+Physical GPU measurements are pending for Sprint 1.
+
+To check the same workload and JSON fields on Linux, build and import the
+project as in [development setup](08-SETUP.md#build-test-and-validate), then
+run from the repository root.
+
+```bash
+mkdir -p /tmp/iron-v2-benchmark
+for actors in 50 100 200 400; do
+    "$GODOT_BIN" --headless --fixed-fps 20 --quit-after 850 --path game -- \
+        --benchmark "$actors" 30 "/tmp/iron-v2-benchmark/$actors.json" --v2-baseline
+done
+```
+
+Check that each report has the requested number of active units, 600
+simulation samples and a null FPS field. On a constrained runner, use
+`4` instead of `30` for a shorter workload check with 80 measured ticks. `--quit-after` caps a failed
+run, so also require that its report exists.
