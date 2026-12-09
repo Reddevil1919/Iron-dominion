@@ -8,10 +8,11 @@ public sealed class WorldEntities
     private int _lastId;
 
     public WorldEntities(IEnumerable<WorldEntity> entities, IEnumerable<CoverZone>? coverZones = null,
-        ConstructionLayout? construction = null)
+        ConstructionLayout? construction = null, float spatialCellSize = 16f)
     {
         ArgumentNullException.ThrowIfNull(entities);
         Construction = construction;
+        SpatialCellSize = spatialCellSize;
         CoverZones = coverZones?.ToImmutableArray() ?? [];
 
         foreach (var entity in entities)
@@ -29,10 +30,11 @@ public sealed class WorldEntities
     public ImmutableArray<CoverZone> CoverZones { get; }
 
     public ConstructionLayout? Construction { get; }
+    public float SpatialCellSize { get; }
 
     public WorldEntity? Find(EntityId id) => _entities.GetValueOrDefault(id);
 
-    public WorldEntities Copy() => new(_entities.Values, CoverZones, Construction);
+    public WorldEntities Copy() => new(_entities.Values, CoverZones, Construction, SpatialCellSize);
 
     public Building SpawnBuilding(BuildingPlacement placement, int hitPoints, SimVector? exit)
     {

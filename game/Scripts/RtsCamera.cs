@@ -1,28 +1,31 @@
 using Godot;
+using IronDominion.Infrastructure.Scenarios;
 
 namespace IronDominion.Game;
 
 public partial class RtsCamera : Node3D
 {
-    private const float MinZoomSize = 32f;
-    private const float MaxZoomSize = 136f;
+    private float _minZoomSize;
+    private float _maxZoomSize;
     private const float ZoomStep = 0.85f;
     private const float PanSpeedFactor = 0.60f;
     private const float EdgeMarginPixels = 24f;
 
     [Export] private Camera3D _view = null!;
-    [Export] private CollisionShape3D _terrain = null!;
-
     private Rect2 _panBounds;
     private float _groundHeight;
     internal bool RightButtonHeld { get; set; }
 
-    public override void _Ready()
+    internal void Configure(ScenarioCamera camera, Aabb bounds)
     {
-        var box = (BoxShape3D)_terrain.Shape;
-        var bounds = _terrain.GlobalTransform * new Aabb(-box.Size / 2f, box.Size);
         _groundHeight = bounds.End.Y;
         _panBounds = new Rect2(bounds.Position.X, bounds.Position.Z, bounds.Size.X, bounds.Size.Z);
+        Position = new Vector3(camera.Focus.X, 0f, camera.Focus.Z);
+        _view.Position = new Vector3(camera.OffsetX, camera.OffsetY, camera.OffsetZ);
+        _view.Rotation = new Vector3(camera.Pitch, camera.Yaw, 0);
+        _view.Size = camera.Zoom;
+        _minZoomSize = camera.MinimumZoom;
+        _maxZoomSize = camera.MaximumZoom;
     }
 
     public override void _Process(double delta)
@@ -80,7 +83,7 @@ public partial class RtsCamera : Node3D
             return;
 
         var steps = wheel.Factor > 0 ? wheel.Factor : 1f;
-        _view.Size = Mathf.Clamp(_view.Size * Mathf.Pow(ZoomStep, direction * steps), MinZoomSize, MaxZoomSize);
+        _view.Size = Mathf.Clamp(_view.Size * Mathf.Pow(ZoomStep, direction * steps), _minZoomSize, _maxZoomSize);
         GetViewport().SetInputAsHandled();
     }
 

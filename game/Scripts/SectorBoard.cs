@@ -1,5 +1,6 @@
 using Godot;
 using IronDominion.Domain;
+using IronDominion.Infrastructure.Scenarios;
 
 namespace IronDominion.Game;
 
@@ -13,7 +14,7 @@ internal sealed class SectorBoard
     private readonly Camera3D? _camera;
     private float _symbolScale;
 
-    public SectorBoard(Node3D markers, Node canvas, GameConfiguration configuration,
+    public SectorBoard(Node3D markers, IEnumerable<ScenarioSector> sectors, Node canvas, GameConfiguration configuration,
         IReadOnlyDictionary<PlayerId, StandardMaterial3D> teamMaterials)
     {
         _teamMaterials = teamMaterials;
@@ -35,18 +36,14 @@ internal sealed class SectorBoard
         heading.Text = "SECTORS";
         rows.AddChild(heading);
 
-        var sectors = new List<Sector>();
-        foreach (var (markerName, code, landmark, id) in new[]
+        foreach (var sector in sectors)
         {
-            ("Alpha", "A", "RELAY", new EntityId(11)),
-            ("Bravo", "B", "SERVICE", new EntityId(12)),
-            ("Charlie", "C", "CHECKPOINT", new EntityId(13))
-        })
-        {
+            var markerName = sector.NodeName;
+            var code = sector.Code;
+            var id = new EntityId(sector.Id);
             var marker = markers.GetNode<Marker3D>(markerName);
-            sectors.Add(new Sector(id, null, new SimVector(marker.GlobalPosition.X, marker.GlobalPosition.Z)));
 
-            DepotWayfinding.AddSectorStencil(marker, landmark, radius);
+            DepotWayfinding.AddSectorStencil(marker, sector.Label, radius);
             var material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
             if (ring is not null)
             {
@@ -74,10 +71,7 @@ internal sealed class SectorBoard
             _views.Add(id, new SectorView(code, material, symbol, status, progress));
         }
 
-        Sectors = sectors.AsReadOnly();
     }
-
-    public IReadOnlyList<Sector> Sectors { get; }
 
     public void Update(IReadOnlyWorld world, Func<SimVector, bool> canSeeSector)
     {

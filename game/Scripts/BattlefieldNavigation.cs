@@ -5,7 +5,7 @@ namespace IronDominion.Game;
 
 internal sealed class BattlefieldNavigation : IConstructionNavigation
 {
-    internal const float UnitClearance = 5f;
+    private readonly float _unitClearance;
     private const float EndpointTolerance = 0.05f;
 
     private readonly NavigationRegion3D _region;
@@ -16,13 +16,14 @@ internal sealed class BattlefieldNavigation : IConstructionNavigation
     private ConstructionRoutes? _routes;
 
     public BattlefieldNavigation(NavigationRegion3D region, CollisionShape3D terrain,
-        IReadOnlyList<CollisionShape3D> blockers)
+        IReadOnlyList<CollisionShape3D> blockers, float clearance)
     {
         _region = region;
+        _unitClearance = clearance;
         var bounds = BoxBounds(terrain);
         _height = bounds.End.Y;
-        _floor = Footprint(bounds).Grow(-UnitClearance);
-        _staticHoles = blockers.Select(blocker => Footprint(BoxBounds(blocker)).Grow(UnitClearance).Intersection(_floor))
+        _floor = Footprint(bounds).Grow(-_unitClearance);
+        _staticHoles = blockers.Select(blocker => Footprint(BoxBounds(blocker)).Grow(_unitClearance).Intersection(_floor))
             .Where(rect => rect.HasArea())
             .ToArray();
         _region.NavigationMesh = CreateMesh(_floor, _staticHoles);
@@ -35,7 +36,7 @@ internal sealed class BattlefieldNavigation : IConstructionNavigation
 
         var holes = _staticHoles.Concat(footprints.Select(area => new Rect2(area.Minimum.X, area.Minimum.Z,
             area.Maximum.X - area.Minimum.X, area.Maximum.Z - area.Minimum.Z)
-            .Grow(UnitClearance).Intersection(_floor)).Where(area => area.HasArea())).ToArray();
+            .Grow(_unitClearance).Intersection(_floor)).Where(area => area.HasArea())).ToArray();
         // Runtime placement must affect the same simulation tick. The scene navmesh updates asynchronously.
         _routes = footprints.Count == 0 ? null : new ConstructionRoutes(_floor, holes);
         _construction = footprints.ToArray();

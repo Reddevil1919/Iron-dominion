@@ -15,6 +15,9 @@ internal sealed class UnitCombat(
         .OrderBy(entity => entity.Id.Value).ToList();
     private readonly Dictionary<UnitKind, UnitDefinition> _definitions = configuration.Units.ToDictionary(unit => unit.Kind);
     private readonly Dictionary<EntityId, long> _nextShot = new();
+    private readonly SpatialIndex _spatial = new(world.SpatialCellSize);
+    private readonly List<EntityId> _candidates = [];
+    private IReadOnlyDictionary<EntityId, SimVector>? _indexedPositions;
 
     public ImmutableDictionary<EntityId, EntityId> OrderedTargets { get; private set; } =
         ImmutableDictionary<EntityId, EntityId>.Empty;
@@ -53,6 +56,8 @@ internal sealed class UnitCombat(
     public void Register(Building building)
     {
         _targets.Add(building);
+        if (_indexedPositions is not null)
+            _spatial.Insert(building.Id, building.Position, SpatialLayer.Ground);
         Health = Health.Add(building.Id, building.HitPoints);
     }
 
@@ -245,6 +250,7 @@ internal sealed class UnitCombat(
                 _nextShot.Remove(id);
                 suppression.Remove(id);
                 movement.Remove(id);
+                _spatial.Remove(id);
             }
             else if (configuration.Suppression is { } rules && world.Find(id) is Unit unit && unit.Kind.UsesCover())
             {
@@ -284,10 +290,13 @@ internal sealed class UnitCombat(
         if (OrderedTargets.TryGetValue(attacker.Id, out var id) && world.Find(id) is { } ordered)
             return CanFireAt(attacker, ordered, origin, maxDistanceSquared, positions) ? ordered : null;
 
+        SyncSpatial(positions);
+        _spatial.QueryRadius(origin, range, SpatialLayer.Ground, _candidates);
         WorldEntity? nearest = null;
         var nearestDistance = maxDistanceSquared;
-        foreach (var candidate in _targets)
+        foreach (var candidateId in _candidates)
         {
+            var candidate = world.Find(candidateId)!;
             if (!CanFireAt(attacker, candidate, origin, nearestDistance, positions))
                 continue;
 
@@ -300,6 +309,25 @@ internal sealed class UnitCombat(
         }
 
         return nearest;
+    }
+
+    private void SyncSpatial(IReadOnlyDictionary<EntityId, SimVector> positions)
+    {
+        if (ReferenceEquals(_indexedPositions, positions))
+            return;
+
+        if (_indexedPositions is null)
+            foreach (var building in world.Buildings)
+                if (Alive(building.Id))
+                    _spatial.Insert(building.Id, building.Position, SpatialLayer.Ground);
+
+        foreach (var unit in _units)
+        {
+            if (Alive(unit.Id) && positions.TryGetValue(unit.Id, out var position)
+                && !_spatial.Move(unit.Id, position))
+                _spatial.Insert(unit.Id, position, unit.Kind.IsAirborne() ? SpatialLayer.Airborne : SpatialLayer.Ground);
+        }
+        _indexedPositions = positions;
     }
 
     private bool CanFireAt(Unit attacker, WorldEntity target, SimVector origin,

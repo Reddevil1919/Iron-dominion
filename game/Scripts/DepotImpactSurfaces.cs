@@ -23,9 +23,10 @@ internal sealed class DepotImpactSurfaces
     public DepotImpactSurfaces(MeshInstance3D ground, IEnumerable<MeshInstance3D> gravel)
     {
         var material = (ShaderMaterial)ground.Mesh.SurfaceGetMaterial(0);
-        _roads = ReadRectangles(material, "roads", 3);
-        _mirroredSlabs = ReadRectangles(material, "mirrored_slabs", 2);
-        _localSlabs = ReadRectangles(material, "local_slabs", 3);
+        var depot = material.Shader.ResourcePath == IronDominion.Infrastructure.Scenarios.ScenarioLoader.DepotTerrain;
+        _roads = depot ? ReadRectangles(material, "roads", 3) : [];
+        _mirroredSlabs = depot ? ReadRectangles(material, "mirrored_slabs", 2) : [];
+        _localSlabs = depot ? ReadRectangles(material, "local_slabs", 3) : [];
         _gravel = gravel.Select(parcel => parcel.GlobalTransform * parcel.GetAabb()).ToArray();
         _groundHeight = (ground.GlobalTransform * ground.GetAabb()).End.Y;
     }

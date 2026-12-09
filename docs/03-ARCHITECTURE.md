@@ -102,3 +102,30 @@ hash matches the pre-migration value. Older hashes and enum wire values
 remain supported. Non-default Workshop rules join the effective checkpoint
 hash. The full catalog fingerprint remains available for tooling and future
 content-aware formats. See the [content authoring reference](v2/17-CONTENT-AUTHORING.md).
+
+## ADR-008 Versioned battlefields and deterministic spatial candidates
+
+Infrastructure loads and validates immutable scenario definitions and
+resolves their unit and building IDs through the shipped content registry.
+`WorldFactory` builds the pure C# world and construction layout. Godot
+uses the same coordinates to create terrain, colliders, directional cover,
+sectors, production markers and navigation. The battlefield scene supplies
+the common presentation shell. The two shipped scenarios use the same
+20 Hz simulation, construction, AI, visibility and last-completed-HQ
+victory. See the [scenario authoring guide](v2/18-SCENARIO-AUTHORING.md).
+
+Keep the format-7 save schema and the stock configuration fingerprint.
+New saves add a separate scenario version and fingerprint. Old envelopes
+without scenario metadata remain eligible for the version-1 depot.
+The depot definition retains the historical HQ exits and pre-factory
+roster for restores. `GoldenMatchTests` remains the replay compatibility
+fixture, with complementary Godot checks for the authored depot and
+historical saves.
+
+Combat uses a derived uniform grid for automatic target candidates. Cells
+use floor division and results sort by ascending entity ID. The existing
+range, ownership, priority and line-of-sight checks still decide actual
+targets. The grid updates from authoritative positions, removes casualties
+and rebuilds after load. It carries no persistent state. Observation and
+pathfinding retain their existing queries. The benchmark and seeded grid
+parity tests describe the basis for the 16-meter default.

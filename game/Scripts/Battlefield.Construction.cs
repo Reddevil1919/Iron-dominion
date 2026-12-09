@@ -1,6 +1,6 @@
-using System.Collections.Immutable;
 using Godot;
 using IronDominion.Domain;
+using IronDominion.Infrastructure.Scenarios;
 
 namespace IronDominion.Game;
 
@@ -10,34 +10,10 @@ public partial class Battlefield
     private readonly Dictionary<BuildingPlacement, ConstructionSiteView> _siteViews = new();
     private readonly Dictionary<EntityId, BuildingProductionView> _productionViews = new();
     private readonly HashSet<EntityId> _constructedBuildings = [];
-    private readonly Dictionary<EntityId, BuildingPlacement> _startingFactories = new();
+    private readonly Dictionary<EntityId, ScenarioBuilding> _startingFactories = new();
     private IReadOnlyDictionary<BuildingKind, BuildingDefinition> _buildingDefinitions = null!;
     private ConstructionMenu? _constructionMenu;
     private float _constructionGround;
-
-    private ConstructionLayout CreateConstructionLayout(Aabb floor, CollisionShape3D roadblock,
-        IEnumerable<Sector> sectors, float radius)
-    {
-        _constructionGround = floor.End.Y;
-        var bounds = FromBox(floor);
-        var rectangle = new Vector2(floor.Size.X, floor.Size.Z);
-        var inset = BattlefieldNavigation.UnitClearance;
-        // Each faction builds in its own half with a central maneuver lane.
-        var left = new SimVector(bounds.Minimum.X + inset, bounds.Minimum.Z + inset);
-        var right = new SimVector(bounds.Maximum.X - inset, bounds.Maximum.Z - inset);
-        var middle = bounds.Minimum.X + rectangle.X / 2;
-        var zones = ImmutableDictionary<PlayerId, ConstructionBounds>.Empty
-            .Add(LocalPlayer, new ConstructionBounds(left, new SimVector(middle - 8, right.Z)))
-            .Add(Opponent, new ConstructionBounds(new SimVector(middle + 8, left.Z), right));
-        var exclusions = sectors.Select(sector => new ConstructionBounds(
-            new SimVector(sector.Position.X - radius, sector.Position.Z - radius),
-            new SimVector(sector.Position.X + radius, sector.Position.Z + radius)))
-            .Prepend(FromBox(BattlefieldNavigation.BoxBounds(roadblock))).ToImmutableArray();
-        return new ConstructionLayout(bounds, zones, exclusions, inset);
-    }
-
-    private static ConstructionBounds FromBox(Aabb box) =>
-        new(new SimVector(box.Position.X, box.Position.Z), new SimVector(box.End.X, box.End.Z));
 
     private Vector3 ConstructionPosition(BuildingPlacement placement) =>
         new(placement.Position.X, _constructionGround, placement.Position.Z);
@@ -74,29 +50,16 @@ public partial class Battlefield
         }
     }
 
-    private Building[] StartingFactories()
-    {
-        var definition = _buildingDefinitions[BuildingKind.TankFactory];
-        var blue = new BuildingPlacement(LocalPlayer, definition.Kind, new SimVector(-49, 39), 0);
-        var orange = new BuildingPlacement(Opponent, definition.Kind, new SimVector(49, -39), 2);
-        _startingFactories.Add(new EntityId(14), blue);
-        _startingFactories.Add(new EntityId(15), orange);
-        return _startingFactories.Select(entry =>
-        {
-            var (id, placement) = entry;
-            return new Building(id, placement.Owner, placement.Position, definition.Kind, definition.MaxHp,
-                placement.ProductionExit(definition.Construction!));
-        }).ToArray();
-    }
-
     private void AddStartingFactory(EntityId id, int hitPoints)
     {
-        var placement = _startingFactories[id];
-        AddConstructedBuilding(id, placement, hitPoints,
-            placement.Owner == LocalPlayer ? "BlueTankFactory" : "OrangeTankFactory");
+        var item = _startingFactories[id];
+        var placement = new BuildingPlacement(new PlayerId(item.Owner), BuildingKind.TankFactory,
+            item.Position.ToSimulation(), item.QuarterTurns);
+        AddConstructedBuilding(id, placement, hitPoints, item.NodeName, item.ColliderHeight);
     }
 
-    private void AddConstructedBuilding(EntityId id, BuildingPlacement placement, int hitPoints, string? name = null)
+    private void AddConstructedBuilding(EntityId id, BuildingPlacement placement, int hitPoints, string? name = null,
+        float? colliderHeight = null)
     {
         var definition = _buildingDefinitions[placement.Kind];
         var plan = definition.Construction!;
@@ -116,7 +79,7 @@ public partial class Battlefield
             _productionViews.Add(id, new BuildingProductionView(body, placement.Kind, plan, _buildingArt));
         if (!hasPad && DepotBuildingArt.LocalProductionExit(placement.Kind, plan) is { } exit)
             body.AddChild(_buildingArt.Apron(plan.Depth, exit.Z, ApronWidth(placement.Kind, plan.Width)));
-        var baseHeight = hasPad ? 0.28f : height;
+        var baseHeight = colliderHeight ?? (hasPad ? 0.28f : height);
         body.AddChild(new CollisionShape3D { Name = "Collision", Position = Vector3.Up * baseHeight / 2,
             Shape = new BoxShape3D { Size = new Vector3(plan.Width, baseHeight, plan.Depth) } });
         if (hasPad)
