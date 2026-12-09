@@ -96,6 +96,22 @@ func _run() -> void:
 		assert(voice == null or voice.stream == null, "Loading removes all cues from the old timeline")
 	await _escape()
 	assert(not ambience.stream_paused)
+
+	# Restart twice via the same pause-menu action available to the player.
+	for cycle in range(2):
+		await _escape()
+		var restart := current_scene.find_child("RestartButton", true, false) as Button
+		restart.pressed.emit()
+		await scene_changed
+		await process_frame
+		assert(not paused and not is_instance_valid(audio), "Restart frees the previous audio scene")
+		audio = current_scene.get_node("BattlefieldAudio")
+		ambience = audio.get_node("DepotAmbience") as AudioStreamPlayer
+		assert(ambience.playing and not ambience.stream_paused, "The new match starts its own ambience")
+		for child in audio.get_children():
+			var voice := child as AudioStreamPlayer3D
+			assert(voice == null or voice.stream == null, "The new match has no old positional streams")
+
 	print("Battlefield audio smoke checks passed.")
 	quit()
 

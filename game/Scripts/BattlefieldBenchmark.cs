@@ -28,7 +28,8 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
     private int _repairTicks;
     private int _allQueuesTicks;
     private int _scoutTicks;
-    private long DepotEndTick => DepotBenchmarkScenario.WarmupTicks + (long)options.Seconds * GameConfiguration.FixedTickRate;
+    private int WarmupTicks => options.Depot ? DepotBenchmarkScenario.WarmupTicks : WarmupSeconds * GameConfiguration.FixedTickRate;
+    private long EndTick => WarmupTicks + (long)options.Seconds * GameConfiguration.FixedTickRate;
 
     public static Unit[] CreateRoster(BenchmarkOptions options, PlayerId blue, PlayerId orange)
     {
@@ -76,8 +77,8 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
     public void RecordTick(long startedAt, IReadOnlyList<IGameEvent> events, IReadOnlyWorld world)
     {
         var elapsed = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
-        if (_finished || (options.Depot
-            ? world.Tick <= DepotBenchmarkScenario.WarmupTicks || world.Tick > DepotEndTick
+        if (_finished || (options.FixedTickWindow
+            ? world.Tick <= WarmupTicks || world.Tick > EndTick
             : _startedAt == 0))
             return;
 
@@ -115,7 +116,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
         var now = Stopwatch.GetTimestamp();
         if (_startedAt == 0)
         {
-            if (options.Depot ? tick < DepotBenchmarkScenario.WarmupTicks
+            if (options.FixedTickWindow ? tick < WarmupTicks
                 : Stopwatch.GetElapsedTime(_createdAt, now).TotalSeconds < WarmupSeconds)
                 return false;
 
@@ -131,7 +132,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             SampleMemory(now);
 
         var duration = Stopwatch.GetElapsedTime(_startedAt, now).TotalSeconds;
-        if (options.Depot ? tick < DepotEndTick : duration < options.Seconds)
+        if (options.FixedTickWindow ? tick < EndTick : duration < options.Seconds)
             return false;
 
         _finished = true;
@@ -162,16 +163,20 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             {
                 name = "depot-milestone",
                 firstMeasuredTick = DepotBenchmarkScenario.WarmupTicks + 1,
-                lastMeasuredTick = DepotEndTick,
+                lastMeasuredTick = EndTick,
                 simultaneousQueueTicks = _allQueuesTicks,
                 activeRepairTicks = _repairTicks,
                 airborneScoutTicks = _scoutTicks
             } : null,
+            profile = options.V2 ? "v2-sprint-1" : null,
+            measurementTicks = options.FixedTickWindow ? new { first = WarmupTicks + 1, last = EndTick } : null,
             wallSeconds,
             display,
             renderer = RenderingServer.GetCurrentRenderingMethod(),
             driver = RenderingServer.GetCurrentRenderingDriverName(),
             adapter = RenderingServer.GetVideoAdapterName(),
+            adapterApiVersion = RenderingServer.GetVideoAdapterApiVersion(),
+            adapterVendor = RenderingServer.GetVideoAdapterVendor(),
             viewport = DisplayServer.WindowGetSize().ToString(),
             os = RuntimeInformation.OSDescription,
             architecture = RuntimeInformation.ProcessArchitecture.ToString(),
@@ -181,6 +186,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             renderedFps = display == "headless" ? (double?)null : _frameMs.Count / wallSeconds,
             frameTimeMs = Summarize(_frameMs),
             simulationSamples = _tickMs.Count,
+            simulationTicksPerSecond = _tickMs.Count / wallSeconds,
             simulationTimeMs = Summarize(_tickMs),
             pathRequests,
             acceptedMoveOrders = _accepted,
@@ -211,29 +217,35 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
     public void Dispose() => _process.Dispose();
 }
 
-internal sealed record BenchmarkOptions(int Units, int Seconds, string ReportPath, bool Depot)
+internal sealed record BenchmarkOptions(int Units, int Seconds, string ReportPath, bool Depot, bool V2)
 {
+    public bool FixedTickWindow => Depot || V2;
+
     public static BenchmarkOptions? Parse(string[] args)
     {
         var index = Array.IndexOf(args, "--benchmark");
         if (index < 0)
             return null;
 
+        var v2 = args.Contains("--v2-baseline");
+        var depot = args.Contains("--depot-milestone");
+        if (v2 && depot)
+            throw new InvalidDataException("Choose either --v2-baseline or --depot-milestone.");
+
         if (args.Length < index + 4
             || !int.TryParse(args[index + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var units)
-            || units is not (50 or 100 or 200)
+            || (units is not (50 or 100 or 200) && !(v2 && units == 400))
             || !int.TryParse(args[index + 2], NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
             || seconds <= 0
             || string.IsNullOrWhiteSpace(args[index + 3]))
-            throw new InvalidDataException("Usage: -- --benchmark <50|100|200> <seconds> <report.json>");
+            throw new InvalidDataException("Usage: -- --benchmark <50|100|200|400> <seconds> <report.json> (400 requires --v2-baseline).");
 
-        var depot = args.Contains("--depot-milestone");
         if (depot && (units == 200 || seconds > 6))
             throw new InvalidDataException("The depot milestone uses 50 or 100 units and at most six measured simulation seconds.");
 
         try
         {
-            return new BenchmarkOptions(units, seconds, Path.GetFullPath(args[index + 3]), depot);
+            return new BenchmarkOptions(units, seconds, Path.GetFullPath(args[index + 3]), depot, v2);
         }
         catch (ArgumentException exception)
         {

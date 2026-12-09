@@ -1,7 +1,7 @@
 # Technical Architecture — ADRs and flows
 
 ## Stack
-Godot 4 .NET desktop, C# and compatible .NET SDK, xUnit, GitHub Actions, Blender/glTF. Pin exact Godot/.NET versions at implementation time after verifying compatibility in official docs.
+Godot 4.6.3 .NET desktop, .NET SDK 10.0.404, xUnit, GitHub Actions and Blender/glTF. See the [toolchain setup](08-SETUP.md) for the pinned versions and install commands.
 
 ## Projects and dependencies
 ```text
@@ -33,7 +33,7 @@ The Godot project references the C# projects using relative paths. If Godot's as
 2. Advance path-following movement (path requests cached; avoid pathfinding every tick).
 3. Update vision/line-of-sight for targeting.
 4. Resolve targeting, cooldown and damage; aggregate simultaneous damage before destruction resolution.
-5. Advance sector capture and economy; advance production and spawn.
+5. Advance research and repair after combat. Advance construction while the match is still running, then advance sector capture, economy and production.
 6. Resolve victory; append ordered events; publish immutable snapshot.
 7. AI plans against snapshot every 40 ticks, scheduling commands for a subsequent tick.
 
@@ -67,3 +67,23 @@ suppression timer before following the existing route.
 
 ## ADR-005 No server in MVP
 Decision: offline single-player, no Spring Boot or database service. Consequence: simpler deployment; multiplayer needs separate design.
+
+## ADR-006 Depot and replay compatibility
+
+The current depot is the legacy gameplay fixture for V2. Preserve
+`game/Scenes/Battlefield.tscn`, its normal opening roster, production,
+recon flight, Workshop tooling, and last-completed-HQ victory through
+incremental changes. `tests/godot/legacy_production_smoke.gd` also
+exercises a historical roster with HQ tank production. Keep both
+fixtures when a later sprint introduces data-loaded scenarios.
+
+Save envelopes currently write format 7 and accept supported legacy
+formats 1–6 with a matching battlefield and configuration fingerprint.
+Format 3 has a dedicated order decoder. Formats 1–4 use historical
+configuration hashes. Keep the golden replay and checkpoint tests in
+`GoldenMatchTests.cs` as the same-adapter determinism baseline. They
+do not establish bitwise parity for Godot navigation across platforms.
+
+Review an ADR before changing authoritative tick ordering, save or
+replay compatibility, core dependencies, or the network boundary.
+Sprint 1 keeps the existing contracts and configuration format.

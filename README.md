@@ -2,8 +2,10 @@
 
 Hybrid RTS combining base building and resource economy with squad tactics, cover, and territory control. Original game design; no third-party game assets or IP included.
 
-## MVP baseline
-Windows desktop; Godot 4 .NET; C#; single player versus AI; 128m × 128m arena; two symmetric factions; HQ, barracks, infantry squads and tanks; one currency (credits), passive income plus capturable sectors; cover for infantry; victory by enemy HQ destruction. Target 20 simulation ticks/sec and 60 FPS on target machine; both are measurable targets, not guarantees.
+## Current depot skirmish
+Windows desktop, Godot 4 .NET and a pure C# simulation. Two symmetric factions play against each other on a 128 m × 128 m depot, with one human player and one AI opponent. The depot has construction, ground units, recon helicopters, Workshop tooling research, passive credits and capturable sectors. Defeat follows the loss of the last completed HQ.
+
+The [V2 vision](docs/v2/00-GAME-VISION-V2.md) and [roadmap](docs/v2/14-IMPLEMENTATION-ROADMAP.md) describe planned work. The existing depot and its regression tests are the compatibility baseline. See [implementation status](IMPLEMENTATION_STATUS.md) for verified results and pending hardware checks.
 
 ## Documents
 - [Game design](docs/01-GDD.md)

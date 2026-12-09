@@ -14,12 +14,12 @@ All values are configurable and versioned. Rules run only inside the simulation 
 | BR-008 | Infantry in cover multiplies damage by 0.7 for attacks from the protected arc. | Front 10→7 and flank 10→10 |
 | BR-009 | Currency cannot become negative. Production reserves full cost on acceptance. | Insufficient funds test |
 | BR-010 | Queue processed FIFO; spawn requires valid free location; blocked spawn waits. | Queue/spawn test |
-| BR-011 | HQ +5 credits/s; owned sector +2 credits/s, credited at fixed tick intervals. | 20 ticks = 5 credits from HQ |
+| BR-011 | Each player with a completed living HQ receives +5 credits/s, plus +2 credits/s per owned sector. | 20 ticks = 5 credits from HQ |
 | BR-012 | Only infantry captures sectors; capture radius 6m; time 10s uncontested. | Capture timing test |
 | BR-013 | Opposing infantry contest sector and pause capture; ownership changes only after full capture. | Contest test |
 | BR-014 | Vision is player-specific; hidden enemy positions are not leaked to AI or UI. | Visibility isolation test |
 | BR-015 | Simulation uses fixed 50ms ticks; pause prevents ticks; rendering does not mutate domain. | Pause test |
-| BR-016 | HQ destroyed => defeat; simultaneous HQ destruction => draw. | Victory tests |
+| BR-016 | Loss of the last completed HQ causes defeat. If both players lose their last completed HQ in the same tick, the match is a draw. | Victory tests |
 | BR-017 | Commands are ordered by (scheduled tick, player id, sequence number) to avoid nondeterministic arrival order. | Replay test |
 | BR-018 | Config loading validates all costs, rates, ranges and HP (nonnegative; max HP > 0). | Invalid config test |
 | BR-019 | AI uses same command validation and visible-world query as human. | AI cheating test |
