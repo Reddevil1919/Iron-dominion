@@ -239,3 +239,20 @@ machine cannot process the workload at 20 Hz.
 In an accelerated headless run, `renderedFps` is null and frame pacing
 is synthetic. Use those runs to verify workload and report generation.
 Physical GPU measurements are pending for Sprint 1.
+
+To check the same workload and JSON fields on Linux, build and import the
+project as in [development setup](08-SETUP.md#build-test-and-validate), then
+run from the repository root.
+
+```bash
+mkdir -p /tmp/iron-v2-benchmark
+for actors in 50 100 200 400; do
+    "$GODOT_BIN" --headless --fixed-fps 20 --quit-after 850 --path game -- \
+        --benchmark "$actors" 30 "/tmp/iron-v2-benchmark/$actors.json" --v2-baseline
+done
+```
+
+Check that each report has the requested number of active units, 600
+simulation samples and a null FPS field. On a constrained runner, use
+`4` instead of `30` for a shorter workload check with 80 measured ticks. `--quit-after` caps a failed
+run, so also require that its report exists.

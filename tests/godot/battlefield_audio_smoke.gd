@@ -98,7 +98,7 @@ func _run() -> void:
 	assert(not ambience.stream_paused)
 
 	# Restart twice via the same pause-menu action available to the player.
-	for cycle in range(2):
+	for _cycle in range(2):
 		await _escape()
 		var restart := current_scene.find_child("RestartButton", true, false) as Button
 		restart.pressed.emit()
