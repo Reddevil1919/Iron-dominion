@@ -1,0 +1,300 @@
+{
+  "schemaVersion": 1,
+  "id": "logistics_depot",
+  "version": 1,
+  "name": "Logistics Depot",
+  "bounds": {
+    "minX": -64,
+    "minZ": -64,
+    "maxX": 64,
+    "maxZ": 64
+  },
+  "terrainAsset": "res://Shaders/depot_ground.gdshader",
+  "players": [
+    {
+      "id": 1,
+      "factionId": "blue",
+      "spawn": {
+        "x": -20,
+        "z": 18
+      },
+      "constructionZone": {
+        "minX": -59,
+        "minZ": -59,
+        "maxX": -8,
+        "maxZ": 59
+      }
+    },
+    {
+      "id": 2,
+      "factionId": "orange",
+      "spawn": {
+        "x": 20,
+        "z": -18
+      },
+      "constructionZone": {
+        "minX": 8,
+        "minZ": -59,
+        "maxX": 59,
+        "maxZ": 59
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": 1,
+      "owner": 1,
+      "contentId": "rifle",
+      "position": {
+        "x": -20,
+        "z": 18
+      }
+    },
+    {
+      "id": 2,
+      "owner": 1,
+      "contentId": "rifle",
+      "position": {
+        "x": -15,
+        "z": 29
+      }
+    },
+    {
+      "id": 3,
+      "owner": 1,
+      "contentId": "tank",
+      "position": {
+        "x": -17,
+        "z": 7
+      }
+    },
+    {
+      "id": 4,
+      "owner": 2,
+      "contentId": "rifle",
+      "position": {
+        "x": 20,
+        "z": -18
+      }
+    },
+    {
+      "id": 5,
+      "owner": 2,
+      "contentId": "rifle",
+      "position": {
+        "x": 15,
+        "z": -29
+      }
+    },
+    {
+      "id": 6,
+      "owner": 2,
+      "contentId": "tank",
+      "position": {
+        "x": 17,
+        "z": -7
+      }
+    }
+  ],
+  "buildings": [
+    {
+      "id": 7,
+      "owner": 1,
+      "contentId": "headquarters",
+      "nodeName": "BlueHQ",
+      "position": {
+        "x": -32,
+        "z": 24
+      },
+      "quarterTurns": 0,
+      "width": 11,
+      "depth": 9,
+      "colliderHeight": 6,
+      "legacyExit": {
+        "x": -46,
+        "z": 24
+      }
+    },
+    {
+      "id": 8,
+      "owner": 2,
+      "contentId": "headquarters",
+      "nodeName": "OrangeHQ",
+      "position": {
+        "x": 32,
+        "z": -24
+      },
+      "quarterTurns": 0,
+      "width": 11,
+      "depth": 9,
+      "colliderHeight": 6,
+      "legacyExit": {
+        "x": 46,
+        "z": -24
+      }
+    },
+    {
+      "id": 9,
+      "owner": 1,
+      "contentId": "barracks",
+      "nodeName": "BlueBarracks",
+      "position": {
+        "x": -32,
+        "z": -24
+      },
+      "quarterTurns": 0,
+      "width": 11,
+      "depth": 9,
+      "colliderHeight": 6,
+      "exit": {
+        "x": -46,
+        "z": -24
+      },
+      "relayRoof": true
+    },
+    {
+      "id": 10,
+      "owner": 2,
+      "contentId": "barracks",
+      "nodeName": "OrangeBarracks",
+      "position": {
+        "x": 32,
+        "z": 24
+      },
+      "quarterTurns": 0,
+      "width": 11,
+      "depth": 9,
+      "colliderHeight": 6,
+      "exit": {
+        "x": 46,
+        "z": 24
+      }
+    },
+    {
+      "id": 14,
+      "owner": 1,
+      "contentId": "tank_factory",
+      "nodeName": "BlueTankFactory",
+      "position": {
+        "x": -49,
+        "z": 39
+      },
+      "quarterTurns": 0,
+      "width": 14,
+      "depth": 10,
+      "colliderHeight": 4.8,
+      "isStartingFactory": true,
+      "exit": {
+        "x": -49,
+        "z": 49
+      }
+    },
+    {
+      "id": 15,
+      "owner": 2,
+      "contentId": "tank_factory",
+      "nodeName": "OrangeTankFactory",
+      "position": {
+        "x": 49,
+        "z": -39
+      },
+      "quarterTurns": 2,
+      "width": 14,
+      "depth": 10,
+      "colliderHeight": 4.8,
+      "isStartingFactory": true,
+      "exit": {
+        "x": 49,
+        "z": -49
+      }
+    }
+  ],
+  "obstacles": [
+    {
+      "id": "freight_yard",
+      "nodeName": "Roadblock",
+      "bounds": {
+        "minX": -6,
+        "minZ": -8,
+        "maxX": 6,
+        "maxZ": 8
+      },
+      "height": 3
+    }
+  ],
+  "coverZones": [
+    {
+      "id": "a_west",
+      "nodeName": "West",
+      "bounds": {
+        "minX": -26.5,
+        "minZ": -2,
+        "maxX": -17.5,
+        "maxZ": 6
+      },
+      "facing": "east"
+    },
+    {
+      "id": "b_east",
+      "nodeName": "East",
+      "bounds": {
+        "minX": 17.5,
+        "minZ": -6,
+        "maxX": 26.5,
+        "maxZ": 2
+      },
+      "facing": "west"
+    }
+  ],
+  "sectors": [
+    {
+      "id": 11,
+      "nodeName": "Alpha",
+      "code": "A",
+      "label": "RELAY",
+      "position": {
+        "x": -30,
+        "z": -6
+      }
+    },
+    {
+      "id": 12,
+      "nodeName": "Bravo",
+      "code": "B",
+      "label": "SERVICE",
+      "position": {
+        "x": 15,
+        "z": 20
+      }
+    },
+    {
+      "id": 13,
+      "nodeName": "Charlie",
+      "code": "C",
+      "label": "CHECKPOINT",
+      "position": {
+        "x": 30,
+        "z": 6
+      }
+    }
+  ],
+  "navigation": {
+    "clearance": 5,
+    "spatialCellSize": 16
+  },
+  "victoryRule": "last_headquarters",
+  "camera": {
+    "focus": {
+      "x": 0,
+      "z": 0
+    },
+    "offsetX": 96,
+    "offsetY": 126.5,
+    "offsetZ": 96,
+    "pitch": -0.75,
+    "yaw": 0.785398,
+    "zoom": 136,
+    "minimumZoom": 32,
+    "maximumZoom": 136
+  }
+}

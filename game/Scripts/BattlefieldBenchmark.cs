@@ -24,6 +24,8 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
     private int _accepted;
     private int _rejected;
     private int _shots;
+    private int _damageEvents;
+    private int _destroyedActors;
     private bool _finished;
     private int _repairTicks;
     private int _allQueuesTicks;
@@ -96,8 +98,12 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
         }
         foreach (var gameEvent in events)
         {
-            if (gameEvent is ShotFired)
-                _shots++;
+            switch (gameEvent)
+            {
+                case ShotFired: _shots++; break;
+                case EntityDamaged: _damageEvents++; break;
+                case EntityDestroyed: _destroyedActors++; break;
+            }
             if (gameEvent is not CommandProcessed order)
                 continue;
 
@@ -192,6 +198,8 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             acceptedMoveOrders = _accepted,
             rejectedMoveOrders = _rejected,
             shots = _shots,
+            damageEvents = _damageEvents,
+            destroyedActors = _destroyedActors,
             peakWorkingSetBytes = _peakWorkingSet,
             managedHeapBytes = GC.GetTotalMemory(forceFullCollection: false)
         };

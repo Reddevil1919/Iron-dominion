@@ -1,11 +1,15 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using IronDominion.Domain;
 
 namespace IronDominion.Infrastructure.Persistence;
 
-public sealed class MatchSaveFile(string path, string battlefield, GameConfiguration configuration)
+public sealed record ScenarioSaveIdentity(int Version, string Fingerprint);
+
+public sealed class MatchSaveFile(string path, string battlefield, GameConfiguration configuration,
+    ScenarioSaveIdentity? scenario = null, bool allowLegacyScenario = false)
 {
     private const int CurrentSchemaVersion = 7;
     private const int MaximumBytes = 8 * 1024 * 1024;
@@ -61,7 +65,7 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
     public void Write<T>(T state) where T : class
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new Document<T>(CurrentSchemaVersion, battlefield,
-            configuration.SchemaVersion, _configurationHash, state), Json);
+            configuration.SchemaVersion, _configurationHash, state, scenario), Json);
         if (bytes.Length > MaximumBytes)
             throw new InvalidDataException("The match exceeds the save size limit.");
 
@@ -110,6 +114,8 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
                 || saved.Battlefield != battlefield || saved.ConfigurationVersion != configuration.SchemaVersion
                 || saved.ConfigurationHash != expectedHash)
                 throw new InvalidDataException("This save requires a different battlefield or game configuration.");
+            if (saved.Scenario != scenario && !(allowLegacyScenario && saved.Scenario is null))
+                throw new InvalidDataException("This save requires a different scenario version or fingerprint.");
             return saved.State ?? throw new InvalidDataException("The save file has no match state.");
         }
         catch (JsonException exception)
@@ -119,5 +125,6 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
     }
 
     private sealed record Document<T>(int SchemaVersion, string Battlefield, int ConfigurationVersion,
-        string ConfigurationHash, T State) where T : class;
+        string ConfigurationHash, T State,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ScenarioSaveIdentity? Scenario = null) where T : class;
 }

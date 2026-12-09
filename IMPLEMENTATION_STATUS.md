@@ -1,5 +1,39 @@
 # Implementation status
 
+## V2 Sprint 3 — maps and spatial index
+
+Sprint 3 started from main at `33eb59e01492cc55381548169f26be791755fa61`.
+V2-008 loads immutable schema-1 scenarios through the Sprint 2 content
+registry and constructs the simulation world and Godot geometry from
+the same validated data. V2-009 migrates the 128 × 128 m Logistics Depot,
+still the default. V2-010 adds the 256 × 256 m Desert Outpost and five
+contested sectors. Select it with `-- --scenario desert_outpost`.
+V2-011 indexes automatic combat candidates in a deterministic uniform
+grid. Exact range, ownership and line-of-sight checks still apply.
+The grid rebuilds from authoritative state after load.
+
+Format 7 and the stock configuration hash are unchanged. New saves
+include a map version and fingerprint, with separate slots for each map.
+The version-1 depot accepts older saves without scenario metadata and
+retains the historical HQ production exits and pre-factory roster.
+
+| Verification | Observed result |
+| --- | --- |
+| `dotnet build IronDominion.sln -c Release --no-restore` and `dotnet test IronDominion.sln -c Release --no-build` | Zero compiler warnings or errors. All 234 tests passed. The new tests cover scenario geometry and validation, save identity and legacy compatibility, and seeded spatial queries against brute force. |
+| Golden Match | Tick `855`, digest `9E9B435E33DA9A41E2506F26CD8D0325A135B2BF0771F849B13E916BD95092C4`. |
+| `scripts/validate-godot.sh` | Debug build, headless editor import, default launch and 25 scenarios passed. Desert Outpost covers both navigation detours, tank movement, fog, active AI, completed and restored construction, the map save slot, combat victory and restart. The historical Sprint 1 format-7 fixture loaded. The existing intermittent shutdown warnings remain. |
+| Scenario argument | An unknown ID returned exit code 1 and listed both supported maps. |
+| GitHub Actions | The account billing lock prevented the [.NET job](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48406874055), [Godot job](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48406874271) and [Windows job](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48406873940) from starting. |
+
+The local checks ran on Debian 13 x86-64 with .NET SDK 10.0.404, runtime
+10.0.15 and Godot 4.6.3 .NET. Native Windows, physical GPU performance,
+graphical quality and a human playthrough remain unverified. The
+[benchmark comparison](docs/09-PERFORMANCE.md#v2-011-sprint-3-spatial-index-comparison)
+includes tick percentiles, counters, memory and the cell-size measurement.
+The full 400-actor run timed out at 180 seconds. The 80-tick comparison completed.
+See [ADR-008](docs/03-ARCHITECTURE.md#adr-008-versioned-battlefields-and-deterministic-spatial-candidates)
+and the [scenario authoring guide](docs/v2/18-SCENARIO-AUTHORING.md).
+
 ## V2 Sprint 2 — verification on 9 December 2026
 
 Sprint 2 started from main at `cb000b5a88638ec41d08d45b4a6b398996e60c4c`.

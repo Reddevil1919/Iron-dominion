@@ -1,12 +1,10 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" uid="uid://dv02nqkqukcxa" path="res://Scripts/Battlefield.cs" id="1_battlefield"]
 [ext_resource type="Script" uid="uid://2vc3lmq0l1g8" path="res://Scripts/RtsCamera.cs" id="2_camera"]
 [ext_resource type="Script" uid="uid://ccf7t4e6whks5" path="res://Scripts/UnitSelectionController.cs" id="3_unit_selection"]
 
 [ext_resource type="Shader" path="res://Shaders/depot_ground.gdshader" id="4_depot_ground"]
-[ext_resource type="Shader" path="res://Shaders/depot_cover.gdshader" id="5_depot_cover"]
-
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_depot"]
 sky_top_color = Color(0.33, 0.45, 0.62, 1)
 sky_horizon_color = Color(0.71, 0.75, 0.78, 1)
@@ -45,27 +43,6 @@ shader_parameter/local_slabs = PackedVector4Array(-30, -6, 5.10, 4.45, 15, 22, 6
 material = SubResource("Material_ground")
 size = Vector3(128, 0.5, 128)
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_hq"]
-size = Vector3(11, 6, 9)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_roadblock"]
-size = Vector3(12, 3, 16)
-
-[sub_resource type="ShaderMaterial" id="Material_cover"]
-shader = ExtResource("5_depot_cover")
-
-[sub_resource type="BoxMesh" id="BoxMesh_cover"]
-material = SubResource("Material_cover")
-size = Vector3(9, 0.05, 8)
-
-[sub_resource type="StandardMaterial3D" id="Material_cover_edge"]
-shading_mode = 0
-albedo_color = Color(0.19, 0.17, 0.13, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_cover_edge"]
-material = SubResource("Material_cover_edge")
-size = Vector3(0.65, 0.02, 8)
-
 [node name="Battlefield" type="Node3D" node_paths=PackedStringArray("_unitSelection", "_unitRoot", "_navigationRegion")]
 script = ExtResource("1_battlefield")
 _unitSelection = NodePath("SelectionLayer/UnitSelection")
@@ -84,11 +61,10 @@ shadow_enabled = true
 directional_shadow_blend_splits = true
 directional_shadow_max_distance = 245.0
 
-[node name="CameraRig" type="Node3D" parent="." node_paths=PackedStringArray("_view", "_terrain")]
+[node name="CameraRig" type="Node3D" parent="." node_paths=PackedStringArray("_view")]
 physics_interpolation_mode = 2
 script = ExtResource("2_camera")
 _view = NodePath("OverviewCamera")
-_terrain = NodePath("../Terrain/GroundCollision")
 
 [node name="OverviewCamera" type="Camera3D" parent="CameraRig"]
 position = Vector3(96, 126.5, 96)
@@ -107,104 +83,11 @@ cast_shadow = 0
 [node name="GroundCollision" type="CollisionShape3D" parent="Terrain"]
 shape = SubResource("BoxShape3D_ground")
 
-[node name="BlueHQ" type="StaticBody3D" parent="."]
-position = Vector3(-32, 0, 24)
-collision_layer = 6
-
-[node name="Collision" type="CollisionShape3D" parent="BlueHQ"]
-position = Vector3(0, 3, 0)
-shape = SubResource("BoxShape3D_hq")
-
-[node name="Base" type="MeshInstance3D" parent="BlueHQ"]
-
-[node name="OrangeHQ" type="StaticBody3D" parent="."]
-position = Vector3(32, 0, -24)
-collision_layer = 6
-
-[node name="Collision" type="CollisionShape3D" parent="OrangeHQ"]
-position = Vector3(0, 3, 0)
-shape = SubResource("BoxShape3D_hq")
-
-[node name="Base" type="MeshInstance3D" parent="OrangeHQ"]
-
-[node name="ProductionExit" type="Marker3D" parent="BlueHQ"]
-position = Vector3(-14, 0, 0)
-
-[node name="ProductionExit" type="Marker3D" parent="OrangeHQ"]
-position = Vector3(14, 0, 0)
-
-[node name="BlueBarracks" type="StaticBody3D" parent="."]
-position = Vector3(-32, 0, -24)
-collision_layer = 6
-metadata/relay_roof = true
-
-[node name="Collision" type="CollisionShape3D" parent="BlueBarracks"]
-position = Vector3(0, 3, 0)
-shape = SubResource("BoxShape3D_hq")
-
-[node name="Base" type="MeshInstance3D" parent="BlueBarracks"]
-
-[node name="ProductionExit" type="Marker3D" parent="BlueBarracks"]
-position = Vector3(-14, 0, 0)
-
-[node name="OrangeBarracks" type="StaticBody3D" parent="."]
-position = Vector3(32, 0, 24)
-collision_layer = 6
-
-[node name="Collision" type="CollisionShape3D" parent="OrangeBarracks"]
-position = Vector3(0, 3, 0)
-shape = SubResource("BoxShape3D_hq")
-
-[node name="Base" type="MeshInstance3D" parent="OrangeBarracks"]
-
-[node name="ProductionExit" type="Marker3D" parent="OrangeBarracks"]
-position = Vector3(14, 0, 0)
-
-[node name="Roadblock" type="StaticBody3D" parent="."]
-position = Vector3(0, 1.5, 0)
-collision_layer = 5
-
-[node name="Collision" type="CollisionShape3D" parent="Roadblock"]
-shape = SubResource("BoxShape3D_roadblock")
-
-[node name="Mesh" type="MeshInstance3D" parent="Roadblock"]
-
 [node name="NavigationRegion" type="NavigationRegion3D" parent="."]
 
 [node name="Sectors" type="Node3D" parent="."]
 
-[node name="Alpha" type="Marker3D" parent="Sectors"]
-position = Vector3(-30, 0, -6)
-
-[node name="Bravo" type="Marker3D" parent="Sectors"]
-position = Vector3(15, 0, 20)
-
-[node name="Charlie" type="Marker3D" parent="Sectors"]
-position = Vector3(30, 0, 6)
-
 [node name="CoverZones" type="Node3D" parent="."]
-
-[node name="West" type="MeshInstance3D" parent="CoverZones"]
-position = Vector3(-22, 0.013, 2)
-cast_shadow = 0
-mesh = SubResource("BoxMesh_cover")
-metadata/cover_facing = "East"
-
-[node name="ProtectedEdge" type="MeshInstance3D" parent="CoverZones/West"]
-position = Vector3(4.15, 0.034, 0)
-cast_shadow = 0
-mesh = SubResource("BoxMesh_cover_edge")
-
-[node name="East" type="MeshInstance3D" parent="CoverZones"]
-position = Vector3(22, 0.013, -2)
-cast_shadow = 0
-mesh = SubResource("BoxMesh_cover")
-metadata/cover_facing = "West"
-
-[node name="ProtectedEdge" type="MeshInstance3D" parent="CoverZones/East"]
-position = Vector3(-4.15, 0.034, 0)
-cast_shadow = 0
-mesh = SubResource("BoxMesh_cover_edge")
 
 [node name="Units" type="Node3D" parent="."]
 

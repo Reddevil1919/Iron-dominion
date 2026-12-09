@@ -256,3 +256,54 @@ Check that each report has the requested number of active units, 600
 simulation samples and a null FPS field. On a constrained runner, use
 `4` instead of `30` for a shorter workload check with 80 measured ticks. `--quit-after` caps a failed
 run, so also require that its report exists.
+
+## V2-011 Sprint 3 spatial index comparison
+
+Sprint 2 and Sprint 3 used the Logistics Depot `--v2-baseline` Debug
+profile on Debian 13 x86-64, Godot 4.6.3 .NET, Compatibility
+(`gl_compatibility` / `opengl3`), headless, and a fixed step of 20 FPS.
+The Sprint 3 host reports an Intel Xeon Platinum 8573C with two logical
+processors available to Godot. The viewport is `(0, 0)`, adapter
+information is empty and rendered FPS is null. The comparisons use a single
+sample per size on a shared cloud runner. Use the Windows commands above
+for native and physical GPU testing.
+
+| Actors | Measured ticks | Tick p50 / p95 / p99 (ms), S2 → S3 | Peak working set (MiB), S2 → S3 | Final managed heap (MiB), S2 → S3 | Path requests, both | Shots fired, both | S3 damage events / destroyed entities |
+| ---: | ---: | --- | --- | --- | ---: | ---: | --- |
+| 50 | 600 | 0.27 / 0.80 / 1.14 → 0.22 / 0.85 / 1.56 | 488.7 → 490.8 | 124.8 → 124.9 | 350 | 200 | 200 / 0 |
+| 100 | 600 | 0.81 / 1.16 / 1.68 → 0.47 / 1.13 / 2.01 | 506.4 → 508.4 | 134.8 → 134.5 | 700 | 472 | 472 / 0 |
+| 200 | 600 | 3.20 / 4.33 / 6.10 → 1.45 / 2.66 / 3.74 | 519.5 → 521.8 | 47.5 → 47.9 | 1616 | 840 | 838 / 0 |
+| 400 | 80 | 10.35 / 13.97 / 31.85 → 4.90 / 7.93 / 17.13 | 535.1 → 537.1 | 110.6 → 111.1 | 1138 | 368 | 366 / 0 |
+
+Both sprints measured ticks 101–700 at 50, 100 and 200 actors and ticks
+101–180 for the 400-actor comparison. Accepted moves and rejected moves
+also match at every size. Damage and destruction counters were first
+recorded in Sprint 3. The reported memory figures are sampled process
+working set and final managed heap. They do not measure allocations per
+tick. Tick median improved at all four sizes in these samples. At 50
+actors both tail percentiles increased, and at 100 actors p99 increased.
+The 200- and 400-actor p95 and p99 decreased.
+
+The full 400-actor Sprint 3 profile reached the 180-second wall-clock
+limit and exited with code 124 before writing a report. That attempt shared
+the runner with the final headless validation suite. Sprint 1 also timed
+out on the full profile, and Sprint 2 repeated the short profile. The
+80-tick sample above is the direct 400-actor comparison.
+
+The seeded C# query fixture compared 8, 16 and 32 m cells after insertions,
+moves and removals. Each configuration returned 261,734 matches from
+20,000 timed radius queries, after the parity checks against brute force.
+Elapsed times were 186.39 ms at 8 m, 160.47 ms at 16 m and 226.53 ms at 32 m.
+Both scenarios use 16 m based on that fixture. The setting is authored per
+scenario and can be remeasured for a different entity distribution.
+
+```bash
+IRON_MEASURE_SPATIAL=1 dotnet test tests/IronDominion.Simulation.Tests -c Release --no-build \
+    --filter FullyQualifiedName~SeededQueriesMatchBruteForce --logger 'console;verbosity=detailed'
+
+mkdir -p /tmp/iron-v2-benchmark
+"$GODOT_BIN" --headless --fixed-fps 20 --quit-after 220 --path game -- \
+    --benchmark 400 4 /tmp/iron-v2-benchmark/400-short.json --v2-baseline
+timeout 180s "$GODOT_BIN" --headless --fixed-fps 20 --quit-after 850 --path game -- \
+    --benchmark 400 30 /tmp/iron-v2-benchmark/400-full.json --v2-baseline
+```

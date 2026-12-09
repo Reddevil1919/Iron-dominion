@@ -20,7 +20,8 @@ workshop_data=$(mktemp -d)
 building_art_data=$(mktemp -d)
 factory_dispatch_data=$(mktemp -d)
 ai_loop_data=$(mktemp -d)
-trap 'rm -f "$log"; rm -rf "$save_test_data" "$audio_test_data" "$repair_test_data" "$construction_test_data" "$legacy_production_data" "$flight_data" "$workshop_data" "$building_art_data" "$factory_dispatch_data" "$ai_loop_data"' EXIT
+desert_data=$(mktemp -d)
+trap 'rm -f "$log"; rm -rf "$save_test_data" "$audio_test_data" "$repair_test_data" "$construction_test_data" "$legacy_production_data" "$flight_data" "$workshop_data" "$building_art_data" "$factory_dispatch_data" "$ai_loop_data" "$desert_data"' EXIT
 
 run_godot() {
     "$godot" --headless --path "$repo_root/game" "$@" 2>&1 | tee "$log"
@@ -38,11 +39,12 @@ run_smoke_test() {
     local success=$2
     local frame_limit=${3:-600}
     local mode=${4:-passive}
+    shift "$(( $# < 4 ? $# : 4 ))"
     local user_args=()
     if [[ $mode == passive ]]; then
-        user_args=(-- --passive-opponent)
+        user_args=(--passive-opponent)
     fi
-    run_godot --fixed-fps 60 --quit-after "$frame_limit" --script "$repo_root/tests/godot/$script" "${user_args[@]}"
+    run_godot --fixed-fps 60 --quit-after "$frame_limit" --script "$repo_root/tests/godot/$script" -- "${user_args[@]}" "$@"
     if ! grep -Fxq "$success" "$log"; then
         printf 'The Godot smoke test %s did not finish.\n' "$script" >&2
         return 1
@@ -81,3 +83,5 @@ XDG_DATA_HOME="$ai_loop_data" run_smoke_test ai_production_loop_smoke.gd 'AI pro
 XDG_DATA_HOME="$building_art_data" run_smoke_test depot_buildings_smoke.gd 'Depot building art smoke checks passed.'
 
 XDG_DATA_HOME="$factory_dispatch_data" run_smoke_test factory_dispatch_smoke.gd 'Factory dispatch smoke checks passed.'
+
+XDG_DATA_HOME="$desert_data" run_smoke_test desert_outpost_smoke.gd 'Desert Outpost smoke checks passed.' 3500 active --scenario desert_outpost

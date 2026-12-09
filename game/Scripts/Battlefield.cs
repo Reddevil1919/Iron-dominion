@@ -3,7 +3,8 @@ using Godot;
 using IronDominion.AI;
 using IronDominion.Application;
 using IronDominion.Domain;
-using IronDominion.Infrastructure.Configuration;
+using IronDominion.Infrastructure.Content;
+using IronDominion.Infrastructure.Scenarios;
 using IronDominion.Infrastructure.Persistence;
 
 namespace IronDominion.Game;
@@ -45,10 +46,16 @@ public partial class Battlefield : Node3D
     {
         try
         {
-            var configuration = GameConfigurationLoader.LoadDefault();
+            var content = ContentLoader.LoadDefault();
+            var configuration = LegacyContentAdapter.ToGameConfiguration(content);
             Engine.PhysicsTicksPerSecond = configuration.TickRate;
-            var benchmark = BenchmarkOptions.Parse(OS.GetCmdlineUserArgs());
-            SetUpUnits(configuration, benchmark);
+            var args = OS.GetCmdlineUserArgs();
+            var scenario = ScenarioLoader.LoadBuiltIn(content).Get(SelectScenario(args));
+            var benchmark = BenchmarkOptions.Parse(args);
+            if (benchmark is not null && scenario.Id != ScenarioLoader.DepotId)
+                throw new InvalidDataException("The benchmark profiles run on Logistics Depot.");
+            BuildScenarioGeometry(scenario);
+            SetUpUnits(configuration, content, scenario, benchmark);
         }
         catch (InvalidDataException exception)
         {
@@ -59,61 +66,47 @@ public partial class Battlefield : Node3D
         }
     }
 
-    private void SetUpUnits(GameConfiguration configuration, BenchmarkOptions? benchmark)
+    private void SetUpUnits(GameConfiguration configuration, ContentRegistry content, ScenarioDefinition scenario,
+        BenchmarkOptions? benchmark)
     {
-        var infantry = configuration.Units.Single(unit => unit.Kind == UnitKind.InfantrySquad);
-        var tank = configuration.Units.Single(unit => unit.Kind == UnitKind.Tank);
-        Unit[] units = benchmark is null
-            ? [
-                CreateUnit(1, LocalPlayer, infantry, -20, 18),
-                CreateUnit(2, LocalPlayer, infantry, -15, 29),
-                CreateUnit(3, LocalPlayer, tank, -17, 7),
-                CreateUnit(4, Opponent, infantry, 20, -18),
-                CreateUnit(5, Opponent, infantry, 15, -29),
-                CreateUnit(6, Opponent, tank, 17, -7)
-            ]
-            : BattlefieldBenchmark.CreateRoster(benchmark, LocalPlayer, Opponent);
+        var isDepot = scenario.Id == ScenarioLoader.DepotId;
+        var benchmarkUnits = benchmark is null ? null : BattlefieldBenchmark.CreateRoster(benchmark, LocalPlayer, Opponent);
+        var legacyMap = isDepot ? WorldFactory.Create(scenario, content, legacyDepot: true, benchmarkUnits) : null;
+        var world = benchmark is { Depot: false } ? legacyMap! : WorldFactory.Create(scenario, content, benchmarkUnits: benchmarkUnits);
         if (benchmark is not null)
-            _benchmark = new BattlefieldBenchmark(benchmark, units);
+            _benchmark = new BattlefieldBenchmark(benchmark, benchmarkUnits!);
         _teamMaterials.Add(LocalPlayer, new StandardMaterial3D { AlbedoColor = new Color("3da9fc") });
         _teamMaterials.Add(Opponent, new StandardMaterial3D { AlbedoColor = new Color("f7793c") });
         foreach (var (player, material) in _teamMaterials)
             _unitArt.Add(player, new UnitArt(material.AlbedoColor, player == LocalPlayer));
-        foreach (var unit in units)
+        foreach (var unit in world.Units)
             AddUnitView(unit);
 
-        var headquarters = configuration.Buildings.Single(building => building.Kind == BuildingKind.Headquarters);
-        var barracks = configuration.Buildings.Single(building => building.Kind == BuildingKind.Barracks);
-        var blueHq = AddBuilding(new EntityId(7), LocalPlayer, headquarters, "BlueHQ");
-        var orangeHq = AddBuilding(new EntityId(8), Opponent, headquarters, "OrangeHQ");
-        var blueBarracks = AddBuilding(new EntityId(9), LocalPlayer, barracks, "BlueBarracks");
-        var orangeBarracks = AddBuilding(new EntityId(10), Opponent, barracks, "OrangeBarracks");
+        _buildingDefinitions = configuration.Buildings.ToDictionary(definition => definition.Kind);
+        foreach (var item in scenario.Buildings)
+        {
+            var id = new EntityId(item.Id);
+            var kind = WorldFactory.BuildingKindOf(item.ContentId);
+            if (item.IsStartingFactory)
+            {
+                _startingFactories.Add(id, item);
+                continue;
+            }
+            AddAuthoredBuilding(item, (Building)world.Find(id)!, _buildingDefinitions[kind]);
+        }
+
         var canvas = GetNode("SelectionLayer");
-        var sectorBoard = new SectorBoard(GetNode<Node3D>("Sectors"), canvas, configuration, _teamMaterials);
+        var sectorBoard = new SectorBoard(GetNode<Node3D>("Sectors"), scenario.Sectors, canvas, configuration, _teamMaterials);
         _sectorBoard = sectorBoard;
         var parcels = GetNode<Node3D>("CoverZones").GetChildren().OfType<MeshInstance3D>().ToArray();
-        var cover = parcels.Select(ReadCoverZone);
         var ground = GetNode<StaticBody3D>("Terrain");
         var groundCollision = ground.GetNode<CollisionShape3D>("GroundCollision");
-        var roadblock = GetNode<CollisionShape3D>("Roadblock/Collision");
-        _buildingDefinitions = configuration.Buildings.ToDictionary(definition => definition.Kind);
-        var layout = CreateConstructionLayout(BattlefieldNavigation.BoxBounds(groundCollision), roadblock,
-            sectorBoard.Sectors, configuration.CaptureRadiusMeters);
-        WorldEntity[] legacyRoster = [.. units, blueHq, orangeHq, blueBarracks, orangeBarracks, .. sectorBoard.Sectors];
-        var legacyMap = new WorldEntities(legacyRoster, cover, layout);
-        var world = legacyMap;
+        var floor = BattlefieldNavigation.BoxBounds(groundCollision);
+        _constructionGround = floor.End.Y;
         var completed = benchmark is { Depot: true } ? DepotBenchmarkScenario.Buildings(benchmark.Units, _buildingDefinitions) : [];
-        if (benchmark is null || benchmark.Depot)
-        {
-            var factories = StartingFactories();
-            var roster = legacyRoster.Select(actor => actor is Building { Kind: BuildingKind.Headquarters } hq
-                ? new Building(hq.Id, hq.Owner!.Value, hq.Position, hq.Kind, hq.HitPoints) : actor);
-            world = new WorldEntities(roster.Concat(factories), legacyMap.CoverZones, layout);
-            _buildings[blueHq.Id].GetNode<MeshInstance3D>("ProductionApron").Hide();
-            _buildings[orangeHq.Id].GetNode<MeshInstance3D>("ProductionApron").Hide();
-        }
-        var navigation = new BattlefieldNavigation(_navigationRegion, groundCollision,
-            _buildings.Values.Select(body => body.GetNode<CollisionShape3D>("Collision")).Append(roadblock).ToArray());
+        var blockers = _buildings.Values.Select(body => body.GetNode<CollisionShape3D>("Collision"))
+            .Concat(scenario.Obstacles.Select(obstacle => GetNode<CollisionShape3D>($"{obstacle.NodeName}/Collision"))).ToArray();
+        var navigation = new BattlefieldNavigation(_navigationRegion, groundCollision, blockers, scenario.Navigation.Clearance);
         _navigation = navigation;
         foreach (var factory in world.Buildings.Where(building => _startingFactories.ContainsKey(building.Id)))
             AddStartingFactory(factory.Id, factory.HitPoints);
@@ -122,10 +115,16 @@ public partial class Battlefield : Node3D
         var sight = new BattlefieldSight(GetWorld3D(), _buildings);
         var fog = new BattlefieldFog(this, BattlefieldNavigation.BoxBounds(groundCollision), sight);
         _fog = fog;
-        BattlefieldArt.Decorate(this, fog.SceneryMaterial);
+        if (isDepot)
+            BattlefieldArt.Decorate(this, fog.SceneryMaterial);
+        else
+            foreach (var obstacle in scenario.Obstacles)
+                GetNode<MeshInstance3D>($"{obstacle.NodeName}/Mesh").MaterialOverride = fog.SceneryMaterial;
         DepotLighting.Configure(this, GetNode<WorldEnvironment>("WorldEnvironment"));
         _contactShadows = new BattlefieldContactShadows(this, BattlefieldNavigation.BoxBounds(groundCollision).End.Y);
         var session = new GameSession(world, configuration, navigation, sight);
+        if (!isDepot)
+            session.SyncRestoredConstructionNavigation();
         if (benchmark is { Depot: true })
         {
             NavigationServer3D.MapSetUseAsyncIterations(_navigationRegion.GetNavigationMap(), false);
@@ -139,7 +138,9 @@ public partial class Battlefield : Node3D
         menu.Initialize(session, LocalPlayer);
         if (benchmark is null)
         {
-            var save = new MatchSaveFile(ProjectSettings.GlobalizePath("user://match-save.json"), "battlefield-1", configuration);
+            var slot = isDepot ? "user://match-save.json" : $"user://match-{scenario.Id}.json";
+            var save = new MatchSaveFile(ProjectSettings.GlobalizePath(slot), isDepot ? "battlefield-1" : scenario.Id,
+                configuration, new ScenarioSaveIdentity(scenario.Version, scenario.Fingerprint), allowLegacyScenario: isDepot && scenario.Version == 1);
             menu.EnablePersistence(() => SaveMatch(save, fog),
                 () => LoadMatch(save, world, legacyMap, configuration, navigation, sight, fog), () => save.Exists);
         }
@@ -219,50 +220,6 @@ public partial class Battlefield : Node3D
         _views.Add(view);
         _healthBars.Add(unit.Id, new HealthBar(view, unit.HitPoints, unit.Kind.IsAirborne() ? 3.8f : 3.35f, 0.085f));
     }
-
-    private Building AddBuilding(EntityId id, PlayerId owner, BuildingDefinition definition, string path)
-    {
-        var body = GetNode<StaticBody3D>(path);
-        var marker = body.GetNode<Marker3D>("ProductionExit");
-        var exit = marker.GlobalPosition;
-        var front = Mathf.Atan2(marker.Position.X, marker.Position.Z);
-        var footprint = ((BoxShape3D)body.GetNode<CollisionShape3D>("Collision").Shape).Size;
-        var sideFacing = Mathf.Abs(marker.Position.X) > Mathf.Abs(marker.Position.Z);
-        var plan = definition.Construction! with
-        {
-            Width = sideFacing ? footprint.Z : footprint.X,
-            Depth = sideFacing ? footprint.X : footprint.Z
-        };
-        _buildings.Add(id, body);
-        var mesh = body.GetNode<MeshInstance3D>("Base");
-        mesh.Mesh = _buildingArt.Model(definition.Kind, plan, _teamMaterials[owner].AlbedoColor,
-            body.GetMeta("relay_roof", false).AsBool());
-        mesh.Rotation = Vector3.Up * front;
-        body.AddChild(_buildingArt.Foundation(plan, front));
-        var apron = _buildingArt.Apron(plan.Depth, marker.Position.Length(), ApronWidth(definition.Kind, plan.Width));
-        apron.Position = new Vector3(marker.Position.X, 0, marker.Position.Z);
-        apron.Rotation = mesh.Rotation;
-        body.AddChild(apron);
-        if (owner == Opponent)
-            _enemyBuildings.Add(body, id);
-        _healthBars.Add(id, new HealthBar(body, definition.MaxHp, BuildingBarHeight(definition.Kind), 0.115f));
-        return new Building(id, owner, new SimVector(body.GlobalPosition.X, body.GlobalPosition.Z),
-            definition.Kind, definition.MaxHp, new SimVector(exit.X, exit.Z));
-    }
-
-    private static CoverZone ReadCoverZone(MeshInstance3D mesh)
-    {
-        var bounds = mesh.GlobalTransform * mesh.GetAabb();
-        if (!Enum.TryParse<CoverFacing>(mesh.GetMeta("cover_facing", "AllDirections").AsString(), out var facing)
-            || !Enum.IsDefined(facing))
-            throw new InvalidDataException($"Unknown cover direction for {mesh.Name}.");
-
-        return new CoverZone(new SimVector(bounds.Position.X, bounds.Position.Z),
-            new SimVector(bounds.End.X, bounds.End.Z), facing);
-    }
-
-    private static Unit CreateUnit(int id, PlayerId player, UnitDefinition definition, float x, float z) =>
-        new(new EntityId(id), player, new SimVector(x, z), definition.Kind, definition.MaxHp);
 
     public override void _PhysicsProcess(double delta)
     {

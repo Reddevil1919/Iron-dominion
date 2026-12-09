@@ -1,0 +1,367 @@
+{
+  "schemaVersion": 1,
+  "id": "desert_outpost",
+  "version": 1,
+  "name": "Desert Outpost",
+  "bounds": {
+    "minX": -128,
+    "minZ": -128,
+    "maxX": 128,
+    "maxZ": 128
+  },
+  "terrainAsset": "res://Shaders/desert_ground.gdshader",
+  "players": [
+    {
+      "id": 1,
+      "factionId": "blue",
+      "spawn": {
+        "x": -72,
+        "z": 42
+      },
+      "constructionZone": {
+        "minX": -123,
+        "minZ": -123,
+        "maxX": -15,
+        "maxZ": 123
+      }
+    },
+    {
+      "id": 2,
+      "factionId": "orange",
+      "spawn": {
+        "x": 72,
+        "z": -42
+      },
+      "constructionZone": {
+        "minX": 15,
+        "minZ": -123,
+        "maxX": 123,
+        "maxZ": 123
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": 1,
+      "owner": 1,
+      "contentId": "rifle",
+      "position": {
+        "x": -72,
+        "z": 42
+      }
+    },
+    {
+      "id": 2,
+      "owner": 1,
+      "contentId": "rifle",
+      "position": {
+        "x": -68,
+        "z": 55
+      }
+    },
+    {
+      "id": 3,
+      "owner": 1,
+      "contentId": "tank",
+      "position": {
+        "x": -68,
+        "z": 24
+      }
+    },
+    {
+      "id": 4,
+      "owner": 2,
+      "contentId": "rifle",
+      "position": {
+        "x": 72,
+        "z": -42
+      }
+    },
+    {
+      "id": 5,
+      "owner": 2,
+      "contentId": "rifle",
+      "position": {
+        "x": 68,
+        "z": -55
+      }
+    },
+    {
+      "id": 6,
+      "owner": 2,
+      "contentId": "tank",
+      "position": {
+        "x": 68,
+        "z": -24
+      }
+    }
+  ],
+  "buildings": [
+    {
+      "id": 7,
+      "owner": 1,
+      "contentId": "headquarters",
+      "nodeName": "BlueHQ",
+      "position": {
+        "x": -92,
+        "z": 48
+      },
+      "quarterTurns": 0,
+      "width": 11,
+      "depth": 9,
+      "colliderHeight": 6
+    },
+    {
+      "id": 8,
+      "owner": 2,
+      "contentId": "headquarters",
+      "nodeName": "OrangeHQ",
+      "position": {
+        "x": 92,
+        "z": -48
+      },
+      "quarterTurns": 0,
+      "width": 11,
+      "depth": 9,
+      "colliderHeight": 6
+    },
+    {
+      "id": 9,
+      "owner": 1,
+      "contentId": "barracks",
+      "nodeName": "BlueBarracks",
+      "position": {
+        "x": -92,
+        "z": -32
+      },
+      "quarterTurns": 0,
+      "width": 11,
+      "depth": 9,
+      "colliderHeight": 6,
+      "exit": {
+        "x": -106,
+        "z": -32
+      },
+      "relayRoof": false
+    },
+    {
+      "id": 10,
+      "owner": 2,
+      "contentId": "barracks",
+      "nodeName": "OrangeBarracks",
+      "position": {
+        "x": 92,
+        "z": 32
+      },
+      "quarterTurns": 0,
+      "width": 11,
+      "depth": 9,
+      "colliderHeight": 6,
+      "exit": {
+        "x": 106,
+        "z": 32
+      }
+    },
+    {
+      "id": 14,
+      "owner": 1,
+      "contentId": "tank_factory",
+      "nodeName": "BlueTankFactory",
+      "position": {
+        "x": -98,
+        "z": 76
+      },
+      "quarterTurns": 0,
+      "width": 14,
+      "depth": 10,
+      "colliderHeight": 4.8,
+      "isStartingFactory": true,
+      "exit": {
+        "x": -98,
+        "z": 86
+      }
+    },
+    {
+      "id": 15,
+      "owner": 2,
+      "contentId": "tank_factory",
+      "nodeName": "OrangeTankFactory",
+      "position": {
+        "x": 98,
+        "z": -76
+      },
+      "quarterTurns": 2,
+      "width": 14,
+      "depth": 10,
+      "colliderHeight": 4.8,
+      "isStartingFactory": true,
+      "exit": {
+        "x": 98,
+        "z": -86
+      }
+    }
+  ],
+  "obstacles": [
+    {
+      "id": "north_ridge",
+      "nodeName": "NorthRidge",
+      "bounds": {
+        "minX": -12,
+        "minZ": -39,
+        "maxX": 12,
+        "maxZ": -21
+      },
+      "height": 5
+    },
+    {
+      "id": "south_ridge",
+      "nodeName": "SouthRidge",
+      "bounds": {
+        "minX": -12,
+        "minZ": 21,
+        "maxX": 12,
+        "maxZ": 39
+      },
+      "height": 5
+    },
+    {
+      "id": "west_bastion",
+      "nodeName": "WestBastion",
+      "bounds": {
+        "minX": -46,
+        "minZ": 1,
+        "maxX": -31,
+        "maxZ": 13
+      },
+      "height": 3
+    },
+    {
+      "id": "east_bastion",
+      "nodeName": "EastBastion",
+      "bounds": {
+        "minX": 31,
+        "minZ": -13,
+        "maxX": 46,
+        "maxZ": -1
+      },
+      "height": 3
+    }
+  ],
+  "coverZones": [
+    {
+      "id": "west_gravel",
+      "nodeName": "West",
+      "bounds": {
+        "minX": -30,
+        "minZ": -15,
+        "maxX": -18,
+        "maxZ": -5
+      },
+      "facing": "east"
+    },
+    {
+      "id": "east_gravel",
+      "nodeName": "East",
+      "bounds": {
+        "minX": 18,
+        "minZ": 5,
+        "maxX": 30,
+        "maxZ": 15
+      },
+      "facing": "west"
+    },
+    {
+      "id": "north_shelf",
+      "nodeName": "NorthShelf",
+      "bounds": {
+        "minX": -29,
+        "minZ": -57,
+        "maxX": -17,
+        "maxZ": -47
+      },
+      "facing": "south"
+    },
+    {
+      "id": "south_shelf",
+      "nodeName": "SouthShelf",
+      "bounds": {
+        "minX": 17,
+        "minZ": 47,
+        "maxX": 29,
+        "maxZ": 57
+      },
+      "facing": "north"
+    }
+  ],
+  "sectors": [
+    {
+      "id": 11,
+      "nodeName": "Alpha",
+      "code": "A",
+      "label": "WEST PASS",
+      "position": {
+        "x": -45,
+        "z": -55
+      }
+    },
+    {
+      "id": 12,
+      "nodeName": "Bravo",
+      "code": "B",
+      "label": "EAST PASS",
+      "position": {
+        "x": 45,
+        "z": 55
+      }
+    },
+    {
+      "id": 13,
+      "nodeName": "Charlie",
+      "code": "C",
+      "label": "OUTPOST",
+      "position": {
+        "x": 0,
+        "z": 0
+      }
+    },
+    {
+      "id": 16,
+      "nodeName": "Delta",
+      "code": "D",
+      "label": "SOUTH WELL",
+      "position": {
+        "x": -45,
+        "z": 55
+      }
+    },
+    {
+      "id": 17,
+      "nodeName": "Echo",
+      "code": "E",
+      "label": "NORTH WELL",
+      "position": {
+        "x": 45,
+        "z": -55
+      }
+    }
+  ],
+  "navigation": {
+    "clearance": 5,
+    "spatialCellSize": 16
+  },
+  "victoryRule": "last_headquarters",
+  "camera": {
+    "focus": {
+      "x": 0,
+      "z": 0
+    },
+    "offsetX": 172,
+    "offsetY": 226.6,
+    "offsetZ": 172,
+    "pitch": -0.75,
+    "yaw": 0.785398,
+    "zoom": 264,
+    "minimumZoom": 32,
+    "maximumZoom": 264
+  }
+}

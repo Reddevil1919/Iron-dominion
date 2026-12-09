@@ -11,7 +11,7 @@ public partial class Battlefield
     private void SaveMatch(MatchSaveFile file, BattlefieldFog fog) =>
         file.Write(new BattlefieldCheckpoint(_session!.Capture(), _enemyCommander?.Capture(), fog.CaptureExplored()));
 
-    private GameSession LoadMatch(MatchSaveFile file, WorldEntities currentMap, WorldEntities legacyMap, GameConfiguration configuration,
+    private GameSession LoadMatch(MatchSaveFile file, WorldEntities currentMap, WorldEntities? legacyMap, GameConfiguration configuration,
         BattlefieldNavigation navigation, BattlefieldSight sight, BattlefieldFog fog)
     {
         var saved = file.Read<BattlefieldCheckpoint>();
@@ -20,7 +20,7 @@ public partial class Battlefield
         // can be player-built structures in them, so only inspect unplaced buildings.
         var usesStartingFactories = !simulation.Buildings.IsDefault && simulation.Buildings.Any(building =>
             building.Placement is null && _startingFactories.ContainsKey(building.Id));
-        var map = usesStartingFactories ? currentMap : legacyMap;
+        var map = usesStartingFactories ? currentMap : legacyMap ?? currentMap;
         var session = GameSession.Restore(map, configuration, navigation, sight, saved.Session);
         var floor = BattlefieldNavigation.BoxBounds(GetNode<CollisionShape3D>("Terrain/GroundCollision"));
         var bounds = new Rect2(floor.Position.X, floor.Position.Z, floor.Size.X, floor.Size.Z);
