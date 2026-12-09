@@ -1,0 +1,9 @@
+# Agent execution plan
+Lead Architect owns ADRs and sequencing; Game Designer owns rule tables and balance; Simulation Engineer core systems; Godot Engineer adapters and scene integration; AI Engineer observation/strategy; UI Engineer HUD; Art/Audio Engineers licensed presentation; QA and Performance Engineers independent evidence; Release Engineer packaging.
+## Workflow
+Read root AGENTS.md and original docs plus this folder. Work on one ticket with branch feat/v2-<id>-<slug>; inspect current head and dependencies; state assumptions; small commits; tests before PR; no automatic merge. Do not let agents edit same contract simultaneously. Lead approves schema/interface changes before consumers. Keep IMPLEMENTATION_STATUS.md current only with actually verified checks.
+PR template: ticket, baseline SHA, design decision, changed files, acceptance criteria, commands/results, screenshots if UI, performance delta if relevant, limitations, rollback/migration. No credentials, binaries, paid/unlicensed assets or new services without approval.
+## First assignment (Codex)
+Implement Sprint 1 V2-001 through V2-004 only; start with clean checkout after design PR review. Inventory tools and SDK, run available checks, record blockers, do not fabricate GPU results. Physical GPU benchmark is manual if unavailable. Reconcile documentation without expanding gameplay. Audio fix only with reproducible regression. Open PR against main after design merge, do not merge. Stop at G1 planning review before changing content schema.
+## Parallelization
+After baseline, architect owns registry contract; QA builds fixture tests in parallel; scenario and art pipeline can proceed after registry interfaces; combat and economy coordinate on shared state/tick ordering. Gate on merged dependencies, not assumed completion.
