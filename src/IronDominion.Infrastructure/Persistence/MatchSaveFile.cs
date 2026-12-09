@@ -21,7 +21,9 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
     };
     private readonly string _path = Path.GetFullPath(path);
     private readonly string _configurationHash = Convert.ToHexString(
-        SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(configuration, Json)));
+        SHA256.HashData(configuration.Workshop == WorkshopTechnology.LegacyRules
+            ? JsonSerializer.SerializeToUtf8Bytes(configuration, Json)
+            : JsonSerializer.SerializeToUtf8Bytes(new { configuration, workshop = configuration.Workshop }, Json)));
 
     private static string LegacyConfigurationHash(GameConfiguration configuration, int version)
     {
@@ -104,7 +106,8 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
                 ?? throw new InvalidDataException("The save file is empty.");
             // Formats 6 and 7 add research and factory dispatch state without changing the configuration document.
             var expectedHash = number >= 5 ? _configurationHash : LegacyConfigurationHash(configuration, number);
-            if (saved.Battlefield != battlefield || saved.ConfigurationVersion != configuration.SchemaVersion
+            if ((number < 5 && configuration.Workshop != WorkshopTechnology.LegacyRules)
+                || saved.Battlefield != battlefield || saved.ConfigurationVersion != configuration.SchemaVersion
                 || saved.ConfigurationHash != expectedHash)
                 throw new InvalidDataException("This save requires a different battlefield or game configuration.");
             return saved.State ?? throw new InvalidDataException("The save file has no match state.");

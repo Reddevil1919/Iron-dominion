@@ -11,6 +11,7 @@ The [V2 vision](docs/v2/00-GAME-VISION-V2.md) and [roadmap](docs/v2/14-IMPLEMENT
 - [Game design](docs/01-GDD.md)
 - [Business rules](docs/02-BUSINESS-RULES.md)
 - [Architecture](docs/03-ARCHITECTURE.md)
+- [V2 content authoring](docs/v2/17-CONTENT-AUTHORING.md)
 - [C# contracts](docs/04-CSHARP-CONTRACTS.md)
 - [Backlog](docs/05-BACKLOG.md)
 - [Test plan](docs/06-TESTS.md)

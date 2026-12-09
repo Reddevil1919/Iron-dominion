@@ -1,5 +1,5 @@
 # Unit and building catalog
-All numerical values below are initial balance hypotheses; seconds convert to ticks at load. G1 roles shared by both teams.
+The proposed catalog below lists initial balance hypotheses. The shipped depot uses the existing balance in the [format-2 content catalog](17-CONTENT-AUTHORING.md), with durations authored as ticks. G1 roles are shared by both teams.
 | ID | Role | Credits | HP | Train s | Counter / limitation |
 |---|---|---:|---:|---:|---|
 | rifle | infantry | 100 | 400 | 8 | anti-infantry; weak armor |

@@ -211,10 +211,11 @@ while (accumulator >= 0.05 && ticksThisFrame < MaxCatchUpTicks) {
 
 ## Configuration schema 1
 
-The [default configuration](../src/IronDominion.Infrastructure/Configuration/DefaultGameConfiguration.json)
+The [format-2 content catalog](../src/IronDominion.Infrastructure/Content/DefaultContent.json)
 ships as an embedded resource in the Infrastructure assembly. The Godot scene
-loads and validates it at startup. `GameConfigurationLoader.Load(Stream)` can
-also validate another JSON document without Godot.
+loads its validated schema-1 projection at startup. `GameConfigurationLoader.Load(Stream)`
+continues to validate legacy schema-1 JSON without Godot. See the
+[content authoring reference](v2/17-CONTENT-AUTHORING.md) for the shipped format.
 
 The schema requires a 20 Hz tick rate, one definition per unit and building
 kind, positive maximum HP and nonnegative costs, rates, ranges and durations.

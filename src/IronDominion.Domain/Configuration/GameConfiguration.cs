@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace IronDominion.Domain;
 
@@ -18,7 +19,8 @@ public sealed class GameConfiguration
         decimal infantryCoverMultiplier,
         ImmutableArray<UnitDefinition> units,
         ImmutableArray<BuildingDefinition> buildings,
-        SuppressionRules? suppression = null)
+        SuppressionRules? suppression = null,
+        WorkshopRules? workshop = null)
     {
         if (schemaVersion != CurrentSchemaVersion)
             throw new ArgumentOutOfRangeException(nameof(schemaVersion), schemaVersion, "Unsupported configuration version.");
@@ -47,6 +49,7 @@ public sealed class GameConfiguration
         Units = units;
         Buildings = buildings;
         Suppression = suppression;
+        Workshop = workshop ?? WorkshopTechnology.LegacyRules;
     }
 
     public int SchemaVersion { get; }
@@ -60,6 +63,10 @@ public sealed class GameConfiguration
     public ImmutableArray<UnitDefinition> Units { get; }
     public ImmutableArray<BuildingDefinition> Buildings { get; }
     public SuppressionRules? Suppression { get; }
+
+    // Schema 1 JSON and its historical checkpoint hash exclude the workshop rules.
+    [JsonIgnore]
+    public WorkshopRules Workshop { get; }
 
     private static void ValidateUnits(ImmutableArray<UnitDefinition> units)
     {

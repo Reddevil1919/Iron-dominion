@@ -11,7 +11,6 @@ internal sealed class UnitRepairs(WorldEntities world, UnitMovement movement, Un
     private const float MaximumDistance = 5.7f;
     private const int RepathTicks = 10;
     private const int RepairPulseTicks = 4;
-    private const int HitPointsPerPulse = 6;
     private readonly Dictionary<EntityId, Unit> _orders = [];
 
     public ImmutableDictionary<EntityId, EntityId> Active { get; private set; } =
@@ -75,9 +74,9 @@ internal sealed class UnitRepairs(WorldEntities world, UnitMovement movement, Un
             {
                 if (!InWorkingPosition(movement.Positions[engineer], movement.Positions[tank.Id], tank.Id))
                     continue;
-                var hitPoints = HitPointsPerPulse;
+                var hitPoints = WorkshopTechnology.BaseRepairPerPulse;
                 if (research.IsAcquired(tank.Owner!.Value))
-                    hitPoints += WorkshopTechnology.RepairBonusPerPulse;
+                    hitPoints += research.Rules.RepairBonusPerPulse;
                 var restored = combat.RestoreTankHealth(tank, hitPoints);
                 if (restored > 0)
                     events.Add(new TankRepaired(tick, engineer, tank.Id, restored, combat.Health[tank.Id]));
