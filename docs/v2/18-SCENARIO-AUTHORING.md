@@ -55,5 +55,5 @@ and the [content authoring guide](17-CONTENT-AUTHORING.md).
 An opt-in advanced combat profile uses the same scenario definitions.
 Pass `--advanced-combat` to default to Desert Outpost or combine it
 with `--scenario logistics_depot`. Advanced matches use a separate
-`match-<scenario-id>-advanced.json` format-8 slot. The map alone does
-not select the profile.
+`match-<scenario-id>-advanced.json` slot and write format 9. Existing format-8 saves in that slot still load.
+The map alone does not select the profile.

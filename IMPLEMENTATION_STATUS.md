@@ -1,5 +1,40 @@
 # Implementation status
 
+## V2 Sprint 5 — advanced movement and formations
+
+Sprint 5 started from main at `4aba94bde696b6b7c9bb8e58c605768c39b6f4e3`.
+V2-016 through V2-018 add five centered formations, authored movement
+radii, separate ground and air planning, partial order outcomes,
+destination reservations, local separation, and bounded route recovery.
+The existing `-- --advanced-combat` launch enables the features in
+normal matches. [Controls and Windows playtest instructions](docs/v2/19-MOVEMENT-AUTHORING.md)
+
+Legacy format 7 still loads in the original profile. Advanced format 8
+loads in the same advanced slot and retains its routes. A new save
+writes format 9 with pending formation requests, reservations and
+congestion state. [ADR-010](docs/03-ARCHITECTURE.md#adr-010-formation-routing-and-format-9)
+
+| Verification | Observed result |
+| --- | --- |
+| `dotnet build IronDominion.sln -c Release --no-restore` | Passed with zero warnings and errors. |
+| `dotnet test IronDominion.sln -c Release --no-build` | 269 xUnit cases passed. New tests cover formation geometry, partial orders, ownership, boundary fallback, budgeting, destruction, obstacles, focus and engineer repair, and checkpoint migration. |
+| Golden Match | Final tick `855` and original digest `9E9B435E33DA9A41E2506F26CD8D0325A135B2BF0771F849B13E916BD95092C4`. |
+| `scripts/validate-godot.sh` | Debug build, headless import and launch, and all 27 scenarios passed. The new group scenario checks the five formations, mixed infantry and armor, a map-edge destination, a blocked ground slot with accepted air movement, route obstruction by construction, Attack Move resumption, a formation save/load, and two controlled corridor workloads. The opposing-flow fixture also replays a congestion checkpoint. The existing intermittent Godot shutdown warning remains. |
+| GitHub Actions | An account billing lock prevented the [.NET](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48534809546), [Godot](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48534809730) and [Windows](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48534809695) jobs from starting. |
+
+All 20 actors completed the one-way corridor in 18.0 simulation seconds
+and the wider opposing-flow fixture in 15.5 seconds, with zero actors
+stuck at completion. An exploratory opposing-flow run in the narrower
+2.5 m walkable corridor stalled. Single-lane opposing groups can require
+player staging. The 24-query budget applies to formation planning and
+recovery. Existing combat and production queries retain their schedules.
+
+The separate movement benchmark completed 100% of the 20-, 50-, 100-,
+and 200-actor workloads. The legacy and advanced-combat workload counts
+matched Sprint 4 on the shared cloud runner. Native Windows,
+physical GPU performance, and human playtesting remain unverified.
+[Benchmark comparison and corridor geometry](docs/09-PERFORMANCE.md#v2-018-sprint-5-movement-comparison)
+
 ## V2 Sprint 4 — advanced combat
 
 Sprint 4 started from main at `7495c3b2714d4d174b7eac3a047542fc814f57a0`.

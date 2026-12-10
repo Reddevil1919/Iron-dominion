@@ -35,6 +35,7 @@ internal sealed class UnitRepairs(WorldEntities world, UnitMovement movement, Un
             if (path is null)
                 continue;
             _orders[engineer] = tank;
+            movement.CancelPendingMove(engineer);
             movement.SetApproach(engineer, path);
             accepted = true;
         }

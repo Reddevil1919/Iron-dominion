@@ -4,7 +4,7 @@ using IronDominion.Domain;
 
 namespace IronDominion.Simulation;
 
-internal sealed class UnitMovement(
+internal sealed partial class UnitMovement(
     WorldEntities entities,
     GameConfiguration configuration,
     INavigationService navigation)
@@ -37,6 +37,9 @@ internal sealed class UnitMovement(
 
     public CommandResult Plan(MoveCommand command)
     {
+        if (_formations is not null)
+            return PlanFormation(command);
+
         var ids = command.Units.Distinct().OrderBy(id => id.Value).ToArray();
         var width = (int)MathF.Ceiling(MathF.Sqrt(ids.Length));
         var routes = new Route[ids.Length];
@@ -88,12 +91,16 @@ internal sealed class UnitMovement(
     public SimVector? RouteDestination(EntityId id) => _routes.TryGetValue(id, out var route)
         ? route.Waypoints.Last() : null;
 
-    public bool CanOccupy(Unit unit, SimVector point) => !unit.Kind.IsArmoredVehicle()
+    public bool CanOccupy(Unit unit, SimVector point) => _formations is { } formations
+        ? formations.InsideMap(unit.Id, point) && (unit.Kind.IsAirborne()
+            || formations.CanOccupy(unit.Id, point, Positions))
+        : !unit.Kind.IsArmoredVehicle()
         || !_tanks.Any(other => other != unit.Id && Positions.TryGetValue(other, out var center)
             && Vector2.DistanceSquared(Point(point), Point(center)) < TankSeparationSquared);
 
     public void SetApproach(EntityId id, IReadOnlyList<SimVector>? path)
     {
+        _formations?.Release(id);
         if (path is { Count: > 0 })
             _routes[id] = new Route(new Queue<SimVector>(path), AttackMove: false);
         else
@@ -119,6 +126,7 @@ internal sealed class UnitMovement(
     public void Register(Unit unit)
     {
         Positions = Positions.Add(unit.Id, unit.Position);
+        _formations?.Occupancy.Insert(unit.Id, unit.Position, _formations.Layer(unit.Id));
         if (unit.Kind.IsArmoredVehicle())
             _tanks.Add(unit.Id);
     }
@@ -129,12 +137,18 @@ internal sealed class UnitMovement(
             Stop(id);
     }
 
-    public void Stop(EntityId id) => _routes.Remove(id);
+    public void Stop(EntityId id)
+    {
+        _routes.Remove(id);
+        _formations?.Release(id);
+    }
 
     public void Remove(EntityId id)
     {
         Stop(id);
         _tanks.Remove(id);
+        _formations?.CancelPending(id);
+        _formations?.Occupancy.Remove(id);
         Positions = Positions.Remove(id);
     }
 
@@ -155,6 +169,14 @@ internal sealed class UnitMovement(
         if (!replan)
             return;
 
+        if (_formations is { } formations)
+        {
+            foreach (var id in formations.Traveling.Keys.ToArray())
+                if (formations.Layer(id) == SpatialLayer.Ground)
+                    formations.Traveling[id] = formations.Traveling[id] with { RouteInvalidated = true, NextReplan = 0 };
+            return;
+        }
+
         foreach (var id in _routes.Keys.OrderBy(id => id.Value).ToArray())
         {
             if (((Unit)entities.Find(id)!).Kind.IsAirborne())
@@ -171,6 +193,12 @@ internal sealed class UnitMovement(
     {
         if (_routes.Count == 0)
             return;
+
+        if (_formations is not null)
+        {
+            AdvanceFormations(combat, tick);
+            return;
+        }
 
         var positions = Positions.ToBuilder();
         var completed = new List<EntityId>();

@@ -10,7 +10,8 @@ public sealed record SimulationCheckpoint(long Tick, MatchResult Result,
     ImmutableArray<CommandCheckpoint> Pending, ImmutableArray<CommandSequence> UsedSequences,
     ImmutableArray<ConstructionSite>? ConstructionSites = null,
     ImmutableArray<WorkshopResearchState>? WorkshopResearch = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CombatCheckpoint? Combat = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CombatCheckpoint? Combat = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormationCheckpoint? Movement = null);
 
 public readonly record struct UnitCheckpoint(EntityId Id, PlayerId Owner, UnitKind Kind,
     SimVector SpawnPosition, int StartingHitPoints, int HitPoints, SimVector? Position, RouteCheckpoint? Route,
@@ -40,7 +41,8 @@ public enum SavedOrderKind
 
 public readonly record struct CommandCheckpoint(PlayerId Player, long Tick, long Sequence, SavedOrderKind Kind,
     ImmutableArray<EntityId> Units, SimVector Destination, EntityId Target, UnitKind TrainingKind,
-    BuildingKind BuildingKind = default, int QuarterTurns = 0)
+    BuildingKind BuildingKind = default, int QuarterTurns = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormationKind? Formation = null)
 {
     internal static CommandCheckpoint Capture(GameCommand command)
     {
@@ -52,7 +54,7 @@ public readonly record struct CommandCheckpoint(PlayerId Player, long Tick, long
             {
                 Kind = move.AttackMove ? SavedOrderKind.AttackMove : SavedOrderKind.Move,
                 Units = move.Units,
-                Destination = move.Destination
+                Destination = move.Destination, Formation = move.Formation
             },
             HoldPositionCommand hold => order with { Kind = SavedOrderKind.HoldPosition, Units = hold.Units },
             AttackCommand attack => order with { Kind = SavedOrderKind.Attack, Units = attack.Units, Target = attack.Target },
@@ -74,7 +76,7 @@ public readonly record struct CommandCheckpoint(PlayerId Player, long Tick, long
     internal GameCommand Restore() => Kind switch
     {
         SavedOrderKind.Move or SavedOrderKind.AttackMove => new MoveCommand(Player, Tick, Sequence, Units,
-            Destination, attackMove: Kind == SavedOrderKind.AttackMove),
+            Destination, attackMove: Kind == SavedOrderKind.AttackMove, formation: Formation),
         SavedOrderKind.HoldPosition => new HoldPositionCommand(Player, Tick, Sequence, Units),
         SavedOrderKind.Attack => new AttackCommand(Player, Tick, Sequence, Units, Target),
         SavedOrderKind.Build => new BuildCommand(Player, Tick, Sequence, Target, BuildingKind, Destination, QuarterTurns),

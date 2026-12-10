@@ -35,7 +35,7 @@ public static class LegacyContentAdapter
     public static bool TryUnitKind(string id, out UnitKind kind) => UnitKinds.TryGetValue(id, out kind);
     public static bool TryBuildingKind(string id, out BuildingKind kind) => BuildingKinds.TryGetValue(id, out kind);
 
-    public static GameConfiguration ToGameConfiguration(ContentRegistry registry)
+    public static GameConfiguration ToGameConfiguration(ContentRegistry registry, FormationRules? formations = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         var rules = registry.Rules;
@@ -61,7 +61,7 @@ public static class LegacyContentAdapter
                 rules.HeadquartersIncomePerSecond, rules.SectorIncomePerSecond, rules.CaptureSeconds,
                 rules.CaptureRadiusMeters, rules.InfantryCoverMultiplier, units, buildings, rules.Suppression,
                 new WorkshopRules(technology.Cost, technology.DurationTicks, repairBonus),
-                registry.SchemaVersion == 3 ? ProjectCombat(registry, units) : null);
+                registry.SchemaVersion == 3 ? ProjectCombat(registry, units) : null, formations);
         }
         catch (ArgumentException exception)
         {

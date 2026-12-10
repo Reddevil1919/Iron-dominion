@@ -5,6 +5,8 @@ namespace IronDominion.Simulation;
 
 public sealed partial class GameSimulation : IGameSimulation
 {
+    public MovementMetrics MovementMetrics => _movement?.Metrics ?? default;
+
     public CombatMetrics CombatMetrics => _combat?.Metrics ?? default;
 
     public const int TicksPerSecond = GameConfiguration.FixedTickRate;
@@ -152,6 +154,7 @@ public sealed partial class GameSimulation : IGameSimulation
 
         SyncConstructionNavigation();
         var tick = checked(World.Tick + 1);
+        _movement?.BeginFormationTick(tick);
         List<IGameEvent>? events = null;
         var startingBalances = _economy?.Credits ?? ImmutableDictionary<PlayerId, int>.Empty;
         while (_pending.TryPeek(out var command, out var priority) && priority.Tick == tick)
@@ -173,13 +176,18 @@ public sealed partial class GameSimulation : IGameSimulation
                     result = _movement.Plan(move);
                     if (result.Accepted)
                     {
-                        _combat?.CancelOrders(move.Units);
-                        _repairs?.Cancel(move.Units);
+                        IReadOnlyList<EntityId> accepted = result.Formation is { } formation
+                            ? formation.Actors.Where(actor => actor.Status == MoveActorStatus.Accepted).Select(actor => actor.Actor).ToArray()
+                            : move.Units;
+                        _combat?.CancelOrders(accepted);
+                        _repairs?.Cancel(accepted);
                     }
                 }
                 else if (command is HoldPositionCommand hold)
                 {
                     _movement.Stop(hold.Units);
+                    foreach (var id in hold.Units)
+                        _movement.CancelPendingMove(id);
                     _combat?.CancelOrders(hold.Units);
                     _repairs?.Cancel(hold.Units);
                 }
@@ -200,6 +208,18 @@ public sealed partial class GameSimulation : IGameSimulation
             events.Add(new CommandProcessed(tick, command, result));
         }
 
+        if (_movement is { HasDeferredFormationRequests: true })
+        {
+            _movement.DrainFormationRequests(tick, resolved =>
+            {
+                if (resolved.Result.Status == MoveActorStatus.Accepted)
+                {
+                    _combat?.CancelOrders([resolved.Result.Actor]);
+                    _repairs?.Cancel([resolved.Result.Actor]);
+                }
+                (events ??= []).Add(resolved);
+            });
+        }
         if (_combat is not null && _movement is not null)
             _combat.UpdateApproaches(_movement, tick);
         _repairs?.UpdateApproaches(tick);
@@ -232,6 +252,7 @@ public sealed partial class GameSimulation : IGameSimulation
         {
             _pending.Clear();
             _scheduledSequences.Clear();
+            _movement?.ClearPendingMoves();
             events ??= new List<IGameEvent>();
             events.Add(new MatchEnded(tick, resultAtEndOfTick));
         }

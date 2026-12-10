@@ -13,6 +13,7 @@ public partial class UnitSelectionController : Control
     private readonly Queue<Action> _pending = new();
     private UnitSelection? _selection;
     private CombatProfile? _combat;
+    private bool _formations;
     private IReadOnlyList<UnitView> _units = [];
     private StaticBody3D _ground = null!;
     private RtsCamera _camera = null!;
@@ -42,10 +43,11 @@ public partial class UnitSelectionController : Control
         StaticBody3D ground, RtsCamera camera, Action<IReadOnlyList<EntityId>, SimVector, bool> move,
         Action<IReadOnlyList<EntityId>> hold,
         Func<GodotObject, EntityId?> hostile, Action<IReadOnlyList<EntityId>, EntityId> attack,
-        Action<IReadOnlyList<EntityId>, EntityId> repair, Action<string> reject, Func<GodotObject?, bool> selectBuilding, CombatProfile? combat)
+        Action<IReadOnlyList<EntityId>, EntityId> repair, Action<string> reject, Func<GodotObject?, bool> selectBuilding, CombatProfile? combat, bool formations = false)
     {
         _selection = selection;
         _combat = combat;
+        _formations = formations;
         _units = units;
         _ground = ground;
         _camera = camera;
@@ -409,6 +411,13 @@ public partial class UnitSelectionController : Control
         {
             var target = hit["position"].AsVector3();
             _move(selection.Selected, new SimVector(target.X, target.Z), attackMove);
+        }
+        else if (_formations && GetViewport().GetCamera3D() is { } camera
+            && new Plane(Vector3.Up, 0f).IntersectsRay(camera.ProjectRayOrigin(point),
+                camera.ProjectRayNormal(point)) is { } adjusted)
+        {
+            // The advanced planner may find nearby slots or accept only the independent air group.
+            _move(selection.Selected, new SimVector(adjusted.X, adjusted.Z), attackMove);
         }
         else
         {

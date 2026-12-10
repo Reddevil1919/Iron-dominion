@@ -25,13 +25,19 @@ public sealed partial class GameSimulation
         var used = _scheduledSequences.OrderBy(item => item.Player.Value).ThenBy(item => item.Sequence)
             .Select(item => new CommandSequence(item.Player, item.Sequence)).ToImmutableArray();
         return new SimulationCheckpoint(World.Tick, World.Result, units, buildings, World.Sectors.ToImmutableArray(),
-            economy.Capture(), pending, used, World.ConstructionSites, _research!.Capture(), combat.CaptureWeapons());
+            economy.Capture(), pending, used, World.ConstructionSites, _research!.Capture(), combat.CaptureWeapons(), movement.CaptureFormation());
     }
 
     public static GameSimulation Restore(WorldEntities map, GameConfiguration configuration,
         INavigationService navigation, ILineOfSightService sight, SimulationCheckpoint saved)
     {
         ValidateHeader(saved);
+        if (saved.Movement is { Pending.IsDefault: false } movement)
+        {
+            var usedSequences = saved.UsedSequences.ToHashSet();
+            Require(movement.Pending.All(order => usedSequences.Contains(new CommandSequence(order.Player, order.Sequence))),
+                "A pending formation move is missing its command sequence.");
+        }
         var players = map.Units.Cast<WorldEntity>().Concat(map.Buildings).Concat(map.Sectors)
             .Select(entity => entity.Owner).OfType<PlayerId>().ToHashSet();
         var world = RestoreEntities(map, players, configuration, saved);
@@ -39,6 +45,7 @@ public sealed partial class GameSimulation
 
         var simulation = new GameSimulation(world, configuration, navigation, sight);
         simulation._movement!.Restore(saved.Units);
+        simulation._movement.RestoreFormation(saved.Movement, saved.Tick);
         simulation._combat!.Restore(saved.Units, saved.Buildings, saved.Combat, saved.Tick);
         simulation._construction!.Restore(saved.ConstructionSites ?? []);
         simulation._repairs!.Restore(saved.Units);
@@ -202,6 +209,7 @@ public sealed partial class GameSimulation
         {
             Require(order.Tick > saved.Tick && order.Player.Value > 0 && order.Sequence > 0
                 && !order.Units.IsDefault && IsFinite(order.Destination)
+                && (order.Formation is not { } formation || Enum.IsDefined(formation))
                 && _scheduledSequences.Add((order.Player, order.Sequence)), "Invalid or duplicate pending order.");
             _pending.Enqueue(order.Restore(), (order.Tick, order.Player.Value, order.Sequence));
         }

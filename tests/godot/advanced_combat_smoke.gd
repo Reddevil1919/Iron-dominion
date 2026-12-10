@@ -20,7 +20,7 @@ func _run() -> void:
 	await _train("BlueBarracks", "TrainAntiTankSquad", 245)
 	await _train("BlueTankFactory", "TrainMobileAirDefense", 365)
 	var roster := _save()
-	assert(roster.schemaVersion == 8 and not FileAccess.file_exists("user://match-desert_outpost.json"))
+	assert(roster.schemaVersion == 9 and not FileAccess.file_exists("user://match-desert_outpost.json"))
 	var at := _kind_id(roster, 4)
 	var aa := _kind_id(roster, 5)
 	assert(at > 0 and aa > 0, "Both advanced units were produced through their normal building queues")

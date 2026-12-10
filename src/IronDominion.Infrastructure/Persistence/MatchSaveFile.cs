@@ -11,7 +11,7 @@ public sealed record ScenarioSaveIdentity(int Version, string Fingerprint);
 public sealed class MatchSaveFile(string path, string battlefield, GameConfiguration configuration,
     ScenarioSaveIdentity? scenario = null, bool allowLegacyScenario = false)
 {
-    private const int CurrentSchemaVersion = 8;
+    private const int CurrentSchemaVersion = 9;
     private const int MaximumBytes = 8 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -30,6 +30,11 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
             : configuration.Workshop == WorkshopTechnology.LegacyRules
             ? JsonSerializer.SerializeToUtf8Bytes(configuration, Json)
             : JsonSerializer.SerializeToUtf8Bytes(new { configuration, workshop = configuration.Workshop }, Json)));
+
+    private readonly string? _movementHash = configuration.Formations is { } motion && configuration.Combat is { } combat
+        ? Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+            { configuration, workshop = configuration.Workshop, combat = combat.Fingerprint, movement = motion.Fingerprint }, Json)))
+        : null;
 
     private static string LegacyConfigurationHash(GameConfiguration configuration, int version)
     {
@@ -66,8 +71,8 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
 
     public void Write<T>(T state) where T : class
     {
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Document<T>(configuration.Combat is null ? 7 : CurrentSchemaVersion, battlefield,
-            configuration.SchemaVersion, _configurationHash, state, scenario), Json);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Document<T>(_movementHash is not null ? CurrentSchemaVersion : configuration.Combat is not null ? 8 : 7, battlefield,
+            configuration.SchemaVersion, _movementHash ?? _configurationHash, state, scenario), Json);
         if (bytes.Length > MaximumBytes)
             throw new InvalidDataException("The match exceeds the save size limit.");
 
@@ -108,12 +113,12 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
             if (number is < 1 or > CurrentSchemaVersion)
                 throw new InvalidDataException($"Save format {number} is unsupported.");
 
-            if ((number == CurrentSchemaVersion) != (configuration.Combat is not null))
+            if ((number >= 8) != (configuration.Combat is not null) || number == 9 && _movementHash is null)
                 throw new InvalidDataException("This save requires its original legacy or advanced combat profile.");
             var saved = root.Deserialize<Document<T>>(number == 3 ? Format3Json : Json)
                 ?? throw new InvalidDataException("The save file is empty.");
             // Formats 6 and 7 add research and factory dispatch state without changing the configuration document.
-            var expectedHash = number >= 5 ? _configurationHash : LegacyConfigurationHash(configuration, number);
+            var expectedHash = number == 9 ? _movementHash : number >= 5 ? _configurationHash : LegacyConfigurationHash(configuration, number);
             if ((number < 5 && configuration.Workshop != WorkshopTechnology.LegacyRules)
                 || saved.Battlefield != battlefield || saved.ConfigurationVersion != configuration.SchemaVersion
                 || saved.ConfigurationHash != expectedHash)
