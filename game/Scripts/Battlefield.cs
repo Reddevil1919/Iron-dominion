@@ -211,7 +211,7 @@ public partial class Battlefield : Node3D
         {
             _uiMetrics = _benchmark!.HudMetrics;
             selection.Select(_views.Where(view => view.Player == LocalPlayer).Take(40).Select(view => view.Id));
-            session.Commands.ScheduleBuild(LocalPlayer, new EntityId(7), BuildingKind.Barracks, new SimVector(-42, 28), 1);
+            session.Commands.ScheduleBuild(LocalPlayer, new EntityId(7), BuildingKind.Barracks, new SimVector(-50, -17), 1);
         }
         var surfaces = new DepotImpactSurfaces(ground.GetNode<MeshInstance3D>("GroundMesh"), parcels);
         var feedback = new BattlefieldFeedback(this, canvas, surfaces, _audio);

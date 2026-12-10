@@ -182,7 +182,7 @@ public partial class Battlefield
             selected.Add(producer);
         var mapStartedAt = _uiMetrics is null ? 0 : Stopwatch.GetTimestamp();
         minimap.Refresh(observation, fog, selected, alerts.Visible);
-        _uiMetrics?.Add(startedAt, mapStartedAt);
+        _uiMetrics?.Add(startedAt, mapStartedAt, alerts.Visible.Count);
     }
 
     private void UpdateAlerts(PlayerObservation observation, BattlefieldFog fog, IReadOnlyList<IGameEvent> events, TacticalAlerts alerts)
