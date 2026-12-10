@@ -47,6 +47,7 @@ public partial class Battlefield
         _productionPanel?.Select(null, session.World);
         _constructionMenu?.Cancel();
         _feedback?.Reset();
+        _formationFeedback?.Clear();
         _casualties?.Reset();
 
         foreach (var view in _views)

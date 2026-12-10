@@ -75,6 +75,8 @@ public sealed class GameSession
             IsPaused = paused;
     }
 
+    public MovementMetrics MovementMetrics => _simulation.MovementMetrics;
+
     public CombatMetrics CombatMetrics => _simulation.CombatMetrics;
 
     public IReadOnlyList<IGameEvent> AdvanceOneTick() => IsPaused ? [] : _simulation.Tick();

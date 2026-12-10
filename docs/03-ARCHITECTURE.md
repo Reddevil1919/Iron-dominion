@@ -159,3 +159,24 @@ Godot consumes launch and impact events for animation, particles and
 existing positional audio. It gates launches by actor visibility and
 impacts by current line of sight. Loading restores damage scheduling
 without replaying historical muzzle flashes and audio.
+
+## ADR-010 Formation routing and format 9
+
+Enable formations in normal advanced-combat matches. Keep the unflagged
+legacy profile and historical benchmark workloads on their existing
+movement rules. Validate movement profiles as versioned catalog data
+keyed by stable unit ID. A separate movement fingerprint lets advanced
+format-8 saves keep their original combat fingerprint and migrate into
+format 9 with their routes and empty formation state.
+
+Validate ownership once for the entire command, then plan and reserve
+destinations per actor. Route admission can be deferred to a subsequent
+tick. Preferring a newer command cancels the older pending request for
+that actor before it can replace the current route. Aging and rotating
+ties resolve local ground right-of-way. The spatial indexes and
+navigation geometry derive from saved entities, routes and construction
+state. Godot supplies navigation geometry and presents orders and
+outcomes. The authoritative simulation owns positions and formation state.
+
+See the [movement authoring guide](v2/19-MOVEMENT-AUTHORING.md) for controls
+and the tested corridor limits.

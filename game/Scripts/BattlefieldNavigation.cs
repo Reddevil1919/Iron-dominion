@@ -3,7 +3,7 @@ using IronDominion.Domain;
 
 namespace IronDominion.Game;
 
-internal sealed class BattlefieldNavigation : IConstructionNavigation
+internal sealed class BattlefieldNavigation : IConstructionNavigation, ILocalMovementNavigation
 {
     private readonly float _unitClearance;
     private const float EndpointTolerance = 0.05f;
@@ -14,6 +14,7 @@ internal sealed class BattlefieldNavigation : IConstructionNavigation
     private readonly Rect2[] _staticHoles;
     private ConstructionBounds[] _construction = [];
     private ConstructionRoutes? _routes;
+    private ConstructionRoutes? _staticRoutes;
 
     public BattlefieldNavigation(NavigationRegion3D region, CollisionShape3D terrain,
         IReadOnlyList<CollisionShape3D> blockers, float clearance)
@@ -41,6 +42,9 @@ internal sealed class BattlefieldNavigation : IConstructionNavigation
         _routes = footprints.Count == 0 ? null : new ConstructionRoutes(_floor, holes);
         _construction = footprints.ToArray();
     }
+
+    public bool CanTraverse(SimVector from, SimVector to) =>
+        (_routes ?? (_staticRoutes ??= new ConstructionRoutes(_floor, _staticHoles))).CanTraverse(from, to);
 
     public long PathRequests { get; private set; }
 

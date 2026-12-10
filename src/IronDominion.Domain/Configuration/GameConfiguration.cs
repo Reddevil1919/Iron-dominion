@@ -21,7 +21,8 @@ public sealed class GameConfiguration
         ImmutableArray<BuildingDefinition> buildings,
         SuppressionRules? suppression = null,
         WorkshopRules? workshop = null,
-        CombatProfile? combat = null)
+        CombatProfile? combat = null,
+        FormationRules? formations = null)
     {
         if (schemaVersion != CurrentSchemaVersion)
             throw new ArgumentOutOfRangeException(nameof(schemaVersion), schemaVersion, "Unsupported configuration version.");
@@ -52,6 +53,10 @@ public sealed class GameConfiguration
         Suppression = suppression;
         Workshop = workshop ?? WorkshopTechnology.LegacyRules;
         Combat = combat;
+        if (formations is not null && (combat is null || formations.PathBudget <= 0
+            || units.Any(unit => !formations.Units.ContainsKey(unit.Kind))))
+            throw new ArgumentException("Formation rules require an advanced combat configuration with complete movement profiles.", nameof(formations));
+        Formations = formations;
     }
 
     public int SchemaVersion { get; }
@@ -72,6 +77,9 @@ public sealed class GameConfiguration
 
     [JsonIgnore]
     public CombatProfile? Combat { get; }
+
+    [JsonIgnore]
+    public FormationRules? Formations { get; }
 
     public bool CanTrain(Building producer, UnitKind kind) => Combat is { } profile
         ? producer.ProductionExit.HasValue && profile.Units.TryGetValue(kind, out var armament)

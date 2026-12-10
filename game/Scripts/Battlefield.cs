@@ -31,6 +31,7 @@ public partial class Battlefield : Node3D
     private SectorBoard? _sectorBoard;
     private SelectionPanel? _selectionPanel;
     private BattlefieldFeedback? _feedback;
+    private FormationFeedback? _formationFeedback;
     private BattlefieldAudio? _audio;
     private BattlefieldContactShadows? _contactShadows;
     private BattlefieldFog? _fog;
@@ -49,12 +50,13 @@ public partial class Battlefield : Node3D
             var args = OS.GetCmdlineUserArgs();
             var advanced = args.Contains("--advanced-combat");
             var content = advanced ? ContentLoader.LoadAdvanced() : ContentLoader.LoadDefault();
-            var configuration = LegacyContentAdapter.ToGameConfiguration(content);
+            var benchmark = BenchmarkOptions.Parse(args);
+            var formations = advanced && benchmark is null ? MovementContentLoader.Load(content) : null;
+            var configuration = LegacyContentAdapter.ToGameConfiguration(content, formations);
             Engine.PhysicsTicksPerSecond = configuration.TickRate;
             var selectedScenario = advanced && !args.Contains("--scenario") && !args.Contains("--benchmark")
                 ? ScenarioLoader.DesertId : SelectScenario(args);
             var scenario = ScenarioLoader.LoadBuiltIn(content).Get(selectedScenario);
-            var benchmark = BenchmarkOptions.Parse(args);
             if (benchmark is not null && scenario.Id != ScenarioLoader.DepotId)
                 throw new InvalidDataException("The benchmark profiles run on Logistics Depot.");
             if (advanced && benchmark is { V2: false })
@@ -168,14 +170,16 @@ public partial class Battlefield : Node3D
         var surfaces = new DepotImpactSurfaces(ground.GetNode<MeshInstance3D>("GroundMesh"), parcels);
         var feedback = new BattlefieldFeedback(this, canvas, surfaces, _audio);
         _feedback = feedback;
+        if (configuration.Formations is not null)
+            _formationFeedback = new FormationFeedback(this, canvas);
         _selectionPanel = new SelectionPanel(canvas, selection, configuration, _unitSelection);
         _unitSelection.Initialize(selection, _views, ground, GetNode<RtsCamera>("CameraRig"),
             (selected, destination, attackMove) =>
             {
                 if (attackMove)
-                    _session!.Commands.ScheduleAttackMove(LocalPlayer, selected, destination);
+                    _session!.Commands.ScheduleAttackMove(LocalPlayer, selected, destination, formation: _formationFeedback?.Choice);
                 else
-                    _session!.Commands.ScheduleMove(LocalPlayer, selected, destination);
+                    _session!.Commands.ScheduleMove(LocalPlayer, selected, destination, formation: _formationFeedback?.Choice);
             },
             selected => _session!.Commands.ScheduleHoldPosition(LocalPlayer, selected),
             actor => actor switch
@@ -195,7 +199,7 @@ public partial class Battlefield : Node3D
                     : null;
                 _productionPanel?.Select(building, _session!.World);
                 return building is not null;
-            }, configuration.Combat);
+            }, configuration.Combat, configuration.Formations is not null);
         if (advanced)
         {
             var modeLabel = HudStyle.Label("CombatProfile", 12, HudStyle.Amber);
@@ -263,10 +267,28 @@ public partial class Battlefield : Node3D
         {
             if (gameEvent is CommandProcessed order)
             {
-                if (order.Result.Accepted)
+                if (order.Result.Formation is { } plan)
+                {
+                    ClearFormationAim(plan.Actors.Where(actor => actor.Status == MoveActorStatus.Accepted).Select(actor => actor.Actor));
+                    if (order.Command.Player == LocalPlayer)
+                    {
+                        _formationFeedback?.Show(plan, order.Tick);
+                        var accepted = plan.Actors.Count(actor => actor.Status == MoveActorStatus.Accepted);
+                        var deferred = plan.Actors.Count(actor => actor.Status == MoveActorStatus.Deferred);
+                        _feedback?.ShowNotice($"{accepted} moving · {plan.Actors.Length - accepted - deferred} blocked · {deferred} pending", order.Tick);
+                    }
+                }
+                else if (order.Result.Accepted)
                     ClearReplacedTankTargets(order.Command);
                 else if (order.Command.Player == LocalPlayer)
                     _feedback?.Reject(order.Result.RejectionCode, order.Tick);
+            }
+            if (gameEvent is FormationResolved resolved)
+            {
+                if (resolved.Result.Status == MoveActorStatus.Accepted)
+                    ClearFormationAim([resolved.Result.Actor]);
+                else if (resolved.Player == LocalPlayer)
+                    _feedback?.Reject(resolved.Result.Reason, resolved.Tick);
             }
             if (gameEvent is WorkshopResearchInterrupted interrupted && interrupted.Player == LocalPlayer)
                 _feedback?.ShowNotice("Research paused. Select another research center to resume for free.", interrupted.Tick);
@@ -338,6 +360,7 @@ public partial class Battlefield : Node3D
         UpdateActorVisibility(visibleActors);
         UpdateUnitViews(session.World, emitEffects: true);
         _feedback?.Update(session.World.Tick, fog);
+        _formationFeedback?.Update(session.World.Tick);
         _casualties?.Advance(session.World.Tick, fog);
         if (session.World.Result != MatchResult.Running)
             _matchMenu?.ShowOutcome(session.World.Result);
@@ -466,6 +489,12 @@ public partial class Battlefield : Node3D
 
         tank.ClearShotTarget();
         tank.ShowTankAim(null);
+    }
+
+    private void ClearFormationAim(IEnumerable<EntityId> actors)
+    {
+        foreach (var id in actors)
+            _views.Find(view => view.Id == id)?.ClearShotTarget();
     }
 
     private void ClearReplacedTankTargets(GameCommand command)

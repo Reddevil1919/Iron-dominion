@@ -103,6 +103,7 @@ internal sealed partial class UnitCombat(
         foreach (var (id, path) in approaches)
         {
             OrderedTargets = OrderedTargets.SetItem(id, target.Id);
+            movement.CancelPendingMove(id);
             movement.SetApproach(id, path);
         }
 

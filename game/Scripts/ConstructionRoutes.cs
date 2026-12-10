@@ -31,6 +31,13 @@ internal sealed class ConstructionRoutes
         }
     }
 
+    public bool CanTraverse(SimVector from, SimVector to)
+    {
+        var start = new Vector2(from.X, from.Z);
+        var end = new Vector2(to.X, to.Z);
+        return IsWalkable(start) && IsWalkable(end) && Clear(start, end);
+    }
+
     public IReadOnlyList<SimVector> Find(SimVector origin, SimVector destination)
     {
         var start = new Vector2(origin.X, origin.Z);

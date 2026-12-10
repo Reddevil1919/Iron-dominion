@@ -101,3 +101,7 @@ requires a runtime kind and a Godot view. Format 2 remains the default.
 
 See the [combat rules and balance](05-COMBAT-SYSTEM.md#sprint-4-advanced-combat)
 and the [format and tick decision](../03-ARCHITECTURE.md#adr-009-opt-in-weapon-profiles-and-scheduled-impacts).
+
+Movement profiles for the advanced combat catalog live in a versioned
+sidecar keyed by the same stable unit IDs. See the
+[movement authoring guide](19-MOVEMENT-AUTHORING.md#profiles-and-spacing).

@@ -25,16 +25,16 @@ public sealed class CommandScheduler
     public PlayerCommands ForPlayer(PlayerId player) => new(this, player);
 
     public MoveCommand ScheduleMove(PlayerId player, IReadOnlyList<EntityId> units, SimVector destination,
-        long? executeAtTick = null)
+        long? executeAtTick = null, FormationKind? formation = null)
     {
-        return Schedule(player, executeAtTick, (tick, sequence) => new MoveCommand(player, tick, sequence, units, destination));
+        return Schedule(player, executeAtTick, (tick, sequence) => new MoveCommand(player, tick, sequence, units, destination, formation: formation));
     }
 
     public MoveCommand ScheduleAttackMove(PlayerId player, IReadOnlyList<EntityId> units, SimVector destination,
-        long? executeAtTick = null)
+        long? executeAtTick = null, FormationKind? formation = null)
     {
         return Schedule(player, executeAtTick,
-            (tick, sequence) => new MoveCommand(player, tick, sequence, units, destination, attackMove: true));
+            (tick, sequence) => new MoveCommand(player, tick, sequence, units, destination, attackMove: true, formation: formation));
     }
 
     public HoldPositionCommand ScheduleHoldPosition(PlayerId player, IReadOnlyList<EntityId> units,
