@@ -87,6 +87,8 @@ internal sealed class ProductionPanel
                     UnitKind.ReconHelicopter => "TrainReconHelicopter",
                     UnitKind.AntiTankSquad => "TrainAntiTankSquad",
                     UnitKind.MobileAirDefense => "TrainMobileAirDefense",
+                    UnitKind.SupplyTruck => "TrainSupplyTruck",
+                    UnitKind.ConstructionBulldozer => "TrainConstructionBulldozer",
                     _ => $"Train{name}"
                 },
                 Text = $"{name} · {unit.Cost} cr",
@@ -248,6 +250,8 @@ internal sealed class ProductionPanel
         UnitKind.Tank => "Tank",
         UnitKind.ReconHelicopter => "Recon helicopter",
         UnitKind.AntiTankSquad => "Anti-Tank Squad",
+        UnitKind.SupplyTruck => "Supply Truck",
+        UnitKind.ConstructionBulldozer => "Construction Bulldozer",
         UnitKind.MobileAirDefense => "Mobile Air Defense",
         _ => kind.ToString()
     };

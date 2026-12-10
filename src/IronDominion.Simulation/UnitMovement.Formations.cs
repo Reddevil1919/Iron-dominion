@@ -8,6 +8,21 @@ internal sealed partial class UnitMovement
     private readonly FormationManager? _formations = configuration.Formations is { } rules ? new(rules, entities) : null;
     private bool _indexedMovement;
     private long _movementTick;
+    public bool HasServicePathBudget => _formations?.HasBudget == true;
+
+    public bool TryServiceRoute(EntityId id, SimVector destination)
+    {
+        if (_formations is not { } formations || !formations.InsideMap(id, destination)
+            || !formations.CanReserve(id, destination, Positions, IsMoving)
+            || !formations.CanOccupy(id, destination, Positions)
+            || formations.Request(Positions[id], destination, FindRoute) is not { } path)
+            return false;
+        CancelPendingMove(id);
+        SetApproach(id, path);
+        formations.Reserve(new FormationTravel(id, destination, _movementTick));
+        return true;
+    }
+
     public bool HasDeferredFormationRequests => _formations?.HasPending == true;
     public MovementMetrics Metrics => _formations?.Metrics ?? default;
     public FormationCheckpoint? CaptureFormation() => _formations?.Capture();

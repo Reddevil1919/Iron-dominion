@@ -49,6 +49,12 @@ public sealed class CommandScheduler
         return Schedule(player, executeAtTick, (tick, sequence) => new AttackCommand(player, tick, sequence, units, target));
     }
 
+    public LogisticsOrder ScheduleLogistics(PlayerId player, EntityId truck, string? source = null, EntityId? depot = null, bool stop = false, long? executeAtTick = null) =>
+        Schedule(player, executeAtTick, (tick, sequence) => new LogisticsOrder(player, tick, sequence, truck, source, depot, stop));
+
+    public SiteOrder ScheduleSite(PlayerId player, SimVector position, EntityId? builder = null, bool cancel = false) =>
+        Schedule(player, null, (tick, sequence) => new SiteOrder(player, tick, sequence, position, builder, cancel));
+
     public TrainUnitCommand ScheduleTraining(PlayerId player, EntityId producer, UnitKind kind,
         long? executeAtTick = null)
     {

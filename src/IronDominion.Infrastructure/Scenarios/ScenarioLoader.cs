@@ -11,6 +11,7 @@ public static class ScenarioLoader
 {
     public const int CurrentSchemaVersion = 1;
     public const string DepotId = "logistics_depot";
+    public const string EconomicId = "desert_supply";
     public const string DesertId = "desert_outpost";
     public const string DepotTerrain = "res://Shaders/depot_ground.gdshader";
     public const string DesertTerrain = "res://Shaders/desert_ground.gdshader";
@@ -70,6 +71,7 @@ public static class ScenarioLoader
         var assembly = typeof(ScenarioLoader).Assembly;
         return new ScenarioRegistry(assembly.GetManifestResourceNames()
             .Where(name => name.StartsWith(ResourcePrefix, StringComparison.Ordinal) && name.EndsWith(".json", StringComparison.Ordinal))
+            .Where(name => !name.EndsWith($".{EconomicId}.json", StringComparison.Ordinal) || content.UnitsById.ContainsKey("supply_truck"))
             .Order(StringComparer.Ordinal).Select(name =>
             {
                 using var stream = assembly.GetManifestResourceStream(name)!;

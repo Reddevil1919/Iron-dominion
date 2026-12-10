@@ -9,6 +9,19 @@ internal sealed class PlayerEconomy
     private readonly WorldEntities _world;
     private readonly PlayerId[] _players;
     private readonly Dictionary<PlayerId, long> _remainders = new();
+    private readonly Dictionary<PlayerId, PassiveIncomeCheckpoint> _passive = new();
+
+    public long HeadquartersCredits(PlayerId id) => _passive.GetValueOrDefault(id).Headquarters;
+    public long SectorCredits(PlayerId id) => _passive.GetValueOrDefault(id).Sectors;
+
+    public bool TryCredit(PlayerId player, int amount)
+    {
+        if (amount < 0 || !Credits.TryGetValue(player, out var balance) || amount > int.MaxValue - balance)
+            return false;
+        Credits = Credits.SetItem(player, balance + amount);
+        return true;
+    }
+
 
     public PlayerEconomy(WorldEntities world, GameConfiguration configuration,
         IReadOnlyDictionary<EntityId, int> health, ImmutableArray<SectorState> sectors)
@@ -25,7 +38,8 @@ internal sealed class PlayerEconomy
     public ImmutableDictionary<PlayerId, long> Income { get; private set; }
 
     public ImmutableArray<PlayerCheckpoint> Capture() => _players.Select(player =>
-        new PlayerCheckpoint(player, Credits[player], _remainders.GetValueOrDefault(player))).ToImmutableArray();
+        new PlayerCheckpoint(player, Credits[player], _remainders.GetValueOrDefault(player),
+            _passive.TryGetValue(player, out var passive) ? passive : null)).ToImmutableArray();
 
     public void Restore(ImmutableArray<PlayerCheckpoint> players,
         IReadOnlyDictionary<EntityId, int> health, ImmutableArray<SectorState> sectors)
@@ -33,13 +47,17 @@ internal sealed class PlayerEconomy
         Credits = players.ToImmutableDictionary(player => player.Id, player => player.Credits);
         Income = _players.ToImmutableDictionary(player => player, player => CalculateIncome(player, health, sectors));
         foreach (var player in players)
+        {
             _remainders.Add(player.Id, player.IncomeRemainder);
+            if (player.Passive is { } passive)
+                _passive.Add(player.Id, passive);
+        }
     }
 
     public bool TrySpend(PlayerId player, int cost)
     {
         var balance = Credits[player];
-        if (balance < cost)
+        if (cost < 0 || balance < cost)
             return false;
 
         Credits = Credits.SetItem(player, balance - cost);
@@ -52,6 +70,19 @@ internal sealed class PlayerEconomy
         {
             var rate = CalculateIncome(player, health, sectors);
             Income = Income.SetItem(player, rate);
+            if (_configuration.Economic is not null)
+            {
+                var state = _passive.GetValueOrDefault(player);
+                var sectorRate = (long)sectors.Count(sector => sector.Owner == player) * _configuration.SectorIncomePerSecond;
+                var hq = state.HeadquartersRemainder + rate - sectorRate;
+                var sector = state.SectorRemainder + sectorRate;
+                var hqPaid = Math.Min(int.MaxValue - Credits[player], hq / _configuration.TickRate);
+                var sectorPaid = Math.Min(int.MaxValue - Credits[player] - hqPaid, sector / _configuration.TickRate);
+                _passive[player] = new(checked(state.Headquarters + hqPaid), checked(state.Sectors + sectorPaid),
+                    hq % _configuration.TickRate, sector % _configuration.TickRate);
+                Credits = Credits.SetItem(player, Credits[player] + (int)(hqPaid + sectorPaid));
+                continue;
+            }
             var total = _remainders.GetValueOrDefault(player) + rate;
             var wholeCredits = total / _configuration.TickRate;
             _remainders[player] = total % _configuration.TickRate;

@@ -50,7 +50,7 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
         // An exit located right on the clearance boundary is still walkable.
         var margin = MathF.Max(0, layout.UnitClearance - 0.001f);
         var buildings = world.Buildings.Where(building => combat.Health[building.Id] > 0);
-        var newExit = placement.ProductionExit(spec);
+        var newExit = configuration.ProductionExit(placement, spec);
         if (newExit is { } egress && !layout.Bounds.Contains(egress))
             return new(false, "invalid_building_location");
 
@@ -61,13 +61,14 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
                 || building.ProductionExit is { } exit
                 && area.Contains(exit, building.Kind == BuildingKind.Airport ? 0 : margin))
             || Sites.Any(site => TryFootprint(site.Placement, _definitions[site.Placement.Kind].Construction!, out var reserved)
-                && Blocks(reserved) || site.Placement.ProductionExit(_definitions[site.Placement.Kind].Construction!) is { } exit
+                && Blocks(reserved) || configuration.ProductionExit(site.Placement, _definitions[site.Placement.Kind].Construction!) is { } exit
                 && area.Contains(exit, site.Placement.Kind == BuildingKind.Airport ? 0 : margin))
+            || configuration.Economic is not null && world.Resources.Any(node => area.Contains(node.Position, node.InteractionRadius + layout.UnitClearance))
             || movement.Positions.Any(entry => world.Find(entry.Key) is Unit unit && !unit.Kind.IsAirborne()
                 && area.Contains(entry.Value, layout.UnitClearance)))
             return new(false, "building_location_occupied");
 
-        if ((order.Kind is BuildingKind.Barracks or BuildingKind.TankFactory) && newExit is { } groundExit
+        if (order.Kind != BuildingKind.Airport && newExit is { } groundExit
             && (!layout.Bounds.Contains(groundExit, -layout.UnitClearance)
                 || movement.FindRoute(groundExit, groundExit) is null))
             return new(false, "production_exit_unreachable");
@@ -109,6 +110,13 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
         var ongoing = ImmutableArray.CreateBuilder<ConstructionSite>();
         foreach (var site in Sites)
         {
+            if (configuration.Economic is not null && (site.Builder is not { } builder
+                || combat.Health[builder] <= 0 || !movement.Positions.TryGetValue(builder, out var position)
+                || site.WorkPosition is not { } work || DistanceSquared(work, position) > 0.04f))
+            {
+                ongoing.Add(site);
+                continue;
+            }
             if (site.RemainingTicks > 1)
             {
                 ongoing.Add(site with { RemainingTicks = site.RemainingTicks - 1 });
@@ -116,12 +124,107 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
             }
 
             var definition = _definitions[site.Placement.Kind];
-            var building = world.SpawnBuilding(site.Placement, definition.MaxHp, site.Placement.ProductionExit(definition.Construction!));
+            var building = world.SpawnBuilding(site.Placement, definition.MaxHp, configuration.ProductionExit(site.Placement, definition.Construction!));
             combat.Register(building);
             events.Add(new BuildingCompleted(tick, building));
         }
         Sites = ongoing.ToImmutable();
     }
+
+    public int IdleBuilders(PlayerId owner) => world.Units.Count(unit => unit.Kind == UnitKind.ConstructionBulldozer
+        && unit.Owner == owner && combat.Health[unit.Id] > 0 && !movement.IsMoving(unit.Id)
+        && !Sites.Any(site => site.Builder == unit.Id));
+
+    public void DetachBuilder(EntityId id)
+    {
+        if (configuration.Economic is null)
+            return;
+        for (var index = 0; index < Sites.Length; index++)
+            if (Sites[index].Builder == id)
+                Sites = Sites.SetItem(index, Sites[index] with { Builder = null, WorkPosition = null });
+    }
+
+    public void AssignBuilders(long tick)
+    {
+        if (configuration.Economic is null || Sites.IsEmpty)
+            return;
+        for (var index = 0; index < Sites.Length; index++)
+        {
+            var site = Sites[index];
+            if (site.Builder is { } assigned && combat.Health[assigned] <= 0)
+            {
+                site = site with { Builder = null, WorkPosition = null };
+                Sites = Sites.SetItem(index, site);
+            }
+            if (tick % 10 != 0 || !movement.HasServicePathBudget)
+                continue;
+            if (site.Builder is { } existing)
+            {
+                if (site.WorkPosition is { } position && !movement.IsMoving(existing)
+                    && DistanceSquared(movement.Positions[existing], position) > 0.04f)
+                    movement.TryServiceRoute(existing, position);
+                continue;
+            }
+            var candidates = world.Units.Where(unit => Eligible(site, unit))
+                .OrderBy(unit => DistanceSquared(movement.Positions[unit.Id], site.Placement.Position))
+                .ThenBy(unit => unit.Id.Value);
+            foreach (var builder in candidates)
+                if (TryAssign(index, builder))
+                    break;
+        }
+    }
+
+    public CommandResult Order(SiteOrder order)
+    {
+        if (configuration.Economic is null)
+            return new(false, "construction_unavailable");
+        var index = Enumerable.Range(0, Sites.Length).FirstOrDefault(i => Sites[i].Placement.Owner == order.Player
+            && Sites[i].Placement.Position == order.Position, -1);
+        if (index < 0)
+            return new(false, "invalid_construction_site");
+        var site = Sites[index];
+        if (order.Cancel)
+        {
+            var spec = _definitions[site.Placement.Kind].Construction!;
+            var refund = (int)((long)spec.Cost * site.RemainingTicks / spec.BuildTicks / 2);
+            if (!economy.TryCredit(order.Player, refund))
+                return new(false, "credit_limit");
+            if (site.Builder is { } builder)
+                movement.Stop(builder);
+            Sites = Sites.RemoveAt(index);
+            return new(true, null);
+        }
+        if (site.Builder is not null || order.Builder is not { } selected
+            || world.Find(selected) is not Unit unit || !Eligible(site, unit))
+            return new(false, "builder_unavailable");
+        return TryAssign(index, unit) ? new(true, null) : new(false, "unreachable_destination");
+    }
+
+    private bool Eligible(ConstructionSite site, Unit unit) =>
+        unit.Kind == UnitKind.ConstructionBulldozer && unit.Owner == site.Placement.Owner
+        && combat.Health[unit.Id] > 0 && !movement.IsMoving(unit.Id) && !Sites.Any(other => other.Builder == unit.Id);
+
+    private bool TryAssign(int index, Unit builder)
+    {
+        var site = Sites[index];
+        var spec = _definitions[site.Placement.Kind].Construction!;
+        TryFootprint(site.Placement, spec, out var area);
+        var center = site.Placement.Position;
+        var margin = world.Construction!.UnitClearance + 2f;
+        SimVector[] points = [new(area.Minimum.X - margin, center.Z), new(area.Maximum.X + margin, center.Z),
+            new(center.X, area.Minimum.Z - margin), new(center.X, area.Maximum.Z + margin)];
+        foreach (var point in points.OrderBy(point => DistanceSquared(point, movement.Positions[builder.Id])))
+        {
+            if (!movement.TryServiceRoute(builder.Id, point))
+                continue;
+            Sites = Sites.SetItem(index, site with { Builder = builder.Id, WorkPosition = point });
+            return true;
+        }
+        return false;
+    }
+
+    private static float DistanceSquared(SimVector a, SimVector b) =>
+        (a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z);
 
     public void Restore(ImmutableArray<ConstructionSite> sites)
     {
@@ -132,12 +235,18 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
         var occupied = world.Buildings.Where(building => building.Placement is null && combat.Health[building.Id] > 0)
             .Select(Footprint).OfType<ConstructionBounds>().ToList();
         var reserves = new HashSet<PlayerId>();
+        var builders = new HashSet<EntityId>();
         foreach (var building in constructed)
             CheckReservation(building.Placement!, combat.Health[building.Id] > 0);
         foreach (var site in sites)
         {
             if (site?.Placement is not { } placement || !economy.Credits.ContainsKey(placement.Owner)
                 || _definitions.GetValueOrDefault(placement.Kind)?.Construction is not { } plan
+                || (site.Builder.HasValue != site.WorkPosition.HasValue)
+                || (site.Builder is { } id && (configuration.Economic is null || !builders.Add(id)
+                    || world.Find(id) is not Unit { Kind: UnitKind.ConstructionBulldozer } builder
+                    || builder.Owner != placement.Owner || combat.Health[id] <= 0
+                    || !world.Construction!.Bounds.Contains(site.WorkPosition!.Value)))
                 || site.RemainingTicks <= 0 || site.RemainingTicks > plan.BuildTicks)
                 throw new InvalidDataException("Invalid saved construction progress.");
             CheckReservation(placement, true);

@@ -23,7 +23,8 @@ public static class MovementContentLoader
 
     public static FormationRules Load(ContentRegistry content)
     {
-        using var stream = typeof(MovementContentLoader).Assembly.GetManifestResourceStream("IronDominion.MovementContent.json")!;
+        using var stream = typeof(MovementContentLoader).Assembly.GetManifestResourceStream(content.UnitsById.ContainsKey("supply_truck")
+            ? "IronDominion.EconomicMovement.json" : "IronDominion.MovementContent.json")!;
         return Load(stream, content);
     }
 

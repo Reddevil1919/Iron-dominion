@@ -25,7 +25,7 @@ public sealed partial class GameSimulation
         var used = _scheduledSequences.OrderBy(item => item.Player.Value).ThenBy(item => item.Sequence)
             .Select(item => new CommandSequence(item.Player, item.Sequence)).ToImmutableArray();
         return new SimulationCheckpoint(World.Tick, World.Result, units, buildings, World.Sectors.ToImmutableArray(),
-            economy.Capture(), pending, used, World.ConstructionSites, _research!.Capture(), combat.CaptureWeapons(), movement.CaptureFormation());
+            economy.Capture(), pending, used, World.ConstructionSites, _research!.Capture(), combat.CaptureWeapons(), movement.CaptureFormation(), _logistics?.Capture());
     }
 
     public static GameSimulation Restore(WorldEntities map, GameConfiguration configuration,
@@ -54,6 +54,12 @@ public sealed partial class GameSimulation
         simulation._economy!.Restore(saved.Players, simulation._combat.Health, sectors);
         simulation._production!.Restore(saved.Buildings);
         simulation._research!.Restore(saved.WorkshopResearch ?? []);
+        Require((saved.Logistics is null) == (simulation._logistics is null), "Saved economy requires its original profile.");
+        if (saved.Logistics is { } logistics)
+        {
+            simulation._logistics!.Restore(logistics, saved.Tick);
+            simulation._power!.Refresh(saved.Tick);
+        }
         Require((saved.Tick == 0 ? MatchResult.Running : simulation.ResolveMatchResult()) == saved.Result, "Saved match result disagrees with headquarters health.");
         simulation.World = simulation.Snapshot(saved.Tick, saved.Result);
         simulation.RestoreOrders(saved);
@@ -92,7 +98,7 @@ public sealed partial class GameSimulation
             Require(definition?.Construction is not null && players.Contains(placement.Owner),
                 "Invalid constructed building kind or owner.");
             built.Add(new Building(building.Id, placement.Owner, placement.Position, placement.Kind, definition!.MaxHp,
-                placement.ProductionExit(definition.Construction!), placement));
+                configuration.ProductionExit(placement, definition.Construction!), placement));
         }
         var kinds = configuration.Units.Select(definition => definition.Kind).ToHashSet();
         foreach (var unit in saved.Units)
@@ -145,7 +151,7 @@ public sealed partial class GameSimulation
         Require(initialUnits.Count == 0, "A saved match is missing initial units.");
 
         var world = new WorldEntities(saved.Units.OrderBy(unit => unit.Id.Value)
-            .Select(unit => (WorldEntity)unit.CreateUnit()).Concat(staticActors).Concat(built), map.CoverZones, map.Construction, map.SpatialCellSize);
+            .Select(unit => (WorldEntity)unit.CreateUnit()).Concat(staticActors).Concat(built), map.CoverZones, map.Construction, map.SpatialCellSize, map.Resources);
         var unitStates = saved.Units.ToDictionary(unit => unit.Id);
         foreach (var unit in saved.Units)
         {
@@ -177,7 +183,8 @@ public sealed partial class GameSimulation
             Require(building.Queue.IsEmpty || (building.HitPoints > 0 && producer.ProductionExit.HasValue
                 && building.Queue.All(order => order is not null && configuration.CanTrain(producer, order.Kind)
                     && unitDefinitions.TryGetValue(order.Kind, out var definition)
-                    && order.RemainingTicks >= 0 && order.RemainingTicks <= definition.BuildTicks)),
+                    && order.RemainingTicks >= 0 && order.RemainingTicks <= definition.BuildTicks
+                    && (order.HalfProgress == 0 || configuration.Economic is not null && order.HalfProgress == 1 && order.RemainingTicks > 0))),
                 "Invalid saved production queue.");
             Require(building.LastTankSpawnTick is not { } spawn || (building.HitPoints > 0
                 && producer.Kind == BuildingKind.TankFactory && producer.ProductionExit.HasValue
@@ -199,6 +206,10 @@ public sealed partial class GameSimulation
 
         foreach (var player in saved.Players)
             Require(players.Remove(player.Id) && player.Credits >= 0
+                && (player.Passive is not { } passive || configuration.Economic is not null
+                    && passive.Headquarters >= 0 && passive.Sectors >= 0
+                    && passive.HeadquartersRemainder is >= 0 and < GameConfiguration.FixedTickRate
+                    && passive.SectorRemainder is >= 0 and < GameConfiguration.FixedTickRate)
                 && player.IncomeRemainder >= 0 && player.IncomeRemainder < configuration.TickRate, "Invalid saved economy.");
         Require(players.Count == 0, "A saved match is missing player balances.");
     }

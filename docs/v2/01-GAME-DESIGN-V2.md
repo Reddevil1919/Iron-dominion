@@ -8,3 +8,12 @@ Credits are integer; energy is capacity, not currency. Commands are accepted onl
 Click/drag select, shift toggle/queue, control groups, contextual right click, attack move, stop, hold position, patrol, rally point, camera bookmarks, minimap. Queue cancellation refunds unspent fraction only (initial hypothesis 100% for waiting, 50% for active); no duplication. Mixed selection exposes compatible commands.
 ## Validation
 Test openings (rush, expand, tech), comeback options and no dominant build. Record match length, resources, idle production, unit losses, surrender and player feedback. Tutorial teaches orders, economy and counters. Playtest gates before adding content.
+
+## Desert Supply opening
+
+The economy profile adds finite reserves and makes the opening build
+order a choice between securing supply, creating military pressure and
+investing in research. Both camps start with a builder, rifle squad
+and HQ. Use a Supply Center and trucks to fund expansion, then protect
+their approaches. Electrical power and worker availability are
+independent constraints. See [Desert Supply](20-ECONOMY-AUTHORING.md).

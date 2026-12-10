@@ -46,7 +46,7 @@ internal sealed class UnitProduction(
         return Accepted;
     }
 
-    public void Advance(long tick, List<IGameEvent> events)
+    public void Advance(long tick, List<IGameEvent> events, PowerSystem? power = null)
     {
         foreach (var loss in events.OfType<EntityDestroyed>())
             FactorySpawnTicks = FactorySpawnTicks.Remove(loss.Entity);
@@ -65,7 +65,10 @@ internal sealed class UnitProduction(
             var order = queue[0];
             if (order.RemainingTicks > 0)
             {
-                order = order with { RemainingTicks = order.RemainingTicks - 1 };
+                var progress = order.HalfProgress + (order.Kind == UnitKind.ConstructionBulldozer ? 2
+                    : power?.Work(producer.Owner!.Value) ?? 2);
+                order = order with { RemainingTicks = order.RemainingTicks - progress / 2,
+                    HalfProgress = order.RemainingTicks == 1 && progress >= 2 ? 0 : progress % 2 };
                 queue = queue.SetItem(0, order);
                 Queues = Queues.SetItem(producer.Id, queue);
             }

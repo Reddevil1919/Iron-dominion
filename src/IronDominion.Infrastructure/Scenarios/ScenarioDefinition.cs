@@ -44,4 +44,5 @@ public sealed record ScenarioSector(int Id, string NodeName, string Code, string
 public sealed record ScenarioNavigation(float Clearance, float SpatialCellSize);
 public sealed record ScenarioCamera(MapPoint Focus, float OffsetX, float OffsetY, float OffsetZ,
     float Pitch, float Yaw, float Zoom, float MinimumZoom, float MaximumZoom);
-public sealed record ScenarioResource(string Id, MapPoint Position, int Stock);
+public sealed record ScenarioResource(string Id, MapPoint Position, int Stock,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? InteractionRadius = null);

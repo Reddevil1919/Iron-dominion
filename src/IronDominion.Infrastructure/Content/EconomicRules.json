@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "cargoCapacity": 100,
+  "loadingTicks": 60,
+  "unloadingTicks": 60,
+  "power": {
+    "headquarters": [0, 0],
+    "barracks": [0, 15],
+    "tank_factory": [0, 30],
+    "airport": [0, 40],
+    "research_center": [0, 25],
+    "supply_center": [0, 10],
+    "power_plant": [100, 0]
+  }
+}

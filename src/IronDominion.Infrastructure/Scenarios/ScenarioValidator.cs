@@ -166,7 +166,8 @@ internal static partial class ScenarioValidator
             foreach (var resource in scenario.ResourceNodes)
             {
                 CheckId(resource.Id, resourceIds);
-                if (resource.Stock < 0 || !bounds.Contains(resource.Position.ToSimulation()))
+                if (resource.Stock < 0 || !bounds.Contains(resource.Position.ToSimulation())
+                    || resource.InteractionRadius is { } radius && (!float.IsFinite(radius) || radius is < 1 or > 12))
                     Fail($"invalid resource node '{resource.Id}'");
             }
         }

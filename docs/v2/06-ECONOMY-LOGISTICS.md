@@ -4,3 +4,12 @@ Initial hypothesis: truck capacity 100, load/unload 3s, node stock 5000, sector 
 Power is capacity: completed generators add supply; buildings consume. Deficit slows production/research deterministically (proposed 50% progress) and disables designated advanced capabilities, never traps the player without recovery. Construction consumes credits once; cancellation policy explicit; blocked placement costs nothing. Builder recovery from HQ.
 ## Tests
 Conservation across loading, unloading, destruction and save/load; depleted node, contested route, blocked exit, energy changes during production, refunds, insufficient funds. Metrics: credit sources, idle trucks, wasted income, time to first expansion, comeback rate. Keep legacy passive-only mode.
+
+## Sprint 6 implementation
+
+Desert Supply is the playable economy profile. Choose an investment in
+logistics, infantry, armor or research using the same credits. Brownouts
+halve production and research. HQ builder recovery and on-site
+construction continue during a power deficit. The original profiles
+retain their passive economies. See the
+[authoring and playtest guide](20-ECONOMY-AUTHORING.md).

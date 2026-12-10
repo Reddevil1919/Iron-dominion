@@ -7,6 +7,30 @@ internal sealed class UnitArt(Color identification, bool local)
     private InfantryArt? _engineers;
     private InfantryArt? _antiTank;
     private Mesh? _airDefense;
+    private Mesh? _truck;
+    private Mesh? _bulldozer;
+
+    public Mesh UtilityModel(bool builder)
+    {
+        if ((builder ? _bulldozer : _truck) is { } cached)
+            return cached;
+        var model = new ArtMesh();
+        model.Box(new(0, 0.65f, 0), new(2.3f, 0.75f, 4.2f), "3b403b");
+        model.Box(new(0, 1.48f, -0.85f), new(1.9f, 1.15f, 1.55f), Identification);
+        if (builder)
+        {
+            model.Box(new(0, 0.64f, -2.1f), new(3, 0.85f, 0.34f), "c08249");
+            model.Box(new(0, 1.05f, 0.8f), new(1.74f, 0.65f, 1.4f), "9b7454");
+        }
+        else
+            model.Box(new(0, 1.13f, 0.85f), new(2, 0.45f, 2.3f), "647463");
+        foreach (var side in new[] { -1, 1 })
+            model.Box(new(side * 1.12f, 0.4f, 0), new(0.5f, 0.7f, 3.4f), "282a28");
+        var result = model.Build();
+        if (builder) _bulldozer = result;
+        else _truck = result;
+        return result;
+    }
     public Color Identification { get; } = identification;
 
     public InfantryArt Infantry { get; } = new(identification, local);
