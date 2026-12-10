@@ -14,6 +14,8 @@ public static class LegacyContentAdapter
         UnitKind.ReconHelicopter => "recon_heli",
         UnitKind.AntiTankSquad => "at_squad",
         UnitKind.MobileAirDefense => "aa_vehicle",
+        UnitKind.SupplyTruck => "supply_truck",
+        UnitKind.ConstructionBulldozer => "builder",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -24,6 +26,8 @@ public static class LegacyContentAdapter
         BuildingKind.TankFactory => "tank_factory",
         BuildingKind.Airport => "airport",
         BuildingKind.ResearchCenter => "research_center",
+        BuildingKind.SupplyCenter => "supply_center",
+        BuildingKind.PowerPlant => "power_plant",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -35,14 +39,14 @@ public static class LegacyContentAdapter
     public static bool TryUnitKind(string id, out UnitKind kind) => UnitKinds.TryGetValue(id, out kind);
     public static bool TryBuildingKind(string id, out BuildingKind kind) => BuildingKinds.TryGetValue(id, out kind);
 
-    public static GameConfiguration ToGameConfiguration(ContentRegistry registry, FormationRules? formations = null)
+    public static GameConfiguration ToGameConfiguration(ContentRegistry registry, FormationRules? formations = null, EconomicRules? economic = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         var rules = registry.Rules;
         // Enum order is part of the historical save fingerprint and HUD order.
         var units = Enum.GetValues<UnitKind>().Where(kind => kind <= UnitKind.ReconHelicopter || registry.UnitsById.ContainsKey(Id(kind)))
             .Select(kind => ProjectUnit(registry, kind)).ToImmutableArray();
-        var buildings = Enum.GetValues<BuildingKind>().Select(kind =>
+        var buildings = Enum.GetValues<BuildingKind>().Where(kind => kind <= BuildingKind.ResearchCenter || registry.BuildingsById.ContainsKey(Id(kind))).Select(kind =>
         {
             var id = Id(kind);
             if (!registry.BuildingsById.TryGetValue(id, out var building))
@@ -61,7 +65,7 @@ public static class LegacyContentAdapter
                 rules.HeadquartersIncomePerSecond, rules.SectorIncomePerSecond, rules.CaptureSeconds,
                 rules.CaptureRadiusMeters, rules.InfantryCoverMultiplier, units, buildings, rules.Suppression,
                 new WorkshopRules(technology.Cost, technology.DurationTicks, repairBonus),
-                registry.SchemaVersion == 3 ? ProjectCombat(registry, units) : null, formations);
+                registry.SchemaVersion == 3 ? ProjectCombat(registry, units) : null, formations, economic);
         }
         catch (ArgumentException exception)
         {
@@ -98,10 +102,10 @@ public static class LegacyContentAdapter
         {
             var authored = registry.UnitsById[Id(unit.Kind)];
             if (!TryBuildingKind(authored.ProducerId!, out var producer)
-                || producer is not (BuildingKind.Barracks or BuildingKind.TankFactory or BuildingKind.Airport))
+                || producer is not (BuildingKind.Barracks or BuildingKind.TankFactory or BuildingKind.Airport or BuildingKind.Headquarters or BuildingKind.SupplyCenter))
                 throw new InvalidDataException($"Unit '{authored.Id}' requires an operational producer.");
             return new UnitArmament(armors[authored.ArmorId!], authored.WeaponIds.Select(id => weapons[id]).ToImmutableArray(), producer);
-        }), Enum.GetValues<BuildingKind>().ToFrozenDictionary(kind => kind,
+        }), Enum.GetValues<BuildingKind>().Where(kind => registry.BuildingsById.ContainsKey(Id(kind))).ToFrozenDictionary(kind => kind,
             kind => armors[registry.BuildingsById[Id(kind)].ArmorId!]));
     }
 }

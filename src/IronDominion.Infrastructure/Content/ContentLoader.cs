@@ -23,6 +23,8 @@ public static class ContentLoader
 
     public static ContentRegistry LoadDefault() => LoadEmbedded(DefaultResource);
 
+    public static ContentRegistry LoadEconomic() => LoadEmbedded("IronDominion.EconomicContent.json");
+
     public static ContentRegistry LoadAdvanced() => LoadEmbedded("IronDominion.AdvancedContent.json");
 
     private static ContentRegistry LoadEmbedded(string resource)

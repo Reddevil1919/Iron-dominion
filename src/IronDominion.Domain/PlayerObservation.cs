@@ -5,7 +5,9 @@ namespace IronDominion.Domain;
 public sealed record PlayerObservation(long Tick, PlayerId Player, int Credits,
     ImmutableArray<FriendlyUnit> Units, ImmutableArray<FriendlyBuilding> Buildings,
     ImmutableArray<EnemyContact> Contacts, ImmutableArray<SectorSite> Sectors,
-    ConstructionBounds? ConstructionZone = null, ImmutableArray<BuildingKind> PendingConstruction = default);
+    ConstructionBounds? ConstructionZone = null, ImmutableArray<BuildingKind> PendingConstruction = default,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    EconomicObservation? Economy = null);
 
 public readonly record struct FriendlyUnit(EntityId Id, UnitKind Kind, SimVector Position, bool IsMoving,
     float Altitude = 0, float? VisionRangeMeters = null, SimVector? Destination = null);

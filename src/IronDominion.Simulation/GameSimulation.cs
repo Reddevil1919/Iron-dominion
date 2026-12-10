@@ -19,6 +19,8 @@ public sealed partial class GameSimulation : IGameSimulation
     private readonly UnitCombat? _combat;
     private readonly UnitRepairs? _repairs;
     private readonly WorkshopResearch? _research;
+    private readonly PowerSystem? _power;
+    private readonly LogisticsSystem? _logistics;
     private readonly UnitProduction? _production;
     private readonly BuildingConstruction? _construction;
     private readonly PlayerEconomy? _economy;
@@ -70,6 +72,12 @@ public sealed partial class GameSimulation : IGameSimulation
         _repairs = new UnitRepairs(_entities, _movement!, _combat, sight, _research);
         _production = new UnitProduction(_entities, configuration, navigation, _movement!, _combat, _economy);
         _construction = new BuildingConstruction(_entities, configuration, _movement!, _combat, _economy);
+        if (configuration.Economic is { } economic)
+        {
+            _power = new PowerSystem(_entities, _combat, _economy, economic);
+            _power.Refresh(0);
+            _logistics = new LogisticsSystem(_entities, _movement!, _combat, _economy, economic);
+        }
         World = Snapshot(0);
     }
 
@@ -128,7 +136,8 @@ public sealed partial class GameSimulation : IGameSimulation
             ? (ConstructionBounds?)bounds : null;
         var pending = World.ConstructionSites.Where(site => site.Placement.Owner == player)
             .Select(site => site.Placement.Kind).ToImmutableArray();
-        return new PlayerObservation(World.Tick, player, World.Credits(player), units, buildings, contacts, sectors, zone, pending);
+        return new PlayerObservation(World.Tick, player, World.Credits(player), units, buildings, contacts, sectors, zone, pending, _logistics is not null && _economy!.Credits.ContainsKey(player)
+            ? _logistics.Observe(player, _power!.Balance(player), _construction!.IdleBuilders(player)) : null);
     }
 
     public void Schedule(GameCommand command)
@@ -163,13 +172,15 @@ public sealed partial class GameSimulation : IGameSimulation
             events ??= new List<IGameEvent>();
             var result = command switch
             {
+                LogisticsOrder logistics => _logistics?.Order(logistics, tick, events) ?? new(false, "logistics_unavailable"),
+                SiteOrder site => _construction?.Order(site) ?? new(false, "construction_unavailable"),
                 BuildCommand build => _construction?.Order(build) ?? new(false, "construction_unavailable"),
                 ResearchWorkshopCommand research => _research?.Order(research) ?? new(false, "research_unavailable"),
                 _ => _validator.Validate(command, _combat?.Health ?? _initialHealth)
             };
             if (result.Accepted && _movement is not null)
             {
-                if (command is BuildCommand)
+                if (command is BuildCommand or SiteOrder)
                     SyncConstructionNavigation();
                 else if (command is MoveCommand move)
                 {
@@ -181,13 +192,23 @@ public sealed partial class GameSimulation : IGameSimulation
                             : move.Units;
                         _combat?.CancelOrders(accepted);
                         _repairs?.Cancel(accepted);
+                        if (_logistics is not null)
+                            foreach (var actor in accepted)
+                            {
+                                _logistics.Override(actor, tick, events);
+                                _construction!.DetachBuilder(actor);
+                            }
                     }
                 }
                 else if (command is HoldPositionCommand hold)
                 {
                     _movement.Stop(hold.Units);
                     foreach (var id in hold.Units)
+                    {
                         _movement.CancelPendingMove(id);
+                        _logistics?.Override(id, tick, events);
+                        _construction?.DetachBuilder(id);
+                    }
                     _combat?.CancelOrders(hold.Units);
                     _repairs?.Cancel(hold.Units);
                 }
@@ -216,6 +237,11 @@ public sealed partial class GameSimulation : IGameSimulation
                 {
                     _combat?.CancelOrders([resolved.Result.Actor]);
                     _repairs?.Cancel([resolved.Result.Actor]);
+                    if (_logistics is not null)
+                    {
+                        _logistics.Override(resolved.Result.Actor, tick, events ??= []);
+                        _construction!.DetachBuilder(resolved.Result.Actor);
+                    }
                 }
                 (events ??= []).Add(resolved);
             });
@@ -230,20 +256,32 @@ public sealed partial class GameSimulation : IGameSimulation
             _combat.Resolve(tick, _movement.Positions, events, _movement);
             if (events.Any(item => item is EntityDestroyed))
                 SyncConstructionNavigation();
-            _research?.Advance(tick, events);
+            if (_power is not null)
+            {
+                _construction!.AssignBuilders(tick);
+                if (ResolveMatchResult() == MatchResult.Running)
+                    _construction.Advance(tick, events);
+                _power.Refresh(tick, events);
+                _logistics!.Advance(tick, events);
+            }
+
+            _research?.Advance(tick, events, _power);
             _repairs?.Resolve(tick, events);
 
-            if (_construction is { Sites.IsEmpty: false } && ResolveMatchResult() == MatchResult.Running)
+            if (_power is null && _construction is { Sites.IsEmpty: false } && ResolveMatchResult() == MatchResult.Running)
                 _construction.Advance(tick, events);
 
             if (_sectorControl is not null && _economy is not null && _production is not null)
             {
                 _sectorControl.Advance(tick, _movement.Positions, _combat.Health, events);
                 _economy.Accrue(_combat.Health, _sectorControl.Sectors);
-                _production.Advance(tick, events);
+                _production.Advance(tick, events, _power);
                 _economy.PublishChanges(tick, startingBalances, events);
                 foreach (var spawn in events.OfType<UnitSpawned>())
+                {
                     _units = _units.Add(spawn.Unit.Id, spawn.Unit);
+                    _logistics?.Register(spawn.Unit);
+                }
             }
         }
 

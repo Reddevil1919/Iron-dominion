@@ -1,0 +1,442 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Text.Json;
+using IronDominion.AI;
+using IronDominion.Application;
+using IronDominion.Domain;
+using IronDominion.Infrastructure.Content;
+using IronDominion.Infrastructure.Persistence;
+using IronDominion.Infrastructure.Scenarios;
+using IronDominion.Simulation;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace IronDominion.Integration.Tests;
+
+public sealed class EconomicProfileTests(ITestOutputHelper output)
+{
+    private static readonly PlayerId Blue = new(1);
+    private static readonly PlayerId Orange = new(2);
+    private static readonly ContentRegistry Content = ContentLoader.LoadEconomic();
+    private static readonly GameConfiguration Config = LegacyContentAdapter.ToGameConfiguration(Content,
+        MovementContentLoader.Load(Content), EconomicContentLoader.Load(Content));
+    private static readonly Sight Visibility = new();
+
+    [Fact]
+    public void AuthoredOpeningIsSymmetricAndStockCanBeReached()
+    {
+        var scenario = ScenarioLoader.LoadBuiltIn(Content).Get(ScenarioLoader.EconomicId);
+        var world = WorldFactory.Create(scenario, Content);
+        Assert.Equal(4, world.Units.Count());
+        Assert.Equal(2, world.Buildings.Count());
+        Assert.Equal(5, world.Sectors.Count());
+        Assert.Equal(5, world.Resources.Length);
+        Assert.All(world.Resources, node => Assert.Equal(5000, node.InitialStock));
+        Assert.Equal(2000, Make(world).World.Credits(Blue));
+        var left = world.Units.Single(unit => unit.Owner == Blue && unit.Kind == UnitKind.ConstructionBulldozer);
+        var right = world.Units.Single(unit => unit.Owner == Orange && unit.Kind == UnitKind.ConstructionBulldozer);
+        Assert.Equal(new SimVector(-left.Position.X, -left.Position.Z), right.Position);
+    }
+
+    [Fact]
+    public void FiniteStockConservesWithConcurrentTrucksAndAutomaticReassignment()
+    {
+        var world = LogisticsWorld(secondTruck: true);
+        var sim = Make(world);
+        sim.Schedule(new LogisticsOrder(Blue, 1, 1, new(1), "near"));
+        sim.Schedule(new LogisticsOrder(Blue, 1, 2, new(2), "near"));
+        var delivered = new List<int>();
+        for (var t = 0; t < 1500; t++)
+        {
+            delivered.AddRange(sim.Tick().OfType<ResourceTransaction>().Where(evt => evt.Operation == "delivery").Select(evt => evt.Amount));
+            AssertConservation(world, sim);
+        }
+
+        Assert.Equal(385, delivered.Sum());
+        Assert.All(delivered, amount => Assert.InRange(amount, 1, 100));
+        Assert.All(sim.Observe(Blue).Economy!.Stocks, stock => Assert.True(stock.Exhausted));
+        var observed = sim.Observe(Blue).Economy!;
+        Assert.Equal(2000 + 385 + observed.HeadquartersCredits + observed.SectorCredits, sim.World.Credits(Blue));
+        Assert.True(observed.Ledger.Deliveries >= 4);
+    }
+
+    [Theory]
+    [InlineData(LogisticsPhase.Idle)]
+    [InlineData(LogisticsPhase.ToSource)]
+    [InlineData(LogisticsPhase.Loading)]
+    [InlineData(LogisticsPhase.Reassigning)]
+    [InlineData(LogisticsPhase.ToDepot)]
+    [InlineData(LogisticsPhase.Unloading)]
+    [InlineData(LogisticsPhase.Blocked)]
+    public void CheckpointsReplayEveryLogisticsPhase(LogisticsPhase phase)
+    {
+        var world = LogisticsWorld();
+        var sim = Make(world);
+        if (phase != LogisticsPhase.Idle)
+            sim.Schedule(new LogisticsOrder(Blue, 1, 1, new(1), "near"));
+        var observed = sim.Observe(Blue).Economy!;
+        for (var t = 0; t < 1500 && observed.Trucks.Single().Phase != phase; t++)
+        {
+            sim.Tick();
+            observed = sim.Observe(Blue).Economy!;
+        }
+
+        Assert.Equal(phase, observed.Trucks.Single().Phase);
+        var path = Path.Combine(Path.GetTempPath(), $"iron-supply-{Guid.NewGuid():N}.json");
+        try
+        {
+            var slot = new MatchSaveFile(path, "economy", Config);
+            slot.Write(sim.Capture());
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            Assert.Equal(10, document.RootElement.GetProperty("schemaVersion").GetInt32());
+            var resumed = GameSimulation.Restore(world, Config, new Navigation(), Visibility, slot.Read<SimulationCheckpoint>());
+            for (var t = 0; t < 220; t++)
+                Assert.Equal(sim.Tick().ToArray(), resumed.Tick().ToArray());
+            Assert.Equal(sim.Observe(Blue).Economy!.Ledger, resumed.Observe(Blue).Economy!.Ledger);
+            AssertConservation(world, resumed);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TruckDestructionReleasesReservedStockOrLosesCargo(bool loaded)
+    {
+        var world = LogisticsWorld(threat: true);
+        var sim = Make(world);
+        sim.Schedule(new LogisticsOrder(Blue, 1, 1, new(1), "near"));
+        while (sim.Observe(Blue).Economy!.Trucks.Single().Phase != (loaded ? LogisticsPhase.ToDepot : LogisticsPhase.Loading)
+            && sim.World.Tick < 500)
+            sim.Tick();
+
+        var checkpoint = sim.Capture();
+        var truck = checkpoint.Logistics!.Trucks.Single();
+        Assert.Equal(loaded ? 100 : 0, truck.Cargo);
+        var position = checkpoint.Units.Single(unit => unit.Id.Value == 1).Position!.Value;
+        var attacked = checkpoint with { Units = checkpoint.Units.Select(unit => unit.Id.Value switch
+        {
+            1 => unit with { HitPoints = 1 },
+            3 => unit with { Position = new(position.X + 8, position.Z) },
+            _ => unit
+        }).ToImmutableArray() };
+        var match = GameSimulation.Restore(world, Config, new Navigation(), Visibility, attacked);
+        var events = match.Tick();
+        Assert.Contains(events.OfType<EntityDestroyed>(), death => death.Entity.Value == 1);
+        Assert.Empty(match.Observe(Blue).Economy!.Trucks);
+        Assert.Equal(loaded ? 100 : 0, match.Observe(Blue).Economy!.Ledger.Lost);
+        Assert.Equal(0, match.Observe(Blue).Economy!.Ledger.Delivered);
+        AssertConservation(world, match);
+    }
+
+    [Fact]
+    public void InvalidOwnershipAndCancellationPreserveConservation()
+    {
+        var world = LogisticsWorld(threat: true);
+        var sim = Make(world);
+        sim.Schedule(new LogisticsOrder(Orange, 1, 1, new(1), "near"));
+        sim.Schedule(new LogisticsOrder(Blue, 1, 1, new(1), Depot: new(8)));
+        Assert.Equal(new[] { "invalid_supply_center", "not_owner" }, sim.Tick().OfType<CommandProcessed>()
+            .Select(evt => evt.Result.RejectionCode));
+        sim.Schedule(new LogisticsOrder(Blue, 2, 2, new(1), "near"));
+        sim.Tick();
+        Assert.Equal(100, sim.Observe(Blue).Economy!.Stocks.Single(node => node.Id == "near").Reserved);
+        sim.Schedule(new MoveCommand(Blue, 3, 3, [new(1)], new(-20, 10)));
+        sim.Tick();
+        Assert.Equal(LogisticsPhase.Idle, sim.Observe(Blue).Economy!.Trucks.Single().Phase);
+        Assert.Equal(0, sim.Observe(Blue).Economy!.Stocks.Single(node => node.Id == "near").Reserved);
+        AssertConservation(world, sim);
+        sim.Schedule(new LogisticsOrder(Blue, 4, 4, new(1)));
+        sim.Tick();
+        Assert.NotNull(sim.Observe(Blue).Economy!.Trucks.Single().Assignment);
+    }
+
+    [Fact]
+    public void DestroyedDepotReassignsLoadedTruckToAnotherAlliedDepot()
+    {
+        var world = LogisticsWorld(threat: true);
+        var sim = Make(world);
+        sim.Schedule(new LogisticsOrder(Blue, 1, 1, new(1), "near", new(5)));
+        while (sim.Observe(Blue).Economy!.Trucks.Single().Phase != LogisticsPhase.ToDepot && sim.World.Tick < 500)
+            sim.Tick();
+        Assert.Equal(new EntityId(5), sim.Observe(Blue).Economy!.Trucks.Single().Depot);
+        var state = sim.Capture();
+        var attacked = state with
+        {
+            Buildings = state.Buildings.Select(building => building.Id.Value == 5 ? building with { HitPoints = 1 } : building).ToImmutableArray(),
+            Units = state.Units.Select(unit => unit.Id.Value == 3 ? unit with { Position = new(31, 0) } : unit).ToImmutableArray()
+        };
+        var resumed = GameSimulation.Restore(world, Config, new Navigation(), Visibility, attacked);
+        resumed.Schedule(new AttackCommand(Orange, state.Tick + 1, 1, [new(3)], new(5)));
+        Assert.Contains(resumed.Tick().OfType<EntityDestroyed>(), item => item.Entity.Value == 5);
+        Assert.Equal(100, resumed.Observe(Blue).Economy!.Trucks.Single().Cargo);
+        for (var t = 0; t < 600 && resumed.Observe(Blue).Economy!.Ledger.Delivered == 0; t++)
+            resumed.Tick();
+        Assert.Equal(100, resumed.Observe(Blue).Economy!.Ledger.Delivered);
+        AssertConservation(world, resumed);
+    }
+
+    [Fact]
+    public void BrownoutHalvesTrainingAndResearchAndBuilderRestoresPower()
+    {
+        var world = BaseWorld();
+        var sim = Make(world);
+        sim.Schedule(new TrainUnitCommand(Blue, 1, 1, new(6), UnitKind.InfantrySquad));
+        sim.Schedule(new ResearchWorkshopCommand(Blue, 1, 2, new(7)));
+        sim.Schedule(new TrainUnitCommand(Blue, 1, 3, new(4), UnitKind.ConstructionBulldozer));
+        Advance(sim, 41);
+        Assert.Equal(new PowerBalance(0, 40), sim.Observe(Blue).Economy!.Power);
+        Assert.Equal(140, sim.World.TrainingQueue(new(6))[0].RemainingTicks);
+        Assert.Equal(1, sim.World.TrainingQueue(new(6))[0].HalfProgress);
+        Assert.Equal(280, sim.World.WorkshopResearch(Blue)!.RemainingTicks);
+        Assert.Equal(199, sim.World.TrainingQueue(new(4))[0].RemainingTicks);
+        var path = Make(world);
+        path = GameSimulation.Restore(world, Config, new Navigation(), Visibility, sim.Capture());
+        path.Schedule(new BuildCommand(Blue, 42, 4, new(4), BuildingKind.PowerPlant, new(-36, 32)));
+        var normal = false;
+        var builderSpawned = false;
+        for (var i = 0; i < 560; i++)
+        {
+            var events = path.Tick();
+            builderSpawned |= events.OfType<UnitSpawned>().Any(spawn => spawn.Unit.Kind == UnitKind.ConstructionBulldozer);
+            normal |= events.OfType<PowerChanged>().Any(evt => evt.Player == Blue && !evt.Power.Deficit);
+        }
+        Assert.True(builderSpawned && normal);
+        Assert.Equal(new PowerBalance(100, 40), path.Observe(Blue).Economy!.Power);
+        Assert.Equal(0, path.World.WorkshopResearch(Blue)!.RemainingTicks);
+    }
+
+    [Fact]
+    public void DestroyedBuilderPausesConstructionAndReplacementResumesWithoutSecondCharge()
+    {
+        var world = BaseWorld(threat: true);
+        var match = Make(world);
+        var point = new SimVector(-36, 32);
+        match.Schedule(new BuildCommand(Blue, 1, 1, new(4), BuildingKind.PowerPlant, point));
+        match.Schedule(new BuildCommand(Blue, 1, 2, new(4), BuildingKind.Barracks, point));
+        Assert.Equal("building_location_occupied", match.Tick().OfType<CommandProcessed>().Last().Result.RejectionCode);
+        for (var i = 0; i < 220 && match.World.ConstructionSites.Single().RemainingTicks >= 290; i++)
+            match.Tick();
+        var saved = match.Capture();
+        var work = match.World.ConstructionSites.Single();
+        Assert.Equal(new EntityId(1), work.Builder);
+        Assert.InRange(work.RemainingTicks, 1, 289);
+        var position = saved.Units.Single(unit => unit.Id.Value == 1).Position!.Value;
+        var attacked = saved with { Units = saved.Units.Select(unit => unit.Id.Value switch
+        {
+            1 => unit with { HitPoints = 1 },
+            3 => unit with { Position = new(position.X + 8, position.Z) },
+            _ => unit
+        }).ToImmutableArray() };
+        var resumed = GameSimulation.Restore(world, Config, new Navigation(), Visibility, attacked);
+        resumed.Tick();
+        Assert.Null(resumed.World.ConstructionSites.Single().Builder);
+        Assert.Equal(work.RemainingTicks, resumed.World.ConstructionSites.Single().RemainingTicks);
+        var safe = resumed.Capture();
+        resumed = GameSimulation.Restore(world, Config, new Navigation(), Visibility, safe with
+        {
+            Units = safe.Units.Select(unit => unit.Id.Value == 3 ? unit with { Position = new(115, 100) } : unit).ToImmutableArray()
+        });
+        resumed.Schedule(new TrainUnitCommand(Blue, resumed.World.Tick + 1, 3, new(4), UnitKind.ConstructionBulldozer));
+        Advance(resumed, 760);
+        Assert.Empty(resumed.World.ConstructionSites);
+        Assert.Equal(100, resumed.Observe(Blue).Economy!.Power.Supply);
+        Assert.Equal(1500 + resumed.Observe(Blue).Economy!.HeadquartersCredits, resumed.World.Credits(Blue));
+    }
+
+    [Fact]
+    public void CancellingUnstartedSiteRefundsHalfAndInvalidPlacementIsFree()
+    {
+        var sim = Make(BaseWorld());
+        sim.Schedule(new BuildCommand(Blue, 1, 1, new(4), BuildingKind.PowerPlant, new(-300, 30)));
+        sim.Schedule(new BuildCommand(Blue, 1, 2, new(4), BuildingKind.PowerPlant, new(-36, 32)));
+        sim.Schedule(new SiteOrder(Blue, 1, 3, new(-36, 32), Cancel: true));
+        var orders = sim.Tick().OfType<CommandProcessed>().ToArray();
+        Assert.Equal("invalid_building_location", orders[0].Result.RejectionCode);
+        Assert.All(orders.Skip(1), order => Assert.True(order.Result.Accepted));
+        Assert.Empty(sim.World.ConstructionSites);
+        Assert.Equal(1850, sim.World.Credits(Blue));
+    }
+
+    [Fact]
+    public void FormationEconomyRunsWithoutHiddenEnemyAccess()
+    {
+        var scenario = ScenarioLoader.LoadBuiltIn(Content).Get(ScenarioLoader.EconomicId);
+        var world = WorldFactory.Create(scenario, Content);
+        var setup = new GameSession(world, Config, new Navigation(), new CloselyVisible());
+        var commander = new EnemyCommander(Config);
+        for (var t = 0; t < 2700; t++)
+        {
+            setup.AdvanceOneTick();
+            commander.Plan(setup.Observe(Orange), setup.Commands.ForPlayer(Orange));
+        }
+        var ai = setup.Observe(Orange);
+        Assert.Contains(ai.Buildings, building => building.Kind == BuildingKind.SupplyCenter);
+        Assert.Contains(ai.Buildings, building => building.Kind == BuildingKind.PowerPlant);
+        Assert.Contains(ai.Units, unit => unit.Kind == UnitKind.SupplyTruck);
+        Assert.True(ai.Economy!.Ledger.Delivered > 0);
+        Assert.True(ai.Units.Count(unit => unit.Kind == UnitKind.InfantrySquad || unit.Kind == UnitKind.Tank) >= 2);
+    }
+
+    [Fact]
+    public void RestoreRejectsCreatedCargoAndUnaffordableConstructionLeavesCreditsUntouched()
+    {
+        var world = LogisticsWorld();
+        var sim = Make(world);
+        var saved = sim.Capture();
+        var forged = saved with { Logistics = saved.Logistics! with
+            { Trucks = [saved.Logistics!.Trucks[0] with { Cargo = 100 }] } };
+        Assert.Throws<InvalidDataException>(() => GameSimulation.Restore(world, Config, new Navigation(), Visibility, forged));
+
+        var baseWorld = BaseWorld();
+        var match = Make(baseWorld);
+        var start = match.Capture();
+        match = GameSimulation.Restore(baseWorld, Config, new Navigation(), Visibility,
+            start with { Players = [start.Players[0] with { Credits = 299 }] });
+        match.Schedule(new BuildCommand(Blue, 1, 1, new(4), BuildingKind.PowerPlant, new(-36, 32)));
+        var denied = Assert.Single(match.Tick().OfType<CommandProcessed>());
+        Assert.Equal("insufficient_credits", denied.Result.RejectionCode);
+        Assert.Equal(299, match.World.Credits(Blue));
+        Assert.Empty(match.World.ConstructionSites);
+    }
+
+    [Fact]
+    public void CommanderRebuildsAfterLosingItsDepotAndBuilder()
+    {
+        var scenario = ScenarioLoader.LoadBuiltIn(Content).Get(ScenarioLoader.EconomicId);
+        var world = WorldFactory.Create(scenario, Content);
+        var nav = new Navigation();
+        var simulation = Make(world);
+        var original = simulation.Capture();
+        // Begin at an AI decision after a prior depot and builder were lost.
+        var deadBuilder = original.Units.Select(unit => unit.Owner == Orange && unit.Kind == UnitKind.ConstructionBulldozer
+            ? unit with { HitPoints = 0, Position = null } : unit).ToImmutableArray();
+        var broken = original with
+        {
+            Tick = 40, Units = deadBuilder,
+            Buildings = original.Buildings.Add(new BuildingCheckpoint(new(18), 0, [],
+                new BuildingPlacement(Orange, BuildingKind.SupplyCenter, new(94, -76), 0)))
+        };
+        var checkpoint = new SessionCheckpoint(broken, [], false);
+        var aiSession = GameSession.Restore(world, Config, nav, new CloselyVisible(), checkpoint);
+        var commander = new EnemyCommander(Config);
+        var commands = aiSession.Commands.ForPlayer(Orange);
+        commander.Plan(aiSession.Observe(Orange), commands);
+        var replacementOrder = Assert.Single(aiSession.AdvanceOneTick().OfType<CommandProcessed>(), order => order.Command is TrainUnitCommand);
+        Assert.Equal(UnitKind.ConstructionBulldozer, Assert.IsType<TrainUnitCommand>(replacementOrder.Command).Kind);
+        for (var i = 0; i < 1600; i++)
+        {
+            aiSession.AdvanceOneTick();
+            commander.Plan(aiSession.Observe(Orange), commands);
+        }
+        Assert.Contains(aiSession.Observe(Orange).Buildings, building => building.Kind == BuildingKind.SupplyCenter);
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(20)]
+    [InlineData(50)]
+    public void LogisticsWorkload(int count)
+    {
+        if (Environment.GetEnvironmentVariable("IRON_LOGISTICS_BENCH") != "1" && count != 10)
+            return;
+        var actors = new List<WorldEntity>();
+        var resources = new List<ResourceNodeDefinition>();
+        var depots = Math.Max(2, count / 5);
+        for (var i = 0; i < depots; i++)
+        {
+            var z = -100 + i * 20;
+            actors.Add(new Building(new(100 + i), Blue, new(20, z), BuildingKind.SupplyCenter, 900, new(20, z + 10)));
+            resources.Add(new($"cache{i:D2}", new(-31, z), 5000, 5));
+        }
+        for (var i = 0; i < count; i++)
+            actors.Add(Actor(i + 1, Blue, UnitKind.SupplyTruck, -48 - i % 5 * 4, -100 + i / 5 * 20 + 5));
+        if (count == 50)
+        {
+            actors.Add(new Building(new(201), Blue, new(85, 40), BuildingKind.PowerPlant, 800));
+            actors.Add(new Building(new(202), Blue, new(85, 55), BuildingKind.Barracks, 700, new(97, 55)));
+            actors.AddRange(Enumerable.Range(0, 6).Select(i => Actor(220 + i, Blue, UnitKind.InfantrySquad, 50, 35 + i * 4)));
+        }
+        var world = World(actors, resources);
+        var match = Make(world);
+        for (var i = 0; i < count; i++)
+            match.Schedule(new LogisticsOrder(Blue, 1, 1 + i, new(1 + i), $"cache{i / 5:D2}"));
+        if (count == 50)
+        {
+            match.Schedule(new TrainUnitCommand(Blue, 1, 65, new(202), UnitKind.InfantrySquad));
+            match.Schedule(new MoveCommand(Blue, 20, 66, Enumerable.Range(220, 6).Select(id => new EntityId(id)).ToArray(), new(90, 80)));
+        }
+        var samples = new double[1200];
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var timer = Stopwatch.GetTimestamp();
+            match.Tick();
+            samples[i] = Stopwatch.GetElapsedTime(timer).TotalMilliseconds;
+        }
+        Array.Sort(samples);
+        var ledger = match.Observe(Blue).Economy!.Ledger;
+        var movement = match.MovementMetrics;
+        output.WriteLine($"{count} trucks · p50/p95/p99 {samples[599]:F3}/{samples[1139]:F3}/{samples[1187]:F3} ms · "
+            + $"transactions {ledger.Transactions} · deliveries {ledger.Deliveries} · cycle {ledger.CycleTicks / Math.Max(1d, ledger.Deliveries) / 20:F2} s · "
+            + $"idle {ledger.IdleTicks} ticks · failures {ledger.Failed} · paths {movement.Paths} · replans {movement.Replans} · "
+            + $"congestion {movement.Congestion} · credits {ledger.Delivered} · working set {Environment.WorkingSet / 1048576d:F1} MiB");
+        Assert.True(ledger.Deliveries >= depots);
+        AssertConservation(world, match);
+    }
+
+    private static WorldEntities LogisticsWorld(bool secondTruck = false, bool threat = false)
+    {
+        var actors = new List<WorldEntity> { Actor(1, Blue, UnitKind.SupplyTruck, -22, 0),
+            new Building(new(4), Blue, new(-80, 45), BuildingKind.Headquarters, 1500, new(-80, 58)),
+            new Building(new(5), Blue, new(23, 0), BuildingKind.SupplyCenter, 900, new(23, 11)) };
+        if (secondTruck)
+            actors.Add(Actor(2, Blue, UnitKind.SupplyTruck, -22, 6));
+        if (threat)
+        {
+            actors.Add(Actor(3, Orange, UnitKind.Tank, 115, 100));
+            actors.Add(new Building(new(6), Blue, new(28, -35), BuildingKind.SupplyCenter, 900, new(28, -24)));
+            actors.Add(new Building(new(8), Orange, new(110, 80), BuildingKind.SupplyCenter, 900, new(110, 92)));
+        }
+        return World(actors, [new("near", new(-10, 0), 150, 5), new("far", new(-10, -20), 235, 5)]);
+    }
+
+    private static WorldEntities BaseWorld(bool threat = false)
+    {
+        var actors = new List<WorldEntity> { Actor(1, Blue, UnitKind.ConstructionBulldozer, -52, 31),
+            new Building(new(4), Blue, new(-67, 16), BuildingKind.Headquarters, 1500, new(-67, 29)),
+            new Building(new(6), Blue, new(-68, -20), BuildingKind.Barracks, 700, new(-68, -9)),
+            new Building(new(7), Blue, new(-25, -30), BuildingKind.ResearchCenter, 750) };
+        if (threat)
+            actors.Add(Actor(3, Orange, UnitKind.Tank, 115, 100));
+        return World(actors, []);
+    }
+
+    private static Unit Actor(int id, PlayerId owner, UnitKind kind, float x, float z) =>
+        new(new(id), owner, new(x, z), kind, Config.Units.Single(unit => unit.Kind == kind).MaxHp);
+    private static WorldEntities World(IEnumerable<WorldEntity> actors, IEnumerable<ResourceNodeDefinition> resources) =>
+        new(actors, construction: new(new(new(-125, -125), new(125, 125)),
+            ImmutableDictionary<PlayerId, ConstructionBounds>.Empty.Add(Blue, new(new(-123, -123), new(123, 123))), []),
+            resources: resources);
+    private static GameSimulation Make(WorldEntities world) => new(world, Config, new Navigation(), Visibility);
+    private static void Advance(GameSimulation sim, int ticks) { for (var t = 0; t < ticks; t++) sim.Tick(); }
+    private static void AssertConservation(WorldEntities world, GameSimulation sim)
+    {
+        var state = sim.Capture().Logistics!;
+        Assert.Equal(world.Resources.Sum(node => (long)node.InitialStock), state.Nodes.Sum(node => (long)node.Available + node.Reserved)
+            + state.Trucks.Sum(truck => (long)truck.Cargo) + state.Ledgers.Sum(ledger => ledger.Delivered + ledger.Lost));
+    }
+
+    private sealed class Navigation : INavigationService
+    {
+        public IReadOnlyList<SimVector> FindPath(SimVector start, SimVector destination, int mask) => [destination];
+    }
+    private sealed class Sight : ILineOfSightService
+    {
+        public bool HasLineOfSight(SimVector origin, SimVector target, EntityId targetId) => true;
+    }
+    private sealed class CloselyVisible : ILineOfSightService
+    {
+        public bool HasLineOfSight(SimVector origin, SimVector target, EntityId targetId) =>
+            MathF.Abs(origin.X - target.X) < 35 && MathF.Abs(origin.Z - target.Z) < 35;
+    }
+}

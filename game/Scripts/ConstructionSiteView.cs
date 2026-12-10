@@ -9,6 +9,7 @@ internal sealed class ConstructionSiteView
     private readonly MeshInstance3D _frame;
     private readonly MeshInstance3D _cladding;
     private readonly Label3D _progress;
+    private bool _waiting;
     private long _displayedPercent = -1;
 
     public Node3D Root { get; } = new() { Name = "ConstructionSite" };
@@ -31,16 +32,17 @@ internal sealed class ConstructionSiteView
         Root.AddChild(_progress);
     }
 
-    public void Update(int remainingTicks)
+    public void Update(int remainingTicks, bool waiting = false)
     {
         var percent = (_duration - remainingTicks) * 100L / _duration;
-        if (percent == _displayedPercent)
+        if (percent == _displayedPercent && waiting == _waiting)
             return;
 
+        _waiting = waiting;
         _displayedPercent = percent;
         _frame.Visible = percent >= 35;
         _cladding.Visible = percent >= 75;
         var stage = _cladding.Visible ? "Finishing" : _frame.Visible ? "Structure" : "Foundations";
-        _progress.Text = $"{stage} · {percent}%";
+        _progress.Text = waiting ? $"Awaiting builder · {percent}%" : $"{stage} · {percent}%";
     }
 }

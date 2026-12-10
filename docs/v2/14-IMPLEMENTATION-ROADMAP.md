@@ -30,3 +30,10 @@ Two-week sprint planning units, not a delivery guarantee. Re-estimate at gates; 
 V2-001 QA: clean checkout, record SHA, pinned SDK/Godot versions, dotnet restore/build/test Release, validate-godot.sh; attach logs and mark unavailable checks. V2-002 performance: Windows GPU Release, 1080p, same scenario at 50/100/200/400 actors, warmup, three runs, FPS/p95/p99/tick/memory and GPU/driver; baseline not target claim. V2-003 designer/architect: reconcile aircraft/research, V2 scope, legacy fixture and ADRs; reviewed diff. V2-004 audio: reproduce warnings with save/load and repeated match exit; fix only if reproducible, add regression; otherwise document.
 ## Gate criteria
 G1: enjoyable complete match, no blockers, eight+ roles, active supply, minimap, navigation and AI; playtest feedback. Alpha: asymmetric factions, balanced counters and profiles. Beta solo: six maps, tutorial, campaign, licensed assets. RC: 100 automated matches without crash, target 60 FPS at 200 actors on specified GPU and stable 20Hz at 400, no critical defect. Targets require measured evidence. If missed, reduce scope rather than waive gate.
+
+## Traffic follow-up
+
+Validate a shared directional clearance policy for opposing truck queues
+in narrow passages. Use the Sprint 5 2.5 m opposing-flow fixture and
+logistics docks at both ends. Require both groups to complete without
+cargo loss or starvation, and verify restoration while queued.

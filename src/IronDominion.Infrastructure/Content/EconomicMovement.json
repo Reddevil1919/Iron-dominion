@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "pathBudget": 24,
+  "units": {
+    "rifle": {
+      "radius": 0.85,
+      "role": "line"
+    },
+    "engineer": {
+      "radius": 0.85,
+      "role": "support"
+    },
+    "at_squad": {
+      "radius": 0.9,
+      "role": "line"
+    },
+    "tank": {
+      "radius": 3.3,
+      "role": "vanguard"
+    },
+    "aa_vehicle": {
+      "radius": 2.5,
+      "role": "support"
+    },
+    "recon_heli": {
+      "radius": 2.3,
+      "role": "line"
+    },
+    "supply_truck": {
+      "radius": 1.5,
+      "role": "support"
+    },
+    "builder": {
+      "radius": 1.6,
+      "role": "support"
+    }
+  },
+  "formations": {
+    "line": 1.0,
+    "column": 1.0,
+    "wedge": 1.0,
+    "box": 1.0,
+    "spread": 3.0
+  }
+}

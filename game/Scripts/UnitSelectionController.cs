@@ -14,6 +14,7 @@ public partial class UnitSelectionController : Control
     private UnitSelection? _selection;
     private CombatProfile? _combat;
     private bool _formations;
+    private Func<GodotObject, IReadOnlyList<EntityId>, bool>? _economicOrder;
     private IReadOnlyList<UnitView> _units = [];
     private StaticBody3D _ground = null!;
     private RtsCamera _camera = null!;
@@ -43,11 +44,12 @@ public partial class UnitSelectionController : Control
         StaticBody3D ground, RtsCamera camera, Action<IReadOnlyList<EntityId>, SimVector, bool> move,
         Action<IReadOnlyList<EntityId>> hold,
         Func<GodotObject, EntityId?> hostile, Action<IReadOnlyList<EntityId>, EntityId> attack,
-        Action<IReadOnlyList<EntityId>, EntityId> repair, Action<string> reject, Func<GodotObject?, bool> selectBuilding, CombatProfile? combat, bool formations = false)
+        Action<IReadOnlyList<EntityId>, EntityId> repair, Action<string> reject, Func<GodotObject?, bool> selectBuilding, CombatProfile? combat, bool formations = false, Func<GodotObject, IReadOnlyList<EntityId>, bool>? economicOrder = null)
     {
         _selection = selection;
         _combat = combat;
         _formations = formations;
+        _economicOrder = economicOrder;
         _units = units;
         _ground = ground;
         _camera = camera;
@@ -388,6 +390,9 @@ public partial class UnitSelectionController : Control
             _reject("outside_battlefield");
             return;
         }
+
+        if (!attackMove && _economicOrder?.Invoke(actor, selection.Selected) == true)
+            return;
 
         if (!attackMove && _hostile(actor) is { } targetId)
         {

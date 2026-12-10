@@ -28,4 +28,6 @@ public sealed record WorkshopRules
     public int RepairBonusPerPulse { get; }
 }
 
-public sealed record WorkshopResearchState(PlayerId Player, EntityId? Center, int RemainingTicks);
+public sealed record WorkshopResearchState(PlayerId Player, EntityId? Center, int RemainingTicks,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    int HalfProgress = 0);

@@ -50,6 +50,16 @@ internal sealed partial class DepotBuildingArt
                 Airport(model, team, LocalProductionExit(kind, plan)!.Value.X / plan.Width);
                 break;
             case BuildingKind.ResearchCenter: Research(model, team); break;
+            case BuildingKind.SupplyCenter:
+                model.Box(0, 1.3f, -0.15f, 0.9f, 2.6f, 0.61f, team);
+                model.Box(0, 2.7f, -0.15f, 0.96f, 0.25f, 0.67f, Footing);
+                model.Box(0, 0.4f, 0.3f, 0.77f, 0.8f, 0.27f, Footing);
+                break;
+            case BuildingKind.PowerPlant:
+                model.Box(0, 1.4f, 0, 0.88f, 2.8f, 0.86f, Footing);
+                model.Box(-0.24f, 2.6f, -0.18f, 0.2f, 5.2f, 0.24f, team);
+                model.Box(0.24f, 2.6f, -0.18f, 0.2f, 5.2f, 0.24f, team);
+                break;
         }
         if (relay)
             AddRelay(model);

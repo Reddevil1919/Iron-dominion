@@ -203,6 +203,19 @@ internal sealed partial class UnitCombat(
     private IEnumerable<Unit> LivingUnits(PlayerId player) =>
         _units.Where(unit => unit.Owner == player && Alive(unit.Id));
 
+    public bool SeesResource(PlayerId player, SimVector point, IReadOnlyDictionary<EntityId, SimVector> positions, long tick)
+    {
+        foreach (var unit in LivingUnits(player))
+        {
+            var origin = positions[unit.Id];
+            var range = _definitions[unit.Kind].VisionRangeMeters ?? 42f;
+            if (DistanceSquared(origin, point) <= range * range
+                && sight.HasElevatedLineOfSight(origin, point, default, unit.AltitudeAt(tick), 0, range))
+                return true;
+        }
+        return false;
+    }
+
     private bool CanSeeTarget(PlayerId player, WorldEntity target, IReadOnlyDictionary<EntityId, SimVector> positions, long tick) =>
         LivingUnits(player).Any(unit => CanSee(unit, target, positions, tick));
 

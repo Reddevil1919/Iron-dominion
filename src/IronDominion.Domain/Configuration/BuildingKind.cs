@@ -6,5 +6,7 @@ public enum BuildingKind
     Barracks,
     TankFactory,
     Airport,
-    ResearchCenter
+    ResearchCenter,
+    SupplyCenter,
+    PowerPlant
 }

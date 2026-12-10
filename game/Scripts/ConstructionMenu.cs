@@ -246,6 +246,8 @@ internal partial class ConstructionMenu : Node
         BuildingKind.Barracks => "Barracks",
         BuildingKind.TankFactory => "Tank factory",
         BuildingKind.Airport => "Airport",
+        BuildingKind.SupplyCenter => "Supply center",
+        BuildingKind.PowerPlant => "Power plant",
         _ => "Research center"
     };
 

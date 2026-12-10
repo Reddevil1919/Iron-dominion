@@ -23,7 +23,9 @@ ai_loop_data=$(mktemp -d)
 desert_data=$(mktemp -d)
 advanced_data=$(mktemp -d)
 formation_data=$(mktemp -d)
-trap 'rm -f "$log"; rm -rf "$save_test_data" "$audio_test_data" "$repair_test_data" "$construction_test_data" "$legacy_production_data" "$flight_data" "$workshop_data" "$building_art_data" "$factory_dispatch_data" "$ai_loop_data" "$desert_data" "$advanced_data" "$formation_data"' EXIT
+economy_data=$(mktemp -d)
+economy_ai_data=$(mktemp -d)
+trap 'rm -f "$log"; rm -rf "$save_test_data" "$audio_test_data" "$repair_test_data" "$construction_test_data" "$legacy_production_data" "$flight_data" "$workshop_data" "$building_art_data" "$factory_dispatch_data" "$ai_loop_data" "$desert_data" "$advanced_data" "$formation_data" "$economy_data" "$economy_ai_data"' EXIT
 
 run_godot() {
     "$godot" --headless --path "$repo_root/game" "$@" 2>&1 | tee "$log"
@@ -92,3 +94,7 @@ XDG_DATA_HOME="$desert_data" run_smoke_test desert_outpost_smoke.gd 'Desert Outp
 XDG_DATA_HOME="$advanced_data" run_smoke_test advanced_combat_smoke.gd 'Advanced combat smoke checks passed.' 9000 passive --advanced-combat
 
 XDG_DATA_HOME="$formation_data" run_smoke_test formation_movement_smoke.gd 'Formation movement smoke checks passed.' 16000 passive --advanced-combat
+
+
+XDG_DATA_HOME="$economy_data" run_smoke_test economic_profile_smoke.gd 'Economic profile smoke checks passed.' 20000 passive --profile economy
+XDG_DATA_HOME="$economy_ai_data" run_smoke_test economic_ai_smoke.gd 'Economic AI smoke checks passed.' 11000 active --profile economy

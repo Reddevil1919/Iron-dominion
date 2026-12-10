@@ -48,7 +48,7 @@ public sealed record BuildingPlacement(PlayerId Owner, BuildingKind Kind, SimVec
                 _ => new SimVector(position.X, position.Z + padOffset)
             };
         }
-        if (Kind is not (BuildingKind.Barracks or BuildingKind.TankFactory))
+        if (Kind is not (BuildingKind.Barracks or BuildingKind.TankFactory or BuildingKind.SupplyCenter))
             return null;
         var distance = plan.Depth / 2f + 5f;
         return QuarterTurns switch
@@ -61,4 +61,8 @@ public sealed record BuildingPlacement(PlayerId Owner, BuildingKind Kind, SimVec
     }
 }
 
-public sealed record ConstructionSite(BuildingPlacement Placement, int RemainingTicks);
+public sealed record ConstructionSite(BuildingPlacement Placement, int RemainingTicks,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    EntityId? Builder = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    SimVector? WorkPosition = null);

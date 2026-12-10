@@ -180,3 +180,25 @@ outcomes. The authoritative simulation owns positions and formation state.
 
 See the [movement authoring guide](v2/19-MOVEMENT-AUTHORING.md) for controls
 and the tested corridor limits.
+
+## ADR-011 Economic profile and physical supply accounting
+
+Select Desert Supply through the explicit economy profile. It extends
+the advanced content and movement configuration while retaining the
+historical profiles and saves. Format 10 binds scenario, combat,
+movement and economic fingerprints and carries the resource ledger,
+truck phase and cargo, survey memory, construction assignment, and
+fractional production/research state. Power and spatial caches derive
+from the restored world.
+
+Each tick processes validated commands and movement, then combat.
+Builder assignment and on-site work follow combat. Power is recomputed
+from living completed buildings before production and research advance.
+Logistics releases dead actors' reservations and may deposit cargo only
+through PlayerEconomy. The existing victory and order sequence rules
+still apply. The AI uses the same commands, surveyed resources, and
+observations as the player. Its economic decisions derive from the saved
+world and queues.
+
+See the [economy authoring guide](v2/20-ECONOMY-AUTHORING.md) for recovery
+and accounting rules.

@@ -39,6 +39,56 @@ public sealed partial class EnemyCommander
         return false;
     }
 
+    private bool PlanEconomy(PlayerObservation world, PlayerCommands commands, FriendlyBuilding? headquarters)
+    {
+        if (world.Economy is not { } economy || headquarters is null || world.ConstructionZone is not { } zone)
+            return false;
+
+        foreach (var truck in economy.Trucks.Where(truck => truck.Assignment is null))
+            commands.Collect(truck.Truck);
+
+        if (!world.Units.Any(unit => unit.Kind == UnitKind.ConstructionBulldozer))
+        {
+            if (!headquarters.IsTraining && world.Credits >= _definitions[UnitKind.ConstructionBulldozer].Cost)
+                commands.Train(headquarters.Id, UnitKind.ConstructionBulldozer);
+            return true;
+        }
+
+        var depot = world.Buildings.FirstOrDefault(building => building.Kind == BuildingKind.SupplyCenter);
+        if (depot is null && TryBuild(BuildingKind.SupplyCenter))
+            return true;
+        if ((economy.Power.Deficit || !world.Buildings.Any(building => building.Kind == BuildingKind.PowerPlant))
+            && TryBuild(BuildingKind.PowerPlant))
+            return true;
+
+        if (depot is { IsTraining: false } && economy.Trucks.Length < 1
+            && economy.ResourcesRemaining > 0 && world.Credits >= _definitions[UnitKind.SupplyTruck].Cost)
+        {
+            commands.Train(depot.Id, UnitKind.SupplyTruck);
+            return true;
+        }
+        // A newly trained builder may have no work while sitting on the HQ exit.
+        if (headquarters.Exit is { } exit && headquarters.IsTraining)
+            ClearProductionExits(world, commands, [headquarters]);
+        return false;
+
+        bool TryBuild(BuildingKind kind)
+        {
+            if (world.PendingConstruction.Contains(kind))
+                return false;
+            if (world.Credits < _producerDefinitions[kind].Cost)
+                return true;
+            foreach (var point in BuildPositions(zone).OrderBy(point => DistanceSquared(point, headquarters.Position)))
+            for (var turns = 0; turns < 4; turns++)
+                if (commands.CanBuild(headquarters.Id, kind, point, turns))
+                {
+                    commands.Build(headquarters.Id, kind, point, turns);
+                    return true;
+                }
+            return false;
+        }
+    }
+
     private static IEnumerable<SimVector> BuildPositions(ConstructionBounds zone)
     {
         for (var x = zone.Minimum.X + BuildSearchStep; x < zone.Maximum.X; x += BuildSearchStep)
@@ -53,6 +103,8 @@ public sealed partial class EnemyCommander
         var destinations = new List<SimVector>();
         foreach (var unit in world.Units.Where(unit => !unit.Kind.IsAirborne()))
         {
+            if (world.Economy is not null && unit.Kind is UnitKind.SupplyTruck or UnitKind.ConstructionBulldozer && unit.IsMoving)
+                continue;
             var nearby = exits.Where(exit => ProductionRules.IsInsideExit(exit, unit.Position)).ToArray();
             if (nearby.Length == 0)
                 continue;

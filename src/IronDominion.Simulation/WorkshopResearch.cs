@@ -40,7 +40,7 @@ internal sealed class WorkshopResearch(WorldEntities world, UnitCombat combat, P
         return new(true, null);
     }
 
-    public void Advance(long tick, List<IGameEvent> events)
+    public void Advance(long tick, List<IGameEvent> events, PowerSystem? power = null)
     {
         if (States.IsEmpty)
             return;
@@ -54,9 +54,11 @@ internal sealed class WorkshopResearch(WorldEntities world, UnitCombat combat, P
                 continue;
             }
 
-            var remaining = state.RemainingTicks - 1;
+            var progress = state.HalfProgress + (power?.Work(state.Player) ?? 2);
+            var remaining = state.RemainingTicks - progress / 2;
             States = States.SetItem(state.Player,
-                state with { RemainingTicks = remaining, Center = remaining == 0 ? null : state.Center });
+                state with { RemainingTicks = remaining, Center = remaining == 0 ? null : state.Center,
+                    HalfProgress = remaining == 0 ? 0 : progress % 2 });
         }
     }
 
@@ -71,7 +73,8 @@ internal sealed class WorkshopResearch(WorldEntities world, UnitCombat combat, P
         foreach (var state in saved)
         {
             if (state is null || !economy.Credits.ContainsKey(state.Player)
-                || state.RemainingTicks < 0 || state.RemainingTicks > rules.DurationTicks
+                || state.RemainingTicks < 0 || state.RemainingTicks > rules.DurationTicks || state.HalfProgress is < 0 or > 1
+                || state.RemainingTicks == 0 && state.HalfProgress != 0
                 || (state.Center is { } id && (state.RemainingTicks == 0
                     || world.Find(id) is not Building { Kind: BuildingKind.ResearchCenter } center
                     || center.Owner != state.Player || combat.Health[id] == 0))

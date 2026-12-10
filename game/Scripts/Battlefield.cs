@@ -48,15 +48,26 @@ public partial class Battlefield : Node3D
         try
         {
             var args = OS.GetCmdlineUserArgs();
-            var advanced = args.Contains("--advanced-combat");
-            var content = advanced ? ContentLoader.LoadAdvanced() : ContentLoader.LoadDefault();
+            var profileIndex = Array.IndexOf(args, "--profile");
+            var profile = profileIndex < 0 ? (args.Contains("--advanced-combat") ? "combat" : "legacy")
+                : profileIndex + 1 < args.Length ? args[profileIndex + 1] : "";
+            if (profile is not ("legacy" or "combat" or "economy"))
+                throw new InvalidDataException("Expected --profile legacy, combat, or economy.");
+            var advanced = profile != "legacy";
+            var economic = profile == "economy";
+            var content = economic ? ContentLoader.LoadEconomic() : advanced ? ContentLoader.LoadAdvanced() : ContentLoader.LoadDefault();
             var benchmark = BenchmarkOptions.Parse(args);
+            if (economic && benchmark is not null)
+                throw new InvalidDataException("Use the dedicated logistics workloads to benchmark the economic profile.");
             var formations = advanced && benchmark is null ? MovementContentLoader.Load(content) : null;
-            var configuration = LegacyContentAdapter.ToGameConfiguration(content, formations);
+            var configuration = LegacyContentAdapter.ToGameConfiguration(content, formations,
+                economic ? EconomicContentLoader.Load(content) : null);
             Engine.PhysicsTicksPerSecond = configuration.TickRate;
             var selectedScenario = advanced && !args.Contains("--scenario") && !args.Contains("--benchmark")
-                ? ScenarioLoader.DesertId : SelectScenario(args);
+                ? economic ? ScenarioLoader.EconomicId : ScenarioLoader.DesertId : SelectScenario(args);
             var scenario = ScenarioLoader.LoadBuiltIn(content).Get(selectedScenario);
+            if (economic != (scenario.Id == ScenarioLoader.EconomicId))
+                throw new InvalidDataException("Desert Supply requires the economy profile and is its only supported map.");
             if (benchmark is not null && scenario.Id != ScenarioLoader.DepotId)
                 throw new InvalidDataException("The benchmark profiles run on Logistics Depot.");
             if (advanced && benchmark is { V2: false })
@@ -76,6 +87,7 @@ public partial class Battlefield : Node3D
     private void SetUpUnits(GameConfiguration configuration, ContentRegistry content, ScenarioDefinition scenario,
         BenchmarkOptions? benchmark)
     {
+        var economic = configuration.Economic is not null;
         var isDepot = scenario.Id == ScenarioLoader.DepotId;
         var advanced = configuration.Combat is not null;
         var benchmarkUnits = benchmark is null ? null : BattlefieldBenchmark.CreateRoster(benchmark, LocalPlayer, Opponent, advanced);
@@ -146,7 +158,7 @@ public partial class Battlefield : Node3D
         menu.Initialize(session, LocalPlayer);
         if (benchmark is null)
         {
-            var slot = advanced ? $"user://match-{scenario.Id}-advanced.json" : isDepot ? "user://match-save.json" : $"user://match-{scenario.Id}.json";
+            var slot = economic ? "user://match-desert_supply-economy.json" : advanced ? $"user://match-{scenario.Id}-advanced.json" : isDepot ? "user://match-save.json" : $"user://match-{scenario.Id}.json";
             var save = new MatchSaveFile(ProjectSettings.GlobalizePath(slot), isDepot ? "battlefield-1" : scenario.Id,
                 configuration, new ScenarioSaveIdentity(scenario.Version, scenario.Fingerprint), allowLegacyScenario: isDepot && scenario.Version == 1);
             menu.EnablePersistence(() => SaveMatch(save, fog),
@@ -194,19 +206,26 @@ public partial class Battlefield : Node3D
             reason => feedback.Reject(reason, _session!.World.Tick),
             actor =>
             {
+                if (economic && SelectEconomicActor(actor))
+                {
+                    _productionPanel?.Select(null, _session!.World);
+                    return true;
+                }
                 var building = actor is StaticBody3D body
                     ? _session!.LivingFriendlyBuilding(LocalPlayer, _buildings.FirstOrDefault(entry => entry.Value == body).Key)
                     : null;
                 _productionPanel?.Select(building, _session!.World);
                 return building is not null;
-            }, configuration.Combat, configuration.Formations is not null);
+            }, configuration.Combat, configuration.Formations is not null, economic ? OrderEconomicTarget : null);
         if (advanced)
         {
             var modeLabel = HudStyle.Label("CombatProfile", 12, HudStyle.Amber);
-            modeLabel.Text = "ADVANCED COMBAT";
+            modeLabel.Text = economic ? "DESERT SUPPLY" : "ADVANCED COMBAT";
             modeLabel.Position = new Vector2(24, 16);
             canvas.AddChild(modeLabel);
         }
+        if (economic)
+            SetUpEconomy(canvas, scenario, selection);
         _productionPanel = new ProductionPanel(canvas, LocalPlayer, configuration,
             (producer, kind) => _session!.Commands.ScheduleTraining(LocalPlayer, producer, kind),
             center => _session!.Commands.ScheduleWorkshopResearch(LocalPlayer, center));
@@ -262,6 +281,7 @@ public partial class Battlefield : Node3D
         var observation = session.Observe(LocalPlayer);
         fog.Update(observation);
         var visibleActors = fog.VisibleActors;
+        UpdateEconomy(observation, fog);
         var destroyed = false;
         foreach (var gameEvent in events)
         {
@@ -290,6 +310,10 @@ public partial class Battlefield : Node3D
                 else if (resolved.Player == LocalPlayer)
                     _feedback?.Reject(resolved.Result.Reason, resolved.Tick);
             }
+            if (gameEvent is PowerChanged power && power.Player == LocalPlayer)
+                _feedback?.ShowNotice(power.Power.Deficit ? "Low power · training and research at half speed" : "Power restored", power.Tick);
+            if (gameEvent is ResourceTransaction transaction)
+                PresentResourceTransaction(transaction, visibleActors);
             if (gameEvent is WorkshopResearchInterrupted interrupted && interrupted.Player == LocalPlayer)
                 _feedback?.ShowNotice("Research paused. Select another research center to resume for free.", interrupted.Tick);
             if (gameEvent is ShotFired shot

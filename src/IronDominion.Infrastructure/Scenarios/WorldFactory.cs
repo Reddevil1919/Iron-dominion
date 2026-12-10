@@ -34,7 +34,8 @@ public static class WorldFactory
                     captureDiameter, captureDiameter).ToSimulation())).ToImmutableArray();
         var layout = new ConstructionLayout(scenario.Bounds.ToSimulation(), zones, exclusions, scenario.Navigation.Clearance);
         return new WorldEntities(units.Cast<WorldEntity>().Concat(buildings).Concat(sectors), cover, layout,
-            scenario.Navigation.SpatialCellSize);
+            scenario.Navigation.SpatialCellSize, scenario.ResourceNodes.Select(resource =>
+                new ResourceNodeDefinition(resource.Id, resource.Position.ToSimulation(), resource.Stock, resource.InteractionRadius ?? 5)));
     }
 
     private static UnitKind UnitKindOf(string id) => LegacyContentAdapter.TryUnitKind(id, out var kind)

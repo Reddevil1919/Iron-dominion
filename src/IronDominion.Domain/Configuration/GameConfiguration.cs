@@ -22,7 +22,7 @@ public sealed class GameConfiguration
         SuppressionRules? suppression = null,
         WorkshopRules? workshop = null,
         CombatProfile? combat = null,
-        FormationRules? formations = null)
+        FormationRules? formations = null, EconomicRules? economic = null)
     {
         if (schemaVersion != CurrentSchemaVersion)
             throw new ArgumentOutOfRangeException(nameof(schemaVersion), schemaVersion, "Unsupported configuration version.");
@@ -57,6 +57,10 @@ public sealed class GameConfiguration
             || units.Any(unit => !formations.Units.ContainsKey(unit.Kind))))
             throw new ArgumentException("Formation rules require an advanced combat configuration with complete movement profiles.", nameof(formations));
         Formations = formations;
+        if (economic is not null && (formations is null || economic.CargoCapacity <= 0
+            || economic.LoadingTicks <= 0 || economic.UnloadingTicks <= 0))
+            throw new ArgumentException("Economic rules require formation movement and positive logistics quantities.", nameof(economic));
+        Economic = economic;
     }
 
     public int SchemaVersion { get; }
@@ -80,6 +84,19 @@ public sealed class GameConfiguration
 
     [JsonIgnore]
     public FormationRules? Formations { get; }
+
+    [JsonIgnore]
+    public EconomicRules? Economic { get; }
+
+    public SimVector? ProductionExit(BuildingPlacement placement, ConstructionDefinition spec)
+    {
+        if (Economic is not null && placement.Kind == BuildingKind.Headquarters)
+        {
+            var rotated = placement with { Kind = BuildingKind.SupplyCenter };
+            return rotated.ProductionExit(spec);
+        }
+        return placement.ProductionExit(spec);
+    }
 
     public bool CanTrain(Building producer, UnitKind kind) => Combat is { } profile
         ? producer.ProductionExit.HasValue && profile.Units.TryGetValue(kind, out var armament)

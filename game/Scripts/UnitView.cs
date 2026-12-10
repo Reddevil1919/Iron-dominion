@@ -15,6 +15,34 @@ public partial class UnitView : StaticBody3D
     private TankMotion? _tank;
     private HelicopterMotion? _helicopter;
     private long? _launchTick;
+    private Label3D? _cargo;
+    private MeshInstance3D? _cargoCrate;
+    internal void ShowCargo(int cargo, LogisticsPhase phase)
+    {
+        if (_cargo is null)
+        {
+            _cargo = new Label3D { Name = "Cargo", Position = Vector3.Up * 3.2f, FontSize = 21, OutlineSize = 4,
+                PixelSize = 0.05f, Modulate = Colors.Gold, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled };
+            AddChild(_cargo);
+            _cargoCrate = new MeshInstance3D
+            {
+                Name = "SupplyCargo", Position = new Vector3(0, 1.65f, 0.85f),
+                Mesh = new BoxMesh { Size = new Vector3(1.3f, 0.64f, 1.65f) },
+                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("aa8548"), Roughness = 0.9f }
+            };
+            _model.AddChild(_cargoCrate);
+        }
+        _cargoCrate!.Visible = cargo > 0;
+        _cargoCrate.Scale = phase == LogisticsPhase.Unloading ? new Vector3(1, 1.15f, 1) : Vector3.One;
+        _cargo.Visible = cargo > 0 || phase is LogisticsPhase.Loading or LogisticsPhase.Unloading;
+        _cargo.Text = phase switch
+        {
+            LogisticsPhase.Loading => "Loading",
+            LogisticsPhase.Unloading => $"Unloading {cargo}",
+            _ => cargo.ToString()
+        };
+    }
+
     private Node3D _model = null!;
     private MeshInstance3D? _airDefense;
     private float _movementHeading;
@@ -87,6 +115,11 @@ public partial class UnitView : StaticBody3D
         else if (unit.Kind == UnitKind.MobileAirDefense)
         {
             view._airDefense = new MeshInstance3D { Name = "AirDefenseCarrier", Mesh = art.AirDefense };
+            view._model.AddChild(view._airDefense);
+        }
+        else if (unit.Kind is UnitKind.SupplyTruck or UnitKind.ConstructionBulldozer)
+        {
+            view._airDefense = new MeshInstance3D { Name = "UtilityVehicle", Mesh = art.UtilityModel(unit.Kind == UnitKind.ConstructionBulldozer) };
             view._model.AddChild(view._airDefense);
         }
         else if (aircraft)

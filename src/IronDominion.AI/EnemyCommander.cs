@@ -57,7 +57,7 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
         var producers = world.Buildings.Where(building => (building.Trains is UnitKind.InfantrySquad or UnitKind.Tank)
             && building.Exit is { } exit && commands.IsGroundExitWalkable(exit)).ToArray();
         var headquarters = world.Buildings.FirstOrDefault(building => building.Kind == BuildingKind.Headquarters);
-        if (!MaintainProducers(world, commands, headquarters, producers) && !ProduceCounter(world, commands, producers))
+        if (!PlanEconomy(world, commands, headquarters) && !MaintainProducers(world, commands, headquarters, producers) && !ProduceCounter(world, commands, producers))
             Produce(world, commands, producers);
         var clearing = ClearProductionExits(world, commands, producers);
         var living = world.Units.Select(unit => unit.Id).ToHashSet();
@@ -86,7 +86,7 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
 
         var capturing = CaptureNearest(world, commands, clearing);
         var available = world.Units.Where(unit => unit.Id != capturing && !clearing.Contains(unit.Id)
-            && unit.Kind != UnitKind.MobileAirDefense).ToArray();
+            && unit.Kind is not (UnitKind.MobileAirDefense or UnitKind.SupplyTruck or UnitKind.ConstructionBulldozer)).ToArray();
         if (world.Units.Length >= AssaultForceSize && available.Any(unit => unit.Kind == UnitKind.Tank))
         {
             var target = world.Contacts.FirstOrDefault(contact => contact.Kind == EnemyContactKind.Headquarters);

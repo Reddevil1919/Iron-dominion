@@ -40,13 +40,20 @@ public partial class Battlefield
             {
                 view = new ConstructionSiteView(_buildingArt, placement.Kind, plan,
                     _teamMaterials[placement.Owner].AlbedoColor);
+                if (_economyReadout is not null && placement.Owner == LocalPlayer)
+                {
+                    var picker = new StaticBody3D { Name = "SitePicker", CollisionLayer = UnitView.PickingLayer, CollisionMask = 0 };
+                    picker.AddChild(new CollisionShape3D { Position = Vector3.Up * 0.4f,
+                        Shape = new BoxShape3D { Size = new Vector3(plan.Width, 0.8f, plan.Depth) } });
+                    view.Root.AddChild(picker);
+                }
                 view.Root.Position = ConstructionPosition(placement);
                 view.Root.Rotation = Vector3.Up * (placement.QuarterTurns * Mathf.Pi / 2);
                 AddChild(view.Root, forceReadableName: true);
                 _siteViews.Add(placement, view);
             }
             view.Root.Visible = placement.Owner == LocalPlayer || fog.CanSeeGround(placement.Position);
-            view.Update(site.RemainingTicks);
+            view.Update(site.RemainingTicks, _economyReadout is not null && !site.Builder.HasValue);
         }
     }
 

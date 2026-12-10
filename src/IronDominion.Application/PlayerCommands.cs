@@ -12,6 +12,8 @@ public sealed class PlayerCommands
         Player = player;
     }
 
+    public void Collect(EntityId truck, string? source = null, EntityId? depot = null) => _scheduler.ScheduleLogistics(Player, truck, source, depot);
+
     public PlayerId Player { get; }
 
     public void Move(EntityId unit, SimVector destination) => _scheduler.ScheduleMove(Player, [unit], destination);

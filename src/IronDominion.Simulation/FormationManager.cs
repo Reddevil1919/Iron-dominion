@@ -113,7 +113,7 @@ internal sealed class FormationManager(FormationRules rules, WorldEntities world
         {
             var point = Alternative(order.Actor, order.Slot, attempt);
             if (!InsideMap(order.Actor, point)
-                || !DestinationAvailable(order.Actor, point, positions, moving))
+                || !CanReserve(order.Actor, point, positions, moving))
                 continue;
 
             if (layer == SpatialLayer.Ground && !HasBudget)
@@ -166,7 +166,7 @@ internal sealed class FormationManager(FormationRules rules, WorldEntities world
         new(0.7071068f, -0.7071068f), new(-0.7071068f, -0.7071068f)
     ];
 
-    private bool DestinationAvailable(EntityId actor, SimVector destination,
+    public bool CanReserve(EntityId actor, SimVector destination,
         IReadOnlyDictionary<EntityId, SimVector> positions, Func<EntityId, bool> isMoving)
     {
         var radius = Radius(actor);

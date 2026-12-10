@@ -67,6 +67,8 @@ internal sealed class SelectionPanel
         var aircraft = 0;
         var antiTank = 0;
         var airDefense = 0;
+        var trucks = 0;
+        var builders = 0;
         var repairing = 0;
         var protectedUnits = 0;
         long hp = 0;
@@ -84,6 +86,10 @@ internal sealed class SelectionPanel
                 antiTank++;
             else if (view.Kind == UnitKind.MobileAirDefense)
                 airDefense++;
+            else if (view.Kind == UnitKind.SupplyTruck)
+                trucks++;
+            else if (view.Kind == UnitKind.ConstructionBulldozer)
+                builders++;
             else if (view.Kind.IsAirborne())
                 aircraft++;
             else
@@ -98,7 +104,7 @@ internal sealed class SelectionPanel
             maxHp += _maximumHealth[view.Kind];
         }
 
-        var count = infantry + tanks + engineers + aircraft + antiTank + airDefense;
+        var count = infantry + tanks + engineers + aircraft + antiTank + airDefense + trucks + builders;
         _panel.Visible = count > 0;
         if (count == 0)
             return;
@@ -107,7 +113,7 @@ internal sealed class SelectionPanel
         if (_attackMove.Text != attackMoveLabel)
             _attackMove.Text = attackMoveLabel;
         _attackMove.Disabled = infantry + tanks + antiTank + airDefense == 0;
-        var title = antiTank == 1 ? "Anti-Tank Squad" : airDefense == 1 ? "Mobile Air Defense"
+        var title = trucks == 1 ? "Supply Truck" : builders == 1 ? "Construction Bulldozer" : antiTank == 1 ? "Anti-Tank Squad" : airDefense == 1 ? "Mobile Air Defense"
             : aircraft == 1 ? "Recon helicopter"
             : engineers == 1 ? "Engineers" : infantry == 1 ? "Infantry squad" : "Tank";
         HudStyle.SetText(_title, count == 1 ? title : $"{count} units selected");
@@ -123,6 +129,8 @@ internal sealed class SelectionPanel
                 composition += $" · {antiTank} AT";
             if (airDefense > 0)
                 composition += $" · {airDefense} AA";
+            if (trucks > 0) composition += $" · {trucks} trucks";
+            if (builders > 0) composition += $" · {builders} builders";
             HudStyle.SetText(_composition, composition);
         }
         HudStyle.SetText(_health, $"{hp} / {maxHp} HP");
