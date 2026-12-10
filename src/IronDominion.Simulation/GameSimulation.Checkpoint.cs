@@ -25,7 +25,7 @@ public sealed partial class GameSimulation
         var used = _scheduledSequences.OrderBy(item => item.Player.Value).ThenBy(item => item.Sequence)
             .Select(item => new CommandSequence(item.Player, item.Sequence)).ToImmutableArray();
         return new SimulationCheckpoint(World.Tick, World.Result, units, buildings, World.Sectors.ToImmutableArray(),
-            economy.Capture(), pending, used, World.ConstructionSites, _research!.Capture());
+            economy.Capture(), pending, used, World.ConstructionSites, _research!.Capture(), combat.CaptureWeapons());
     }
 
     public static GameSimulation Restore(WorldEntities map, GameConfiguration configuration,
@@ -39,7 +39,7 @@ public sealed partial class GameSimulation
 
         var simulation = new GameSimulation(world, configuration, navigation, sight);
         simulation._movement!.Restore(saved.Units);
-        simulation._combat!.Restore(saved.Units, saved.Buildings);
+        simulation._combat!.Restore(saved.Units, saved.Buildings, saved.Combat, saved.Tick);
         simulation._construction!.Restore(saved.ConstructionSites ?? []);
         simulation._repairs!.Restore(saved.Units);
         var sectors = saved.Sectors.OrderBy(sector => sector.Id.Value).ToImmutableArray();
@@ -120,7 +120,7 @@ public sealed partial class GameSimulation
             var alive = unit.HitPoints > 0;
             Require(unit.Position is { } position ? IsFinite(position) && (alive || unit.StartingHitPoints == 0) : !alive,
                 "Invalid saved unit position.");
-            Require(unit.NextShot is null || (alive && unit.Kind.CanAttack()
+            Require(unit.NextShot is null || (alive && configuration.Combat is null && unit.Kind.CanAttack()
                 && unit.NextShot >= 1 && unit.NextShot <= saved.Tick + int.MaxValue),
                 "Invalid saved weapon cooldown.");
             if (unit.SuppressedThrough is { } through)
@@ -143,8 +143,9 @@ public sealed partial class GameSimulation
         foreach (var unit in saved.Units)
         {
             if (unit.FocusedTarget is { } target)
-                Require(unit.HitPoints > 0 && unit.Kind.CanAttack() && world.Find(target) is Unit or Building
-                    && world.Find(target)!.Owner != unit.Owner, "Invalid saved focused target.");
+                Require(unit.HitPoints > 0 && world.Find(target) is { } actor && actor is Unit or Building
+                    && actor.Owner != unit.Owner && (configuration.Combat?.CanTarget(unit.Kind, CombatProfile.DomainOf(actor))
+                        ?? unit.Kind.CanAttack()), "Invalid saved focused target.");
             if (unit.RepairTarget is { } tank)
                 Require(unit.HitPoints > 0 && unit.Kind == UnitKind.EngineerSquad
                     && unit.Route is not { AttackMove: true } && unitStates.TryGetValue(tank, out var targetState)
@@ -167,7 +168,7 @@ public sealed partial class GameSimulation
                 "Invalid saved building state.");
             var producer = (Building)map.Find(building.Id)!;
             Require(building.Queue.IsEmpty || (building.HitPoints > 0 && producer.ProductionExit.HasValue
-                && building.Queue.All(order => order is not null && producer.CanTrain(order.Kind)
+                && building.Queue.All(order => order is not null && configuration.CanTrain(producer, order.Kind)
                     && unitDefinitions.TryGetValue(order.Kind, out var definition)
                     && order.RemainingTicks >= 0 && order.RemainingTicks <= definition.BuildTicks)),
                 "Invalid saved production queue.");

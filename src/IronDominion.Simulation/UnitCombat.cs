@@ -3,11 +3,15 @@ using IronDominion.Domain;
 
 namespace IronDominion.Simulation;
 
-internal sealed class UnitCombat(
+internal sealed partial class UnitCombat(
     WorldEntities world,
     GameConfiguration configuration,
     ILineOfSightService sight)
 {
+    private readonly WeaponSystem? _weapons = configuration.Combat is { } profile ? new(profile, world) : null;
+    private long _weaponEvaluations, _spatialCandidates, _projectilesLaunched, _projectileImpacts;
+    public CombatMetrics Metrics => new(_weaponEvaluations, _spatialCandidates, _projectilesLaunched, _projectileImpacts);
+
     private static readonly CommandResult Accepted = new(true, null);
 
     private readonly List<Unit> _units = world.Units.OrderBy(unit => unit.Id.Value).ToList();
@@ -38,7 +42,10 @@ internal sealed class UnitCombat(
 
     public long? NextShot(EntityId id) => _nextShot.TryGetValue(id, out var tick) ? tick : null;
 
-    public void Restore(ImmutableArray<UnitCheckpoint> units, ImmutableArray<BuildingCheckpoint> buildings)
+    public CombatCheckpoint? CaptureWeapons() => _weapons?.Capture();
+
+    public void Restore(ImmutableArray<UnitCheckpoint> units, ImmutableArray<BuildingCheckpoint> buildings,
+        CombatCheckpoint? combat, long tick)
     {
         Health = units.Select(unit => (unit.Id, unit.HitPoints)).Concat(buildings.Select(building => (building.Id, building.HitPoints)))
             .ToImmutableDictionary(actor => actor.Id, actor => actor.HitPoints);
@@ -48,9 +55,13 @@ internal sealed class UnitCombat(
         {
             if (unit.FocusedTarget is { } target)
                 OrderedTargets = OrderedTargets.Add(unit.Id, target);
-            if (unit.NextShot is { } tick)
-                _nextShot.Add(unit.Id, tick);
+            if (unit.NextShot is { } ready)
+                _nextShot.Add(unit.Id, ready);
         }
+        if ((_weapons is null) != (combat is null))
+            throw new InvalidDataException("Saved weapon state requires its original combat profile.");
+        if (combat is not null)
+            _weapons!.Restore(combat, tick, Health);
     }
 
     public void Register(Building building)
@@ -73,14 +84,18 @@ internal sealed class UnitCombat(
     {
         var positions = movement.Positions;
         if (world.Find(command.Target) is not { Owner: { } owner } target
-            || owner == command.Player || !Alive(target.Id) || target is Unit air && air.Kind.IsAirborne())
+            || owner == command.Player || !Alive(target.Id) || _weapons is null && target is Unit air && air.Kind.IsAirborne())
             return new(false, "invalid_target");
 
         if (!CanSeeTarget(command.Player, target, positions, tick))
             return new(false, "target_not_visible");
 
+        if (_weapons is not null && command.Units.Any(id =>
+                !configuration.Combat!.CanTarget(((Unit)world.Find(id)!).Kind, CombatProfile.DomainOf(target))))
+            return new(false, "incompatible_target_domain");
+
         var approaches = command.Units.Distinct().OrderBy(id => id.Value)
-            .Select(id => (Id: id, Path: FindApproach((Unit)world.Find(id)!, target, movement)))
+            .Select(id => (Id: id, Path: FindApproach((Unit)world.Find(id)!, target, movement, tick)))
             .ToArray();
         if (approaches.All(approach => approach.Path is null))
             return new(false, "no_firing_position");
@@ -106,8 +121,7 @@ internal sealed class UnitCombat(
                 continue;
 
             var target = world.Find(id)!;
-            var range = _definitions[unit.Kind].AttackRangeMeters;
-            if (CanFireAt(unit, target, positions[unit.Id], range * range, positions))
+            if (CanApproachShot(unit, target, positions[unit.Id], positions, tick, requireVisibility: true))
             {
                 movement.Stop(unit.Id);
                 continue;
@@ -124,22 +138,34 @@ internal sealed class UnitCombat(
             if (tick % configuration.TickRate == 0
                 && (movement.RouteDestination(unit.Id) is not { } destination
                     || !movement.CanOccupy(unit, destination)
-                    || !CanFireAt(unit, target, destination, range * range, positions)))
-                movement.SetApproach(unit.Id, FindApproach(unit, target, movement));
+                    || !CanApproachShot(unit, target, destination, positions, tick)))
+                movement.SetApproach(unit.Id, FindApproach(unit, target, movement, tick));
         }
     }
 
-    private IReadOnlyList<SimVector>? FindApproach(Unit attacker, WorldEntity target, UnitMovement movement)
+    private IReadOnlyList<SimVector>? FindApproach(Unit attacker, WorldEntity target, UnitMovement movement, long tick)
     {
         var positions = movement.Positions;
         var origin = positions[attacker.Id];
-        var range = _definitions[attacker.Kind].AttackRangeMeters;
-        if (CanFireAt(attacker, target, origin, range * range, positions))
+        if (CanApproachShot(attacker, target, origin, positions, tick, requireVisibility: true))
             return [];
+        if (_weapons is not null)
+            return FindWeaponApproach(attacker, target, movement, tick);
 
+        var range = _definitions[attacker.Kind].AttackRangeMeters;
         return movement.FindApproach(origin, PositionOf(target, positions), MathF.Max(0f, range - 0.5f),
             destination => movement.CanOccupy(attacker, destination)
-                && CanFireAt(attacker, target, destination, range * range, positions));
+                && CanApproachShot(attacker, target, destination, positions, tick));
+    }
+
+    private bool CanApproachShot(Unit attacker, WorldEntity target, SimVector origin,
+        IReadOnlyDictionary<EntityId, SimVector> positions, long tick, bool requireVisibility = false)
+    {
+        if (_weapons is not null)
+            return _weapons.Weapons(attacker).Any(weapon => CanFireAdvanced(attacker, target, weapon, origin,
+                weapon.MaximumRange * weapon.MaximumRange, positions, tick, requireVisibility));
+        var range = _definitions[attacker.Kind].AttackRangeMeters;
+        return CanFireAt(attacker, target, origin, range * range, positions);
     }
 
     public ImmutableArray<EnemyContact> ObserveEnemies(PlayerId player, IReadOnlyDictionary<EntityId, SimVector> positions, long tick)
@@ -167,7 +193,7 @@ internal sealed class UnitCombat(
                 Unit unit when unit.Kind.IsAirborne() => EnemyContactKind.Aircraft,
                 _ => EnemyContactKind.Unit
             };
-            contacts.Add(new EnemyContact(target.Id, kind, PositionOf(target, positions), observers));
+            contacts.Add(new EnemyContact(target.Id, kind, PositionOf(target, positions), observers, configuration.Combat?.ArmorOf(target).Id));
         }
 
         return contacts.ToImmutable();
@@ -215,6 +241,17 @@ internal sealed class UnitCombat(
         List<IGameEvent> events, UnitMovement movement)
     {
         var damage = new Dictionary<EntityId, long>();
+        if (_weapons is not null)
+            ResolveWeapons(tick, positions, events, damage);
+        else
+            ResolveLegacy(tick, positions, events, damage);
+
+        ApplyDamage(tick, events, movement, damage);
+    }
+
+    private void ResolveLegacy(long tick, IReadOnlyDictionary<EntityId, SimVector> positions,
+        List<IGameEvent> events, Dictionary<EntityId, long> damage)
+    {
         foreach (var attacker in _units)
         {
             if (!Alive(attacker.Id) || _nextShot.GetValueOrDefault(attacker.Id) > tick)
@@ -230,6 +267,10 @@ internal sealed class UnitCombat(
             damage[target.Id] = damage.GetValueOrDefault(target.Id) + DamagePerShot(definition, target, positions[attacker.Id], positions);
         }
 
+    }
+
+    private void ApplyDamage(long tick, List<IGameEvent> events, UnitMovement movement, Dictionary<EntityId, long> damage)
+    {
         if (damage.Count == 0)
             return;
 
@@ -248,6 +289,8 @@ internal sealed class UnitCombat(
                 events.Add(new EntityDestroyed(tick, id));
                 OrderedTargets = OrderedTargets.Remove(id);
                 _nextShot.Remove(id);
+                if (_weapons is not null && world.Find(id) is Unit casualty)
+                    _weapons.Remove(casualty);
                 suppression.Remove(id);
                 movement.Remove(id);
                 _spatial.Remove(id);
@@ -267,16 +310,17 @@ internal sealed class UnitCombat(
     {
         if (target is Unit unit && CoverZone.Protects(world.CoverZones, unit, positions[unit.Id], origin))
         {
-            var reduced = definition.DamagePerShot * configuration.InfantryCoverMultiplier;
-            return (int)Math.Round(reduced, MidpointRounding.AwayFromZero);
+            return DamageResolver.Resolve(definition.DamagePerShot, 1, configuration.InfantryCoverMultiplier);
         }
 
         return definition.DamagePerShot;
     }
 
-    public bool HasTargetInRange(EntityId id, IReadOnlyDictionary<EntityId, SimVector> positions)
+    public bool HasTargetInRange(EntityId id, IReadOnlyDictionary<EntityId, SimVector> positions, long tick)
     {
         var unit = (Unit)world.Find(id)!;
+        if (_weapons is not null)
+            return _weapons.Weapons(unit).Any(weapon => FindWeaponTarget(unit, weapon, positions, tick) is not null);
         return FindTarget(unit, _definitions[unit.Kind].AttackRangeMeters, positions) is not null;
     }
 
@@ -285,6 +329,7 @@ internal sealed class UnitCombat(
         if (!attacker.Kind.CanAttack())
             return null;
 
+        _weaponEvaluations++;
         var origin = positions[attacker.Id];
         var maxDistanceSquared = range * range;
         if (OrderedTargets.TryGetValue(attacker.Id, out var id) && world.Find(id) is { } ordered)
@@ -292,6 +337,7 @@ internal sealed class UnitCombat(
 
         SyncSpatial(positions);
         _spatial.QueryRadius(origin, range, SpatialLayer.Ground, _candidates);
+        _spatialCandidates += _candidates.Count;
         WorldEntity? nearest = null;
         var nearestDistance = maxDistanceSquared;
         foreach (var candidateId in _candidates)

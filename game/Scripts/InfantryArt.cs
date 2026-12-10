@@ -15,13 +15,15 @@ internal sealed class InfantryArt
     private readonly Color _hardware;
     private readonly Color _identification;
     private readonly bool _engineer;
+    private readonly bool _antiTank;
 
     public ArrayMesh Mesh { get; }
     public Skin Skin { get; }
 
-    public InfantryArt(Color identification, bool local, bool engineer = false)
+    public InfantryArt(Color identification, bool local, bool engineer = false, bool antiTank = false)
     {
         _engineer = engineer;
+        _antiTank = antiTank;
         _fabric = Finish(local ? "647264" : "887054", 0.20f);
         _gear = Finish(local ? "535a48" : "705e45", 0.48f);
         _trim = Finish(local ? "353c35" : "504638", 0.48f);
@@ -192,6 +194,13 @@ internal sealed class InfantryArt
             mesh.Box(origin + new Vector3(0f, -0.047f, 0.023f), new(0.075f, 0.123f, 0.099f), _trim);
             mesh.Cylinder(origin + new Vector3(0f, 0.005f, -0.279f), new(0.049f, 0.139f, 0.049f), metal, AlongZ);
             mesh.Cylinder(origin + new Vector3(0f, 0.005f, -0.366f), new(0.023f, 0.068f, 0.023f), Finish("bb985f", 0.77f), AlongZ);
+            return;
+        }
+        if (_antiTank)
+        {
+            mesh.Cylinder(origin + new Vector3(0f, 0.048f, -0.13f), new(0.143f, 0.84f, 0.143f), metal, AlongZ);
+            mesh.Cylinder(origin + new Vector3(0f, 0.048f, -0.49f), new(0.19f, 0.12f, 0.19f), _identification, AlongZ);
+            mesh.Box(origin + new Vector3(0f, -0.04f, 0f), new(0.083f, 0.15f, 0.11f), _trim);
             return;
         }
         mesh.Box(origin + new Vector3(0f, 0f, -0.105f), new(0.058f, 0.087f, 0.333f), metal);

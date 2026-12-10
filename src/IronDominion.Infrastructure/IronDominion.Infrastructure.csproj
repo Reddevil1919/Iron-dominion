@@ -6,6 +6,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Content/DefaultContent.json"
                       LogicalName="IronDominion.DefaultContent.json" />
+    <EmbeddedResource Include="Content/AdvancedContent.json" LogicalName="IronDominion.AdvancedContent.json" />
     <EmbeddedResource Include="Scenarios/*.json" LogicalName="IronDominion.Scenarios.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Collections.Frozen;
 using IronDominion.Domain;
 
 namespace IronDominion.Infrastructure.Content;
@@ -11,6 +12,8 @@ public static class LegacyContentAdapter
         UnitKind.Tank => "tank",
         UnitKind.EngineerSquad => "engineer",
         UnitKind.ReconHelicopter => "recon_heli",
+        UnitKind.AntiTankSquad => "at_squad",
+        UnitKind.MobileAirDefense => "aa_vehicle",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -37,7 +40,8 @@ public static class LegacyContentAdapter
         ArgumentNullException.ThrowIfNull(registry);
         var rules = registry.Rules;
         // Enum order is part of the historical save fingerprint and HUD order.
-        var units = Enum.GetValues<UnitKind>().Select(kind => ProjectUnit(registry, kind)).ToImmutableArray();
+        var units = Enum.GetValues<UnitKind>().Where(kind => kind <= UnitKind.ReconHelicopter || registry.UnitsById.ContainsKey(Id(kind)))
+            .Select(kind => ProjectUnit(registry, kind)).ToImmutableArray();
         var buildings = Enum.GetValues<BuildingKind>().Select(kind =>
         {
             var id = Id(kind);
@@ -56,7 +60,8 @@ public static class LegacyContentAdapter
             return new GameConfiguration(GameConfiguration.CurrentSchemaVersion, rules.TickRate, rules.StartingCredits,
                 rules.HeadquartersIncomePerSecond, rules.SectorIncomePerSecond, rules.CaptureSeconds,
                 rules.CaptureRadiusMeters, rules.InfantryCoverMultiplier, units, buildings, rules.Suppression,
-                new WorkshopRules(technology.Cost, technology.DurationTicks, repairBonus));
+                new WorkshopRules(technology.Cost, technology.DurationTicks, repairBonus),
+                registry.SchemaVersion == 3 ? ProjectCombat(registry, units) : null);
         }
         catch (ArgumentException exception)
         {
@@ -69,13 +74,34 @@ public static class LegacyContentAdapter
         var id = Id(kind);
         if (!registry.UnitsById.TryGetValue(id, out var unit))
             throw new InvalidDataException($"Missing depot unit '{id}'.");
-        if (kind.CanAttack() != (unit.WeaponId is not null))
+        if (registry.SchemaVersion == 2 && (kind > UnitKind.ReconHelicopter || kind.CanAttack() != (unit.WeaponId is not null)))
             throw new InvalidDataException($"Depot unit '{id}' has a weapon incompatible with its legacy role.");
         if (kind.IsAirborne() && (unit.VisionRangeMeters is not > 0 || unit.SpeedMetersPerSecond <= 0))
             throw new InvalidDataException($"Depot aircraft '{id}' requires positive speed and vision.");
-        var weapon = unit.WeaponId is { } weaponId ? registry.WeaponsById[weaponId] : null;
+        var weaponId = registry.SchemaVersion == 3 ? unit.WeaponIds.FirstOrDefault() : unit.WeaponId;
+        var weapon = weaponId is null ? null : registry.WeaponsById[weaponId];
         return new UnitDefinition(kind, unit.MaxHp, unit.Cost, unit.BuildTicks, unit.SpeedMetersPerSecond,
             weapon?.AttackRangeMeters ?? 0, weapon?.DamagePerShot ?? 0, weapon?.CooldownTicks ?? 0, unit.VisionRangeMeters);
     }
 
+    private static CombatProfile ProjectCombat(ContentRegistry registry, ImmutableArray<UnitDefinition> units)
+    {
+        var armors = registry.Armors.ToDictionary(armor => armor.Id, StringComparer.Ordinal);
+        var weapons = registry.Weapons.ToDictionary(weapon => weapon.Id, weapon =>
+        {
+            var rules = weapon.Combat!;
+            return new WeaponDefinition(weapon.Id, rules.DamageType, weapon.DamagePerShot, rules.MinimumRange,
+                weapon.AttackRangeMeters, weapon.CooldownTicks, rules.Targets, rules.Delivery, rules.FlightTicks,
+                rules.ImpactPolicy, rules.SplashRadius, rules.EdgeMultiplier);
+        }, StringComparer.Ordinal);
+        return new CombatProfile(registry.Fingerprint, units.ToFrozenDictionary(unit => unit.Kind, unit =>
+        {
+            var authored = registry.UnitsById[Id(unit.Kind)];
+            if (!TryBuildingKind(authored.ProducerId!, out var producer)
+                || producer is not (BuildingKind.Barracks or BuildingKind.TankFactory or BuildingKind.Airport))
+                throw new InvalidDataException($"Unit '{authored.Id}' requires an operational producer.");
+            return new UnitArmament(armors[authored.ArmorId!], authored.WeaponIds.Select(id => weapons[id]).ToImmutableArray(), producer);
+        }), Enum.GetValues<BuildingKind>().ToFrozenDictionary(kind => kind,
+            kind => armors[registry.BuildingsById[Id(kind)].ArmorId!]));
+    }
 }

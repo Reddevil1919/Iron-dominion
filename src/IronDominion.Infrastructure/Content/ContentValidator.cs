@@ -11,6 +11,14 @@ internal static partial class ContentValidator
         var units = Index(document.Units, item => item.Id, "units");
         var buildings = Index(document.Buildings, item => item.Id, "buildings");
         var weapons = Index(document.Weapons, item => item.Id, "weapons");
+        var advanced = document.SchemaVersion == 3;
+        var armors = advanced ? Index(document.Armors, item => item.Id, "armors") : [];
+        if (!advanced && !document.Armors.IsDefault)
+            Fail("armors", "requires content format 3");
+        foreach (var armor in advanced ? document.Armors : [])
+            foreach (var damage in Enum.GetValues<DamageType>())
+                if (armor.Against(damage) is < 0 or > 10)
+                    Fail($"armors.{armor.Id}", "damage multipliers must be between zero and ten");
         var technologies = Index(document.Technologies, item => item.Id, "technologies");
         Index(document.Factions, item => item.Id, "factions");
         var rules = document.Rules;
@@ -34,6 +42,16 @@ internal static partial class ContentValidator
             Nonnegative(unit.SpeedMetersPerSecond, $"{path}.speedMetersPerSecond");
             if (unit.VisionRangeMeters is { } vision)
                 Nonnegative(vision, $"{path}.visionRangeMeters");
+            if (advanced)
+            {
+                if (unit.WeaponId is not null || unit.ArmorId is null || unit.ProducerId is null)
+                    Fail(path, "requires armorId, producerId and weaponIds instead of weaponId");
+                Reference(unit.ArmorId!, armors, $"{path}.armorId");
+                Reference(unit.ProducerId!, buildings, $"{path}.producerId");
+                References(unit.WeaponIds, weapons, $"{path}.weaponIds");
+            }
+            else if (unit.ArmorId is not null || !unit.WeaponIds.IsDefault || unit.ProducerId is not null)
+                Fail(path, "advanced unit fields require content format 3");
             if (unit.WeaponId is { } weapon)
                 Reference(weapon, weapons, $"{path}.weaponId");
         }
@@ -41,6 +59,8 @@ internal static partial class ContentValidator
         foreach (var building in document.Buildings)
         {
             var path = $"buildings.{building.Id}";
+            if (advanced || building.ArmorId is not null)
+                Reference(building.ArmorId ?? "", armors, $"{path}.armorId");
             Positive(building.MaxHp, $"{path}.maxHp");
             Nonnegative(building.Construction.Cost, $"{path}.construction.cost");
             Positive(building.Construction.BuildTicks, $"{path}.construction.buildTicks");
@@ -54,6 +74,20 @@ internal static partial class ContentValidator
             Positive(weapon.AttackRangeMeters, $"{path}.attackRangeMeters");
             Positive(weapon.DamagePerShot, $"{path}.damagePerShot");
             Positive(weapon.CooldownTicks, $"{path}.cooldownTicks");
+            if ((weapon.Combat is not null) != advanced)
+                Fail(path, "combat rules are required in format 3 only");
+            if (weapon.Combat is { } combat)
+            {
+                Nonnegative(combat.MinimumRange, $"{path}.combat.minimumRange");
+                Nonnegative(combat.SplashRadius, $"{path}.combat.splashRadius");
+                if (combat.MinimumRange > weapon.AttackRangeMeters || weapon.AttackRangeMeters > 4096
+                    || combat.SplashRadius > 4096 || combat.EdgeMultiplier is < 0 or > 1
+                    || combat.Targets == 0 || (combat.Targets & ~(TargetDomain.Ground | TargetDomain.Air)) != 0
+                    || combat.FlightTicks < 0 || combat.FlightTicks > 1200
+                    || (combat.Delivery == WeaponDelivery.Delayed) != (combat.FlightTicks > 0)
+                    || combat.Delivery == WeaponDelivery.Instant && combat.ImpactPolicy != ImpactPolicy.FixedPoint)
+                    Fail(path, "invalid range, target domain, delivery, impact policy or splash rules");
+            }
         }
 
         foreach (var technology in document.Technologies)

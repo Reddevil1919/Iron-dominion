@@ -21,7 +21,8 @@ building_art_data=$(mktemp -d)
 factory_dispatch_data=$(mktemp -d)
 ai_loop_data=$(mktemp -d)
 desert_data=$(mktemp -d)
-trap 'rm -f "$log"; rm -rf "$save_test_data" "$audio_test_data" "$repair_test_data" "$construction_test_data" "$legacy_production_data" "$flight_data" "$workshop_data" "$building_art_data" "$factory_dispatch_data" "$ai_loop_data" "$desert_data"' EXIT
+advanced_data=$(mktemp -d)
+trap 'rm -f "$log"; rm -rf "$save_test_data" "$audio_test_data" "$repair_test_data" "$construction_test_data" "$legacy_production_data" "$flight_data" "$workshop_data" "$building_art_data" "$factory_dispatch_data" "$ai_loop_data" "$desert_data" "$advanced_data"' EXIT
 
 run_godot() {
     "$godot" --headless --path "$repo_root/game" "$@" 2>&1 | tee "$log"
@@ -85,3 +86,6 @@ XDG_DATA_HOME="$building_art_data" run_smoke_test depot_buildings_smoke.gd 'Depo
 XDG_DATA_HOME="$factory_dispatch_data" run_smoke_test factory_dispatch_smoke.gd 'Factory dispatch smoke checks passed.'
 
 XDG_DATA_HOME="$desert_data" run_smoke_test desert_outpost_smoke.gd 'Desert Outpost smoke checks passed.' 3500 active --scenario desert_outpost
+
+# Use an isolated profile slot for the second combat ruleset.
+XDG_DATA_HOME="$advanced_data" run_smoke_test advanced_combat_smoke.gd 'Advanced combat smoke checks passed.' 9000 passive --advanced-combat

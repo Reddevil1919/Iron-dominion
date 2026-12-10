@@ -30,6 +30,13 @@ internal sealed class BattlefieldFeedback
         bool sourceDestroyed, bool targetDestroyed) =>
         _effects.Fire(shot, attacker, target, sourceDestroyed, targetDestroyed);
 
+    public void FireWeapon(WeaponFired shot, UnitView attacker, ShotSurface target,
+        bool sourceDestroyed, bool targetDestroyed) =>
+        _effects.FireWeapon(shot, attacker, target, sourceDestroyed, targetDestroyed);
+
+    public void ProjectileImpact(ProjectileImpacted impact, Vector3 site) =>
+        _effects.ExplodeTank(impact.Tick, site);
+
     public void TrackTerrain(UnitView tank, long tick, float overshoot, bool friendly) =>
         _effects.TrackTerrain(tank, tick, overshoot, friendly);
 
@@ -60,7 +67,8 @@ internal sealed class BattlefieldFeedback
             "invalid_repair_target" => "Choose a living friendly tank.",
             "tank_already_repaired" => "That tank is already at full health.",
             "no_repair_position" => "No reachable position to repair that tank.",
-            "unit_cannot_attack" => "Engineers repair friendly tanks.",
+            "unit_cannot_attack" => "The selection includes an unarmed unit.",
+            "incompatible_target_domain" => "Some selected weapons cannot engage this target. Select compatible units.",
             "actor_destroyed" => "That unit or building was destroyed.",
             "insufficient_credits" => "Not enough credits.",
             "invalid_research_center" => "Choose a living friendly research center.",

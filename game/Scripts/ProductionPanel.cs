@@ -8,6 +8,7 @@ internal sealed class ProductionPanel
     private const int PanelWidth = 310;
     private readonly PlayerId _player;
     private readonly int _tickRate;
+    private readonly GameConfiguration _configuration;
     private readonly WorkshopRules _workshop;
     private readonly Label _credits = HudStyle.Label("Credits", 24, HudStyle.Text);
     private readonly Label _income = HudStyle.Label("Income", 14, HudStyle.Green);
@@ -41,6 +42,7 @@ internal sealed class ProductionPanel
         Action<EntityId> research)
     {
         _player = player;
+        _configuration = configuration;
         _tickRate = configuration.TickRate;
         _workshop = configuration.Workshop;
         _definitions = configuration.Units.ToDictionary(unit => unit.Kind);
@@ -71,7 +73,8 @@ internal sealed class ProductionPanel
         content.AddChild(heading);
         content.AddChild(_empty);
 
-        var buttons = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        Container buttons = configuration.Combat is null ? new HBoxContainer() : new VBoxContainer();
+        buttons.MouseFilter = Control.MouseFilterEnum.Ignore;
         buttons.AddThemeConstantOverride("separation", 6);
         _training.AddChild(buttons);
         foreach (var unit in configuration.Units)
@@ -79,7 +82,13 @@ internal sealed class ProductionPanel
             var name = UnitName(unit.Kind);
             var button = new Button
             {
-                Name = unit.Kind.IsAirborne() ? "TrainReconHelicopter" : $"Train{name}",
+                Name = unit.Kind switch
+                {
+                    UnitKind.ReconHelicopter => "TrainReconHelicopter",
+                    UnitKind.AntiTankSquad => "TrainAntiTankSquad",
+                    UnitKind.MobileAirDefense => "TrainMobileAirDefense",
+                    _ => $"Train{name}"
+                },
                 Text = $"{name} · {unit.Cost} cr",
                 FocusMode = Control.FocusModeEnum.None,
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
@@ -136,7 +145,7 @@ internal sealed class ProductionPanel
         var hasProduction = false;
         foreach (var (unit, button) in _options)
         {
-            button.Visible = building.CanTrain(unit.Kind);
+            button.Visible = _configuration.CanTrain(building, unit.Kind);
             hasProduction |= button.Visible;
         }
         _training.Visible = hasProduction;
@@ -238,6 +247,8 @@ internal sealed class ProductionPanel
         UnitKind.EngineerSquad => "Engineers",
         UnitKind.Tank => "Tank",
         UnitKind.ReconHelicopter => "Recon helicopter",
+        UnitKind.AntiTankSquad => "Anti-Tank Squad",
+        UnitKind.MobileAirDefense => "Mobile Air Defense",
         _ => kind.ToString()
     };
 }

@@ -67,3 +67,37 @@ rules have their legacy values. A custom workshop effect participates
 in the effective configuration hash and requires a matching save.
 Legacy format 1 configuration input remains supported by
 `GameConfigurationLoader.Load(Stream)`.
+
+## Format 3 advanced combat
+
+The [advanced catalog](../../src/IronDominion.Infrastructure/Content/AdvancedContent.json)
+is selected with `--advanced-combat`. Each unit assigns an `armorId`,
+a `producerId`, and an ordered `weaponIds` list. Use an empty list
+for an unarmed unit and set the legacy `weaponId` field to null. Weapon
+order defines evaluation order and is part of the catalog fingerprint.
+Every building also assigns an `armorId`.
+
+The `armors` array defines stable IDs with five required decimal
+coefficients, `rifle`, `cannon`, `antiTank`, `antiAir`, and
+`explosive`. Each coefficient is in [0, 10]. Every format-3 weapon has a
+`combat` object with these fields.
+
+| Field | Allowed values |
+| --- | --- |
+| `damageType` | One of the five armor coefficient names |
+| `minimumRange` | 0 through `attackRangeMeters`, inclusive in meters |
+| `targets` | `ground`, `air`, or `ground, air` |
+| `delivery` and `flightTicks` | `instant` with 0 ticks or `delayed` with 1–1,200 ticks |
+| `impactPolicy` | `fixedPoint` or `trackTarget`. Instant weapons use `fixedPoint`. |
+| `splashRadius`, `edgeMultiplier` | Radius in meters from 0 to 4,096. Edge multiplier in [0, 1]. |
+
+Weapon maximum range is positive and capped at 4,096 m. The loader checks
+IDs and references and rejects mixed formats. The simulation continues
+to use the existing kind-based unit and command contracts. The adapter
+appends `AntiTankSquad` and `MobileAirDefense` to the existing enum to
+serve these contracts. Authored weapons, armor, and the new units'
+producer selections use stable IDs. Adding another playable unit still
+requires a runtime kind and a Godot view. Format 2 remains the default.
+
+See the [combat rules and balance](05-COMBAT-SYSTEM.md#sprint-4-advanced-combat)
+and the [format and tick decision](../03-ARCHITECTURE.md#adr-009-opt-in-weapon-profiles-and-scheduled-impacts).

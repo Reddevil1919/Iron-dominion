@@ -28,7 +28,7 @@ internal sealed class UnitMovement(
         unit => unit.Kind, unit => unit.SpeedMetersPerSecond / configuration.TickRate);
     private readonly Dictionary<EntityId, Route> _routes = new();
     private readonly SortedSet<EntityId> _tanks = new(entities.Units
-        .Where(unit => unit.Kind == UnitKind.Tank && unit.HitPoints > 0).Select(unit => unit.Id),
+        .Where(unit => unit.Kind.IsArmoredVehicle() && unit.HitPoints > 0).Select(unit => unit.Id),
         Comparer<EntityId>.Create((first, second) => first.Value.CompareTo(second.Value)));
     private readonly float _suppressedMovement = (float)(configuration.Suppression?.MovementMultiplier ?? 1);
 
@@ -88,7 +88,7 @@ internal sealed class UnitMovement(
     public SimVector? RouteDestination(EntityId id) => _routes.TryGetValue(id, out var route)
         ? route.Waypoints.Last() : null;
 
-    public bool CanOccupy(Unit unit, SimVector point) => unit.Kind != UnitKind.Tank
+    public bool CanOccupy(Unit unit, SimVector point) => !unit.Kind.IsArmoredVehicle()
         || !_tanks.Any(other => other != unit.Id && Positions.TryGetValue(other, out var center)
             && Vector2.DistanceSquared(Point(point), Point(center)) < TankSeparationSquared);
 
@@ -119,7 +119,7 @@ internal sealed class UnitMovement(
     public void Register(Unit unit)
     {
         Positions = Positions.Add(unit.Id, unit.Position);
-        if (unit.Kind == UnitKind.Tank)
+        if (unit.Kind.IsArmoredVehicle())
             _tanks.Add(unit.Id);
     }
 
@@ -179,7 +179,7 @@ internal sealed class UnitMovement(
         {
             var route = _routes[id];
             // All routes check for targets against the positions at the start of the movement phase.
-            if (route.AttackMove && combat?.HasTargetInRange(id, Positions) == true)
+            if (route.AttackMove && combat?.HasTargetInRange(id, Positions, tick) == true)
                 continue;
 
             var unit = (Unit)entities.Find(id)!;
@@ -194,7 +194,7 @@ internal sealed class UnitMovement(
                 var delta = new Vector2(waypoint.X - position.X, waypoint.Z - position.Z);
                 var distance = delta.Length();
                 var step = distance > remaining ? Position(Point(position) + delta * (remaining / distance)) : waypoint;
-                if (unit.Kind == UnitKind.Tank && FindTankBlocker(id, position, step, positions) is { } blocker)
+                if (unit.Kind.IsArmoredVehicle() && FindTankBlocker(id, position, step, positions) is { } blocker)
                 {
                     if ((tick + id.Value) % DetourIntervalTicks == 0)
                         TryDetour(position, route.Waypoints, blocker);

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using IronDominion.Domain;
+using System.Text.Json.Serialization;
 
 namespace IronDominion.Simulation;
 
@@ -8,7 +9,8 @@ public sealed record SimulationCheckpoint(long Tick, MatchResult Result,
     ImmutableArray<SectorState> Sectors, ImmutableArray<PlayerCheckpoint> Players,
     ImmutableArray<CommandCheckpoint> Pending, ImmutableArray<CommandSequence> UsedSequences,
     ImmutableArray<ConstructionSite>? ConstructionSites = null,
-    ImmutableArray<WorkshopResearchState>? WorkshopResearch = null);
+    ImmutableArray<WorkshopResearchState>? WorkshopResearch = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CombatCheckpoint? Combat = null);
 
 public readonly record struct UnitCheckpoint(EntityId Id, PlayerId Owner, UnitKind Kind,
     SimVector SpawnPosition, int StartingHitPoints, int HitPoints, SimVector? Position, RouteCheckpoint? Route,

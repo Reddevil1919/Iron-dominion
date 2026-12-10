@@ -34,7 +34,7 @@ internal sealed class UnitProduction(
     public CommandResult Enqueue(TrainUnitCommand command)
     {
         var producer = (Building)world.Find(command.Producer)!;
-        if (!producer.ProductionExit.HasValue || !producer.CanTrain(command.Kind)
+        if (!producer.ProductionExit.HasValue || !configuration.CanTrain(producer, command.Kind)
             || !_definitions.TryGetValue(command.Kind, out var definition))
             return new(false, "invalid_production_type");
 

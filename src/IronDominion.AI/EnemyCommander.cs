@@ -57,7 +57,7 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
         var producers = world.Buildings.Where(building => (building.Trains is UnitKind.InfantrySquad or UnitKind.Tank)
             && building.Exit is { } exit && commands.IsGroundExitWalkable(exit)).ToArray();
         var headquarters = world.Buildings.FirstOrDefault(building => building.Kind == BuildingKind.Headquarters);
-        if (!MaintainProducers(world, commands, headquarters, producers))
+        if (!MaintainProducers(world, commands, headquarters, producers) && !ProduceCounter(world, commands, producers))
             Produce(world, commands, producers);
         var clearing = ClearProductionExits(world, commands, producers);
         var living = world.Units.Select(unit => unit.Id).ToHashSet();
@@ -70,12 +70,23 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
         {
             _captureOrder = null;
             foreach (var unit in world.Units.Where(unit => !clearing.Contains(unit.Id)))
-                Engage(unit, threat, commands);
+            {
+                var target = unit.Kind == UnitKind.MobileAirDefense
+                    ? world.Contacts.FirstOrDefault(contact => contact.Kind == EnemyContactKind.Aircraft) : threat;
+                if (target is not null)
+                    Engage(unit, target, commands);
+            }
             return;
         }
 
+        if (configuration.Combat is not null && world.Contacts.FirstOrDefault(contact =>
+                contact.Kind == EnemyContactKind.Aircraft) is { } aircraft)
+            foreach (var unit in world.Units.Where(unit => unit.Kind == UnitKind.MobileAirDefense && !clearing.Contains(unit.Id)))
+                Engage(unit, aircraft, commands);
+
         var capturing = CaptureNearest(world, commands, clearing);
-        var available = world.Units.Where(unit => unit.Id != capturing && !clearing.Contains(unit.Id)).ToArray();
+        var available = world.Units.Where(unit => unit.Id != capturing && !clearing.Contains(unit.Id)
+            && unit.Kind != UnitKind.MobileAirDefense).ToArray();
         if (world.Units.Length >= AssaultForceSize && available.Any(unit => unit.Kind == UnitKind.Tank))
         {
             var target = world.Contacts.FirstOrDefault(contact => contact.Kind == EnemyContactKind.Headquarters);
@@ -89,6 +100,29 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
                 Scout(world, headquarters?.Position, available, commands);
             }
         }
+    }
+
+    private bool ProduceCounter(PlayerObservation world, PlayerCommands commands, FriendlyBuilding[] producers)
+    {
+        if (configuration.Combat is not { } profile)
+            return false;
+        foreach (var kind in new[] { UnitKind.MobileAirDefense, UnitKind.AntiTankSquad })
+        {
+            var threat = kind == UnitKind.MobileAirDefense
+                ? world.Contacts.Any(contact => contact.Kind == EnemyContactKind.Aircraft)
+                : world.Contacts.Any(contact => contact.ArmorId is "light_armor" or "heavy_armor");
+            if (!threat || !_definitions.TryGetValue(kind, out var definition)
+                || world.Credits < definition.Cost || world.Units.Any(unit => unit.Kind == kind))
+                continue;
+            var kindOfProducer = profile.Units[kind].Producer;
+            var producer = producers.FirstOrDefault(building => building.Kind == kindOfProducer && !building.IsTraining);
+            if (producer is not null)
+            {
+                commands.Train(producer.Id, kind);
+                return true;
+            }
+        }
+        return false;
     }
 
     private void Produce(PlayerObservation world, PlayerCommands commands, FriendlyBuilding[] producers)
@@ -146,6 +180,16 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
     private void Engage(FriendlyUnit unit, EnemyContact target, PlayerCommands commands)
     {
         var range = _definitions[unit.Kind].AttackRangeMeters;
+        if (configuration.Combat is { } profile)
+        {
+            var domain = target.Kind == EnemyContactKind.Aircraft ? TargetDomain.Air : TargetDomain.Ground;
+            if (!profile.CanTarget(unit.Kind, domain))
+                return;
+            // The simulation chooses a reachable position within the compatible weapon's full range band.
+            _approaches.Remove(unit.Id);
+            commands.Attack(unit.Id, target.Id);
+            return;
+        }
         if (DistanceSquared(unit.Position, target.Position) <= range * range && target.Observers.Contains(unit.Id))
         {
             _approaches.Remove(unit.Id);

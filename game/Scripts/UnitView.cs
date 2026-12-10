@@ -16,6 +16,7 @@ public partial class UnitView : StaticBody3D
     private HelicopterMotion? _helicopter;
     private long? _launchTick;
     private Node3D _model = null!;
+    private MeshInstance3D? _airDefense;
     private float _movementHeading;
     private Node3D? _tankAimTarget;
     private float _speed;
@@ -29,9 +30,9 @@ public partial class UnitView : StaticBody3D
     public UnitKind Kind { get; private set; }
     public PlayerId Player { get; private set; }
 
-    public Vector3 ShotOrigin(int rifle = 0) => _tank?.Muzzle ?? _infantry!.Muzzle(rifle);
+    public Vector3 ShotOrigin(int rifle = 0) => _tank?.Muzzle ?? _infantry?.Muzzle(rifle) ?? _model.ToGlobal(new Vector3(0, 2.2f, -0.64f));
     public Mesh? TurretMesh => _tank?.TurretMesh;
-    internal MeshInstance3D? ArmorMesh => _tank?.Hull;
+    internal MeshInstance3D? ArmorMesh => _tank?.Hull ?? _airDefense;
     internal Transform3D ContactPose => _model.GetGlobalTransformInterpolated();
     internal Vector3? EngineSmokeOrigin => _tank?.EngineSmokeOrigin;
     internal Vector3 TrackForward => -_model.GlobalBasis.Z;
@@ -83,6 +84,11 @@ public partial class UnitView : StaticBody3D
         view.AddChild(view._model);
         if (tank)
             view._tank = new TankMotion(view._model, art.Tank, unit.HitPoints);
+        else if (unit.Kind == UnitKind.MobileAirDefense)
+        {
+            view._airDefense = new MeshInstance3D { Name = "AirDefenseCarrier", Mesh = art.AirDefense };
+            view._model.AddChild(view._airDefense);
+        }
         else if (aircraft)
             view._helicopter = new HelicopterMotion(view._model, art.Identification);
         else
@@ -161,6 +167,11 @@ public partial class UnitView : StaticBody3D
             if (_speed < 0.05f)
                 _movementHeading = aim;
             infantry.BeginBurst();
+        }
+        else if (_airDefense is not null)
+        {
+            if (_speed < 0.05f)
+                _movementHeading = aim;
         }
         else if (_tank is { } tank)
         {
@@ -251,6 +262,7 @@ public partial class UnitView : StaticBody3D
         };
         AddChild(_coverIndicator);
         var engineer = Kind == UnitKind.EngineerSquad;
-        _infantry = new InfantryMotion(_model, engineer ? art.Engineers : art.Infantry, engineer);
+        _infantry = new InfantryMotion(_model, engineer ? art.Engineers
+            : Kind == UnitKind.AntiTankSquad ? art.AntiTank : art.Infantry, engineer);
     }
 }

@@ -51,6 +51,30 @@ internal sealed partial class BattlefieldEffects
             FireRifles(visibility, shot.Tick, attacker, target);
     }
 
+    public void FireWeapon(WeaponFired shot, UnitView attacker, ShotSurface target,
+        bool sourceDestroyed, bool targetDestroyed)
+    {
+        var visibility = new Visibility(sourceDestroyed ? null : shot.Attacker, targetDestroyed ? null : shot.Target);
+        var muzzle = attacker.ShotOrigin();
+        if (shot.ImpactTick == shot.Tick)
+        {
+            if (shot.DamageType == DamageType.Cannon)
+                FireCannon(visibility, shot.Tick, muzzle, target);
+            else
+                FireRifles(visibility, shot.Tick, attacker, target);
+            return;
+        }
+
+        var flight = (float)(shot.ImpactTick - shot.Tick);
+        var end = target.Center + Vector3.Up * 1.1f;
+        var direction = (end - muzzle).Normalized();
+        _audio?.Queue(BattlefieldCue.Cannon, muzzle, shot.Tick, visibility.Source, visibility.Target);
+        _cannons.Emit(new Particle(visibility, shot.Tick, 2.5f, muzzle, direction * 1.8f,
+            0.9f, CannonFlash, 1f, Shape.Blast));
+        _shells.Emit(new Particle(visibility, shot.Tick, flight, muzzle,
+            (end - muzzle) * (Engine.PhysicsTicksPerSecond / flight), 0.32f, new Color("facd82"), 1f, Shape.Shell));
+    }
+
     private void FireRifles(Visibility visibility, long tick, UnitView attacker, ShotSurface target)
     {
         var spacing = InfantryMotion.ShotIntervalSeconds * Engine.PhysicsTicksPerSecond;

@@ -2,7 +2,7 @@ using IronDominion.Domain;
 
 namespace IronDominion.Simulation;
 
-internal sealed class CommandValidator(WorldEntities entities)
+internal sealed class CommandValidator(WorldEntities entities, GameConfiguration? configuration)
 {
     private static readonly CommandResult Accepted = new(true, null);
 
@@ -35,7 +35,7 @@ internal sealed class CommandValidator(WorldEntities entities)
             var result = ValidateActor(player, unit.Owner, health[id]);
             if (!result.Accepted)
                 return result;
-            if (order == UnitOrder.Attack && !unit.Kind.CanAttack())
+            if (order == UnitOrder.Attack && !(configuration?.Combat is { } profile ? !profile.Units[unit.Kind].Weapons.IsEmpty : unit.Kind.CanAttack()))
                 return new(false, "unit_cannot_attack");
             if (order == UnitOrder.Repair && unit.Kind != UnitKind.EngineerSquad)
                 return new(false, "unit_cannot_repair");

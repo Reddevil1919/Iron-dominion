@@ -129,3 +129,33 @@ targets. The grid updates from authoritative positions, removes casualties
 and rebuilds after load. It carries no persistent state. Observation and
 pathfinding retain their existing queries. The benchmark and seeded grid
 parity tests describe the basis for the 16-meter default.
+
+## ADR-009 Opt-in weapon profiles and scheduled impacts
+
+Content format 3 projects its ordered weapon slots, armor matrix and
+producer IDs through the existing registry and kind adapter. The two
+new unit kinds extend the current enum by appending values. Existing
+format-2 content keeps its original projection, neutral armor and
+single instant weapon behavior. The Golden Match applies to that
+profile. Both profiles share movement, health, suppression and
+simultaneous damage finalization.
+
+At 20 Hz the weapon system dequeues due impacts in impact tick, shooter
+ID and slot order. It then acquires and fires in attacker ID and slot
+order using the uniform grid and exact eligibility checks. Damage from
+both phases resolves together by target ID. Pending projectiles store
+their launch and impact ticks, shooter, original target, weapon ID,
+origin and aim. Per-weapon ready ticks and pending projectiles are
+validated on restore. The uniform grid remains derived state.
+
+Legacy runs still write format 7 and can read the supported historical
+formats. Format 8 binds advanced saves to the authored combat
+fingerprint in addition to the scenario and effective configuration.
+Advanced and legacy modes have separate slots and cannot open one
+another's saves. This keeps the original game and format-7 restore
+path available alongside format 8.
+
+Godot consumes launch and impact events for animation, particles and
+existing positional audio. It gates launches by actor visibility and
+impacts by current line of sight. Loading restores damage scheduling
+without replaying historical muzzle flashes and audio.

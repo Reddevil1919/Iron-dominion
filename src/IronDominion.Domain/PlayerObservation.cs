@@ -13,5 +13,5 @@ public sealed record FriendlyBuilding(EntityId Id, BuildingKind Kind, SimVector 
     UnitKind? Trains, SimVector? Exit, bool IsTraining);
 public enum EnemyContactKind { Unit, Headquarters, Barracks, Structure, Aircraft }
 public sealed record EnemyContact(EntityId Id, EnemyContactKind Kind, SimVector Position,
-    ImmutableArray<EntityId> Observers);
+    ImmutableArray<EntityId> Observers, string? ArmorId = null);
 public readonly record struct SectorSite(EntityId Id, SimVector Position, PlayerId? Owner);

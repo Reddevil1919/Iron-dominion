@@ -5,10 +5,11 @@ using System.Text.Json;
 using Godot;
 using IronDominion.Application;
 using IronDominion.Domain;
+using IronDominion.Simulation;
 
 namespace IronDominion.Game;
 
-internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyList<Unit> units) : IDisposable
+internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyList<Unit> units, bool advanced) : IDisposable
 {
     private const int WarmupSeconds = 5;
     private const int OrderIntervalTicks = 80;
@@ -27,13 +28,15 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
     private int _damageEvents;
     private int _destroyedActors;
     private bool _finished;
+    private CombatMetrics _firstCombat;
+    private CombatMetrics _lastCombat;
     private int _repairTicks;
     private int _allQueuesTicks;
     private int _scoutTicks;
     private int WarmupTicks => options.Depot ? DepotBenchmarkScenario.WarmupTicks : WarmupSeconds * GameConfiguration.FixedTickRate;
     private long EndTick => WarmupTicks + (long)options.Seconds * GameConfiguration.FixedTickRate;
 
-    public static Unit[] CreateRoster(BenchmarkOptions options, PlayerId blue, PlayerId orange)
+    public static Unit[] CreateRoster(BenchmarkOptions options, PlayerId blue, PlayerId orange, bool advanced = false)
     {
         var count = options.Units / 2;
         var rows = (count + 3) / 4;
@@ -44,6 +47,14 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             var x = (13 + 2 * (i % 4)) * (team == 0 ? -1 : 1);
             var z = -48f + i / 4 * 96f / (rows - 1);
             var kind = i % 5 == 0 ? UnitKind.Tank : UnitKind.InfantrySquad;
+            if (advanced)
+                kind = (i % 10) switch
+                {
+                    1 or 6 => UnitKind.AntiTankSquad,
+                    2 or 7 => UnitKind.MobileAirDefense,
+                    3 => UnitKind.ReconHelicopter,
+                    _ => kind
+                };
             units[team * count + i] = new Unit(new EntityId(100 + team * count + i),
                 team == 0 ? blue : orange, new SimVector(x, z), kind, 1_000_000);
         }
@@ -76,9 +87,10 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
         }
     }
 
-    public void RecordTick(long startedAt, IReadOnlyList<IGameEvent> events, IReadOnlyWorld world)
+    public void RecordTick(long startedAt, IReadOnlyList<IGameEvent> events, IReadOnlyWorld world, CombatMetrics combat)
     {
         var elapsed = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
+        _lastCombat = combat;
         if (_finished || (options.FixedTickWindow
             ? world.Tick <= WarmupTicks || world.Tick > EndTick
             : _startedAt == 0))
@@ -100,7 +112,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
         {
             switch (gameEvent)
             {
-                case ShotFired: _shots++; break;
+                case ShotFired or WeaponFired: _shots++; break;
                 case EntityDamaged: _damageEvents++; break;
                 case EntityDestroyed: _destroyedActors++; break;
             }
@@ -128,6 +140,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
 
             _startedAt = _lastFrame = now;
             _firstPathRequests = pathRequests;
+            _firstCombat = _lastCombat;
             SampleMemory(now);
             return false;
         }
@@ -174,7 +187,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
                 activeRepairTicks = _repairTicks,
                 airborneScoutTicks = _scoutTicks
             } : null,
-            profile = options.V2 ? "v2-sprint-1" : null,
+            profile = advanced ? "v2-advanced-combat" : options.V2 ? "v2-sprint-1" : null,
             measurementTicks = options.FixedTickWindow ? new { first = WarmupTicks + 1, last = EndTick } : null,
             wallSeconds,
             display,
@@ -198,6 +211,10 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             acceptedMoveOrders = _accepted,
             rejectedMoveOrders = _rejected,
             shots = _shots,
+            weaponEvaluations = _lastCombat.WeaponEvaluations - _firstCombat.WeaponEvaluations,
+            spatialCandidates = _lastCombat.SpatialCandidates - _firstCombat.SpatialCandidates,
+            projectilesLaunched = _lastCombat.ProjectilesLaunched - _firstCombat.ProjectilesLaunched,
+            projectileImpacts = _lastCombat.ProjectileImpacts - _firstCombat.ProjectileImpacts,
             damageEvents = _damageEvents,
             destroyedActors = _destroyedActors,
             peakWorkingSetBytes = _peakWorkingSet,
