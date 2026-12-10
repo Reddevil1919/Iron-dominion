@@ -1,5 +1,40 @@
 # Implementation status
 
+## V2 Sprint 6 — economy, logistics and base development
+
+Sprint 6 started from main at `573bd26880bc01523e0bd231b947e999a95771ff`.
+V2-019 through V2-022 add finite stockpiles, Supply Trucks, Supply
+Centers, Power Plants, and Construction Bulldozers. Launch Desert
+Supply with `-- --profile economy`. The economy includes the existing
+advanced combat and formations and uses its own format-10 save slot.
+The legacy and combat profiles retain format-7 through format-9
+compatibility. [Rules and Windows playtest](docs/v2/20-ECONOMY-AUTHORING.md)
+
+The player and AI use the same commands. Finite reserves are debited
+only when loading completes, and successful unloads credit the owning
+player. Power deficits halve research and production work. HQ builder
+recovery and construction stay at full speed. A replacement builder
+resumes the reserved work. [ADR-011](docs/03-ARCHITECTURE.md#adr-011-economic-profile-and-physical-supply-accounting)
+
+| Verification | Observed result |
+| --- | --- |
+| `dotnet build IronDominion.sln -c Release --no-restore` | Passed with zero warnings and errors. |
+| `dotnet test IronDominion.sln -c Release --no-build` | All 291 xUnit cases passed, including all seven logistics phases across save/load, conservation, invalid transfers, brownouts, builder replacement, and AI recovery. |
+| Golden Match | Final tick `855` and original digest `9E9B435E33DA9A41E2506F26CD8D0325A135B2BF0771F849B13E916BD95092C4`. |
+| `scripts/validate-godot.sh` | All 29 headless scenarios passed. Desert Supply exercises brownout and power recovery, cargo after load, two trucks sharing finite stock, depletion and reassignment, depot and truck destruction, replacement-builder construction, a scripted victory, and active opponent logistics and unit production. Existing intermittent Godot shutdown warnings remain. |
+| GitHub Actions | An account billing lock prevented the [.NET](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48611628272), [Godot](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48611628230) and [Windows](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48611628234) jobs from starting. |
+
+Legacy and advanced workload counters matched Sprint 5. The 400-actor
+headless tail latency and the 10-, 20- and 50-truck simulation results
+are in the [performance report](docs/09-PERFORMANCE.md#v2-022-sprint-6-economy-and-logistics-comparison).
+
+Single-lane opposing flows remain a limitation and are tracked in
+[issue #60](https://github.com/Reddevil1919/Iron-dominion/issues/60).
+The game uses one reservation at each loading or unloading point.
+The scripted economy victory uses a controlled late-match checkpoint.
+Native Windows, physical GPU performance, and a human playthrough
+remain unverified.
+
 ## V2 Sprint 5 — advanced movement and formations
 
 Sprint 5 started from main at `4aba94bde696b6b7c9bb8e58c605768c39b6f4e3`.

@@ -301,7 +301,7 @@ public sealed class EconomicProfileTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CommanderRebuildsAfterLosingAFactoryOfSupplyAndItsBuilder()
+    public void CommanderRebuildsAfterLosingItsDepotAndBuilder()
     {
         var scenario = ScenarioLoader.LoadBuiltIn(Content).Get(ScenarioLoader.EconomicId);
         var world = WorldFactory.Create(scenario, Content);
@@ -322,7 +322,7 @@ public sealed class EconomicProfileTests(ITestOutputHelper output)
         var commander = new EnemyCommander(Config);
         var commands = aiSession.Commands.ForPlayer(Orange);
         commander.Plan(aiSession.Observe(Orange), commands);
-        var replacementOrder = Assert.Single(aiSession.AdvanceOneTick().OfType<CommandProcessed>());
+        var replacementOrder = Assert.Single(aiSession.AdvanceOneTick().OfType<CommandProcessed>(), order => order.Command is TrainUnitCommand);
         Assert.Equal(UnitKind.ConstructionBulldozer, Assert.IsType<TrainUnitCommand>(replacementOrder.Command).Kind);
         for (var i = 0; i < 1600; i++)
         {

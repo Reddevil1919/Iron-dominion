@@ -413,3 +413,58 @@ An exploratory opposing-flow run in the 2.5 m corridor stalled with
 The tested coordinator resolves opposing traffic when there is room
 to yield. Single-lane opposing groups may require the player to stage
 one group outside the passage.
+
+## V2-022 Sprint 6 economy and logistics comparison
+
+The compatibility comparison used the same Logistics Depot workloads
+as Sprint 5, including the separate advanced-combat profile. Samples
+are headless Godot 4.6.3 .NET Debug on Debian 13.6, Compatibility,
+fixed step at 20 FPS, two logical CPUs on a shared cloud host. FPS is
+unavailable in headless mode.
+
+| Profile | Actors | Ticks | Sprint 5 p95 (ms) | Sprint 6 tick p50 / p95 / p99 (ms) | Peak working set (MiB) | Paths | Shots / damage |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | --- |
+| Legacy | 50 | 600 | 0.65 | 0.18 / 0.67 / 1.02 | 495.2 | 350 | 200 / 200 |
+| Legacy | 100 | 600 | 0.81 | 0.46 / 1.06 / 1.76 | 505.4 | 700 | 472 / 472 |
+| Legacy | 200 | 600 | 2.03 | 1.40 / 3.38 / 7.01 | 515.0 | 1616 | 840 / 838 |
+| Legacy | 400 | 80 | 11.29 | 5.15 / 15.78 / 60.50 | 535.4 | 1138 | 368 / 366 |
+| Advanced combat | 100 | 600 | 1.25 | 0.55 / 1.03 / 2.13 | 502.8 | 645 | 562 / 690 |
+
+All baseline path requests, move outcomes, weapon evaluations, spatial
+candidates, damage events and projectile counts matched Sprint 5.
+The direct 400-actor comparison measures 80 ticks after warmup.
+The first Sprint 6 sample's p99 rose from Sprint 5's 44.31 ms to
+60.50 ms and exceeded the 50 ms tick interval. The repeat after the
+full Godot suite measured 4.84 / 7.09 / 16.99 ms at p50/p95/p99 with the
+same counters. Use the earlier commands to reproduce both profiles. Shared-runner samples do not establish a
+hardware performance trend.
+
+### Logistics workloads
+
+The Release simulation benchmark runs 1,200 ticks on reproducible
+parallel lanes, with five trucks per reserve/depot pair. All trucks
+receive collection orders on tick 1. The 50-truck workload also
+orders six infantry squads to move and queues another squad while
+trucks operate. It uses the real movement, power, production and
+accounting rules with a deterministic straight-path test adapter.
+Working set is sampled at the end of each test and includes the test host.
+Idle ticks sum time parked or waiting on a blocked logistics retry.
+Cycle time is measured from dispatch through a successful delivery.
+Failed attempts exclude routine dock contention. Congestion and
+replans come from the movement coordinator.
+
+| Trucks | Tick p50 / p95 / p99 (ms) | Transactions | Deliveries | Mean cycle (s) | Idle truck ticks | Failed attempts | Paths | Replans | Congestion | Logistics credits | Working set (MiB) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 0.050 / 0.160 / 0.311 | 51 | 8 | 21.28 | 7251 | 0 | 25 | 0 | 21 | 800 | 118.1 |
+| 20 | 0.098 / 0.294 / 0.688 | 88 | 15 | 24.54 | 14589 | 0 | 45 | 1 | 91 | 1500 | 110.6 |
+| 50 | 0.330 / 0.747 / 4.673 | 148 | 27 | 26.99 | 38286 | 0 | 111 | 22 | 334 | 2700 | 136.0 |
+
+```bash
+IRON_LOGISTICS_BENCH=1 dotnet test tests/IronDominion.Integration.Tests -c Release --no-build \
+    --filter FullyQualifiedName~LogisticsWorkload --logger 'console;verbosity=detailed'
+```
+
+The live Desert Supply smoke also sends two trucks through the same
+working depot and verifies conservation, depletion and reassignment
+after one shared reserve is exhausted. Narrow single-lane opposing
+traffic remains [issue #60](https://github.com/Reddevil1919/Iron-dominion/issues/60).

@@ -46,7 +46,7 @@ public partial class Battlefield
 
         foreach (var stock in scenario.ResourceNodes)
         {
-            var body = new StaticBody3D { Name = $"Stock_{stock.Id}", CollisionLayer = UnitView.PickingLayer,
+            var body = new StaticBody3D { Name = $"Stock_{stock.Id}", Visible = false, CollisionLayer = 0,
                 CollisionMask = 0, Position = new Vector3(stock.Position.X, 0, stock.Position.Z) };
             var mesh = new ArtMesh();
             mesh.Box(new(0, 0.2f, 0), new(5, 0.4f, 4), "786858");
