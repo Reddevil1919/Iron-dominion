@@ -349,3 +349,67 @@ mkdir -p /tmp/iron-v2-benchmark
 "$GODOT_BIN" --headless --fixed-fps 20 --quit-after 850 --path game -- \
     --advanced-combat --benchmark 100 30 /tmp/iron-v2-benchmark/advanced-100.json --v2-baseline
 ```
+
+## V2-018 Sprint 5 movement comparison
+
+The Godot comparison ran on Debian 13.6 x86-64 with Godot 4.6.3 .NET Debug
+in headless Compatibility. Godot saw two logical CPUs. The benchmark
+uses the original fixed-step roster, map, order timing, and movement
+rules. This includes the separate Sprint 4 advanced combat workload.
+Each row is one shared-cloud sample. The results give no physical GPU
+or native Windows measurements.
+
+| Profile | Actors | Ticks | Sprint 4 tick p95 (ms) | Sprint 5 p50 / p95 / p99 (ms) | Peak working set (MiB) | Paths | Shots / damage |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | --- |
+| Legacy | 50 | 600 | 0.54 | 0.23 / 0.65 / 1.71 | 494.9 | 350 | 200 / 200 |
+| Legacy | 100 | 600 | 0.96 | 0.44 / 0.81 / 1.44 | 505.4 | 700 | 472 / 472 |
+| Legacy | 200 | 600 | 1.98 | 1.27 / 2.03 / 3.71 | 514.5 | 1616 | 840 / 838 |
+| Legacy | 400 | 80 | 7.44 | 4.46 / 11.29 / 44.31 | 538.2 | 1138 | 368 / 366 |
+| Advanced combat | 100 | 600 | 0.89 | 0.62 / 1.25 / 2.98 | 498.8 | 645 | 562 / 690 |
+
+Path requests, accepted and rejected orders, damage events, spatial
+candidates, weapon evaluations and projectile counts matched Sprint 4.
+The 400-actor window remains 80 ticks. See the preceding commands for
+the legacy and advanced combat workloads.
+
+### Advanced movement workload
+
+The Release xUnit workload sends each actor 85 m across a grid of
+fixed parallel lanes. It submits all orders on tick 1 and measures
+through the final completion. This synthetic workload uses no random
+inputs and no rendering. Working set is the test host after each case
+and includes earlier cases that used the same host. Mean travel time
+starts at route acceptance. Congestion counts entries into a blocked
+episode. Recovery counts progress after a run of at least 12 blocked
+ticks. The logs include successful results for every size.
+
+| Actors | Ticks | Tick p50 / p95 / p99 (ms) | Paths | Deferred | Replans | Spatial candidates | Congestion | Recoveries | Completed | Mean travel (s) | Working set (MiB) |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 | 425 | 0.038 / 0.136 / 0.261 | 20 | 0 | 0 | 47646 | 0 | 0 | 20/20 | 21.25 | 113.8 |
+| 50 | 427 | 0.120 / 0.256 / 0.387 | 50 | 26 | 0 | 180710 | 32 | 0 | 50/50 | 21.28 | 136.0 |
+| 100 | 429 | 0.901 / 8.484 / 37.329 | 100 | 76 | 0 | 403484 | 180 | 0 | 100/100 | 21.34 | 111.2 |
+| 200 | 433 | 1.097 / 2.683 / 23.570 | 200 | 176 | 0 | 852688 | 824 | 0 | 200/200 | 21.46 | 131.4 |
+
+```bash
+IRON_MOVEMENT_BENCH=1 dotnet test tests/IronDominion.Integration.Tests -c Release --no-build \
+    --filter FullyQualifiedName~FixedMovementWorkload --logger 'console;verbosity=detailed'
+```
+
+### Controlled corridor geometry
+
+The Godot headless smoke runs the production rectangle router with
+20 rifle squads of radius 0.85 m and speed 4 m/s. The straight corridor
+is 10 m long. Its widths below refer to walkable centerline space.
+The two-way fixture uses ten squads from each side and restores a
+checkpoint during congestion to check replay parity.
+
+| Flow | Width (m) | Completion ticks / seconds | Minimum pair separation (m) | Paths | Replans | Stuck at finish |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| One way | 2.5 | 360 / 18.0 | 1.928 | 20 | 0 | 0 |
+| Opposing | 10 | 310 / 15.5 | 1.700 | 25 | 5 | 0 |
+
+An exploratory opposing-flow run in the 2.5 m corridor stalled with
+17 actors blocked for at least 12 ticks when stopped at tick 1,400.
+The tested coordinator resolves opposing traffic when there is room
+to yield. Single-lane opposing groups may require the player to stage
+one group outside the passage.
