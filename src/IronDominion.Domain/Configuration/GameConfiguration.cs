@@ -20,7 +20,8 @@ public sealed class GameConfiguration
         ImmutableArray<UnitDefinition> units,
         ImmutableArray<BuildingDefinition> buildings,
         SuppressionRules? suppression = null,
-        WorkshopRules? workshop = null)
+        WorkshopRules? workshop = null,
+        CombatProfile? combat = null)
     {
         if (schemaVersion != CurrentSchemaVersion)
             throw new ArgumentOutOfRangeException(nameof(schemaVersion), schemaVersion, "Unsupported configuration version.");
@@ -50,6 +51,7 @@ public sealed class GameConfiguration
         Buildings = buildings;
         Suppression = suppression;
         Workshop = workshop ?? WorkshopTechnology.LegacyRules;
+        Combat = combat;
     }
 
     public int SchemaVersion { get; }
@@ -67,6 +69,14 @@ public sealed class GameConfiguration
     // Schema 1 JSON and its historical checkpoint hash exclude the workshop rules.
     [JsonIgnore]
     public WorkshopRules Workshop { get; }
+
+    [JsonIgnore]
+    public CombatProfile? Combat { get; }
+
+    public bool CanTrain(Building producer, UnitKind kind) => Combat is { } profile
+        ? producer.ProductionExit.HasValue && profile.Units.TryGetValue(kind, out var armament)
+            && armament.Producer == producer.Kind
+        : producer.CanTrain(kind);
 
     private static void ValidateUnits(ImmutableArray<UnitDefinition> units)
     {

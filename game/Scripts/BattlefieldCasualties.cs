@@ -28,7 +28,7 @@ internal sealed class BattlefieldCasualties : IDisposable
     public void Emit(UnitView unit, long tick, bool friendly)
     {
         var site = unit.GlobalPosition;
-        if (unit.TurretMesh is { } turret)
+        if ((unit.TurretMesh ?? (unit.Kind.IsArmoredVehicle() ? unit.ArmorMesh?.Mesh : null)) is { } turret)
             ScatterTank(unit.Id, tick, site, friendly, turret);
         else
             DropSquad(unit, tick, site, friendly);

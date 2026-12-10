@@ -65,6 +65,8 @@ internal sealed class SelectionPanel
         var tanks = 0;
         var engineers = 0;
         var aircraft = 0;
+        var antiTank = 0;
+        var airDefense = 0;
         var repairing = 0;
         var protectedUnits = 0;
         long hp = 0;
@@ -78,6 +80,10 @@ internal sealed class SelectionPanel
                 infantry++;
             else if (view.Kind == UnitKind.Tank)
                 tanks++;
+            else if (view.Kind == UnitKind.AntiTankSquad)
+                antiTank++;
+            else if (view.Kind == UnitKind.MobileAirDefense)
+                airDefense++;
             else if (view.Kind.IsAirborne())
                 aircraft++;
             else
@@ -92,7 +98,7 @@ internal sealed class SelectionPanel
             maxHp += _maximumHealth[view.Kind];
         }
 
-        var count = infantry + tanks + engineers + aircraft;
+        var count = infantry + tanks + engineers + aircraft + antiTank + airDefense;
         _panel.Visible = count > 0;
         if (count == 0)
             return;
@@ -100,8 +106,9 @@ internal sealed class SelectionPanel
         var attackMoveLabel = _orders.AttackMoveArmed ? "Click ground" : "Attack move";
         if (_attackMove.Text != attackMoveLabel)
             _attackMove.Text = attackMoveLabel;
-        _attackMove.Disabled = infantry + tanks == 0;
-        var title = aircraft == 1 ? "Recon helicopter"
+        _attackMove.Disabled = infantry + tanks + antiTank + airDefense == 0;
+        var title = antiTank == 1 ? "Anti-Tank Squad" : airDefense == 1 ? "Mobile Air Defense"
+            : aircraft == 1 ? "Recon helicopter"
             : engineers == 1 ? "Engineers" : infantry == 1 ? "Infantry squad" : "Tank";
         HudStyle.SetText(_title, count == 1 ? title : $"{count} units selected");
         _composition.Visible = count > 1;
@@ -112,6 +119,10 @@ internal sealed class SelectionPanel
                 composition += $" · {engineers} eng.";
             if (aircraft > 0)
                 composition += $" · {aircraft} air";
+            if (antiTank > 0)
+                composition += $" · {antiTank} AT";
+            if (airDefense > 0)
+                composition += $" · {airDefense} AA";
             HudStyle.SetText(_composition, composition);
         }
         HudStyle.SetText(_health, $"{hp} / {maxHp} HP");

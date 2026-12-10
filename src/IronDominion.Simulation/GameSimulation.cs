@@ -5,6 +5,8 @@ namespace IronDominion.Simulation;
 
 public sealed partial class GameSimulation : IGameSimulation
 {
+    public CombatMetrics CombatMetrics => _combat?.Metrics ?? default;
+
     public const int TicksPerSecond = GameConfiguration.FixedTickRate;
 
     private readonly PriorityQueue<GameCommand, (long Tick, int Player, long Sequence)> _pending = new();
@@ -35,7 +37,7 @@ public sealed partial class GameSimulation : IGameSimulation
     {
         ArgumentNullException.ThrowIfNull(entities);
         _entities = entities.Copy();
-        _validator = new CommandValidator(_entities);
+        _validator = new CommandValidator(_entities, null);
         _initialPositions = _entities.Units.ToImmutableDictionary(unit => unit.Id, unit => unit.Position);
         _initialHealth = UnitCombat.InitialHealth(_entities);
         _initialSectors = _entities.Sectors.OrderBy(sector => sector.Id.Value)
@@ -48,6 +50,7 @@ public sealed partial class GameSimulation : IGameSimulation
     public GameSimulation(WorldEntities entities, GameConfiguration configuration, INavigationService navigation)
         : this(entities)
     {
+        _validator = new CommandValidator(_entities, configuration);
         _unitDefinitions = configuration.Units.ToDictionary(unit => unit.Kind);
         _movement = new UnitMovement(_entities, configuration, navigation);
     }

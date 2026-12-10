@@ -51,3 +51,9 @@ They still require the historical battlefield and configuration checks.
 
 See [ADR-008](../03-ARCHITECTURE.md#adr-008-versioned-battlefields-and-deterministic-spatial-candidates)
 and the [content authoring guide](17-CONTENT-AUTHORING.md).
+
+An opt-in advanced combat profile uses the same scenario definitions.
+Pass `--advanced-combat` to default to Desert Outpost or combine it
+with `--scenario logistics_depot`. Advanced matches use a separate
+`match-<scenario-id>-advanced.json` format-8 slot. The map alone does
+not select the profile.

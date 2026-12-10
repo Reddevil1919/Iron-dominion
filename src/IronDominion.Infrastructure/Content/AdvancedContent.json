@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 3,
+  "rules": {
+    "tickRate": 20,
+    "startingCredits": 500,
+    "headquartersIncomePerSecond": 5,
+    "sectorIncomePerSecond": 2,
+    "captureSeconds": 10,
+    "captureRadiusMeters": 6,
+    "infantryCoverMultiplier": 0.7,
+    "suppression": {
+      "durationTicks": 24,
+      "movementMultiplier": 0.65
+    }
+  },
+  "units": [
+    {
+      "id": "rifle",
+      "maxHp": 400,
+      "cost": 100,
+      "buildTicks": 160,
+      "speedMetersPerSecond": 4,
+      "weaponId": null,
+      "armorId": "infantry",
+      "producerId": "barracks",
+      "weaponIds": [
+        "rifle_burst"
+      ]
+    },
+    {
+      "id": "tank",
+      "maxHp": 600,
+      "cost": 500,
+      "buildTicks": 400,
+      "speedMetersPerSecond": 3,
+      "weaponId": null,
+      "armorId": "heavy_armor",
+      "producerId": "tank_factory",
+      "weaponIds": [
+        "tank_cannon",
+        "coaxial_burst"
+      ]
+    },
+    {
+      "id": "engineer",
+      "maxHp": 300,
+      "cost": 150,
+      "buildTicks": 200,
+      "speedMetersPerSecond": 4,
+      "weaponId": null,
+      "armorId": "infantry",
+      "producerId": "barracks",
+      "weaponIds": []
+    },
+    {
+      "id": "recon_heli",
+      "maxHp": 250,
+      "cost": 180,
+      "buildTicks": 240,
+      "speedMetersPerSecond": 12,
+      "visionRangeMeters": 55,
+      "weaponId": null,
+      "armorId": "aircraft",
+      "producerId": "airport",
+      "weaponIds": []
+    },
+    {
+      "id": "at_squad",
+      "maxHp": 320,
+      "cost": 200,
+      "buildTicks": 240,
+      "speedMetersPerSecond": 3.6,
+      "weaponId": null,
+      "armorId": "infantry",
+      "producerId": "barracks",
+      "weaponIds": [
+        "at_rocket"
+      ]
+    },
+    {
+      "id": "aa_vehicle",
+      "maxHp": 450,
+      "cost": 350,
+      "buildTicks": 360,
+      "speedMetersPerSecond": 3.8,
+      "visionRangeMeters": 40,
+      "weaponId": null,
+      "armorId": "light_armor",
+      "producerId": "tank_factory",
+      "weaponIds": [
+        "guided_aa"
+      ]
+    }
+  ],
+  "buildings": [
+    {
+      "id": "headquarters",
+      "maxHp": 1500,
+      "construction": {
+        "cost": 650,
+        "buildTicks": 500,
+        "width": 11,
+        "depth": 9
+      },
+      "armorId": "structure"
+    },
+    {
+      "id": "barracks",
+      "maxHp": 700,
+      "construction": {
+        "cost": 250,
+        "buildTicks": 240,
+        "width": 11,
+        "depth": 9
+      },
+      "armorId": "structure"
+    },
+    {
+      "id": "tank_factory",
+      "maxHp": 1000,
+      "construction": {
+        "cost": 450,
+        "buildTicks": 400,
+        "width": 14,
+        "depth": 10
+      },
+      "armorId": "structure"
+    },
+    {
+      "id": "airport",
+      "maxHp": 900,
+      "construction": {
+        "cost": 500,
+        "buildTicks": 440,
+        "width": 16,
+        "depth": 14
+      },
+      "armorId": "structure"
+    },
+    {
+      "id": "research_center",
+      "maxHp": 750,
+      "construction": {
+        "cost": 350,
+        "buildTicks": 360,
+        "width": 10,
+        "depth": 8
+      },
+      "armorId": "structure"
+    }
+  ],
+  "factions": [
+    {
+      "id": "blue",
+      "unitIds": [
+        "rifle",
+        "tank",
+        "engineer",
+        "recon_heli",
+        "at_squad",
+        "aa_vehicle"
+      ],
+      "buildingIds": [
+        "headquarters",
+        "barracks",
+        "tank_factory",
+        "airport",
+        "research_center"
+      ],
+      "technologyIds": [
+        "workshop_tooling"
+      ]
+    },
+    {
+      "id": "orange",
+      "unitIds": [
+        "rifle",
+        "tank",
+        "engineer",
+        "recon_heli",
+        "at_squad",
+        "aa_vehicle"
+      ],
+      "buildingIds": [
+        "headquarters",
+        "barracks",
+        "tank_factory",
+        "airport",
+        "research_center"
+      ],
+      "technologyIds": [
+        "workshop_tooling"
+      ]
+    }
+  ],
+  "weapons": [
+    {
+      "id": "rifle_burst",
+      "attackRangeMeters": 12,
+      "damagePerShot": 10,
+      "cooldownTicks": 20,
+      "combat": {
+        "damageType": "rifle",
+        "minimumRange": 0,
+        "targets": "ground",
+        "delivery": "instant",
+        "flightTicks": 0,
+        "impactPolicy": "fixedPoint",
+        "splashRadius": 0,
+        "edgeMultiplier": 1
+      }
+    },
+    {
+      "id": "tank_cannon",
+      "attackRangeMeters": 16,
+      "damagePerShot": 45,
+      "cooldownTicks": 40,
+      "combat": {
+        "damageType": "cannon",
+        "minimumRange": 0,
+        "targets": "ground",
+        "delivery": "instant",
+        "flightTicks": 0,
+        "impactPolicy": "fixedPoint",
+        "splashRadius": 0,
+        "edgeMultiplier": 1
+      }
+    },
+    {
+      "id": "coaxial_burst",
+      "attackRangeMeters": 11,
+      "damagePerShot": 8,
+      "cooldownTicks": 15,
+      "combat": {
+        "damageType": "rifle",
+        "minimumRange": 0,
+        "targets": "ground",
+        "delivery": "instant",
+        "flightTicks": 0,
+        "impactPolicy": "fixedPoint",
+        "splashRadius": 0,
+        "edgeMultiplier": 1
+      }
+    },
+    {
+      "id": "at_rocket",
+      "attackRangeMeters": 20,
+      "damagePerShot": 50,
+      "cooldownTicks": 55,
+      "combat": {
+        "damageType": "antiTank",
+        "minimumRange": 4,
+        "targets": "ground",
+        "delivery": "delayed",
+        "flightTicks": 12,
+        "impactPolicy": "fixedPoint",
+        "splashRadius": 2.5,
+        "edgeMultiplier": 0.3
+      }
+    },
+    {
+      "id": "guided_aa",
+      "attackRangeMeters": 30,
+      "damagePerShot": 45,
+      "cooldownTicks": 35,
+      "combat": {
+        "damageType": "antiAir",
+        "minimumRange": 3,
+        "targets": "air",
+        "delivery": "delayed",
+        "flightTicks": 10,
+        "impactPolicy": "trackTarget",
+        "splashRadius": 0,
+        "edgeMultiplier": 1
+      }
+    }
+  ],
+  "technologies": [
+    {
+      "id": "workshop_tooling",
+      "producerId": "research_center",
+      "cost": 200,
+      "durationTicks": 300,
+      "prerequisiteIds": [],
+      "repairBonusPerPulse": 1
+    }
+  ],
+  "armors": [
+    {
+      "id": "infantry",
+      "rifle": 1,
+      "cannon": 0.55,
+      "antiTank": 0.12,
+      "antiAir": 0.15,
+      "explosive": 1
+    },
+    {
+      "id": "light_armor",
+      "rifle": 0.2,
+      "cannon": 1.4,
+      "antiTank": 1.65,
+      "antiAir": 0.4,
+      "explosive": 1
+    },
+    {
+      "id": "heavy_armor",
+      "rifle": 0.1,
+      "cannon": 1,
+      "antiTank": 2,
+      "antiAir": 0.2,
+      "explosive": 0.75
+    },
+    {
+      "id": "aircraft",
+      "rifle": 0,
+      "cannon": 0,
+      "antiTank": 0,
+      "antiAir": 2,
+      "explosive": 0.25
+    },
+    {
+      "id": "structure",
+      "rifle": 0.3,
+      "cannon": 1,
+      "antiTank": 0.65,
+      "antiAir": 0,
+      "explosive": 1.15
+    }
+  ]
+}

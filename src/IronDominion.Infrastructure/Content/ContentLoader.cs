@@ -8,7 +8,7 @@ namespace IronDominion.Infrastructure.Content;
 
 public static class ContentLoader
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
     private const string DefaultResource = "IronDominion.DefaultContent.json";
 
     private static readonly JsonSerializerOptions Json = new()
@@ -18,13 +18,17 @@ public static class ContentLoader
         RespectNullableAnnotations = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
-        Converters = { new CanonicalDecimalConverter() }
+        Converters = { new CanonicalDecimalConverter(), new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) }
     };
 
-    public static ContentRegistry LoadDefault()
+    public static ContentRegistry LoadDefault() => LoadEmbedded(DefaultResource);
+
+    public static ContentRegistry LoadAdvanced() => LoadEmbedded("IronDominion.AdvancedContent.json");
+
+    private static ContentRegistry LoadEmbedded(string resource)
     {
-        using var stream = typeof(ContentLoader).Assembly.GetManifestResourceStream(DefaultResource)
-            ?? throw new InvalidDataException($"Missing embedded content: {DefaultResource}.");
+        using var stream = typeof(ContentLoader).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidDataException($"Missing embedded content: {resource}.");
         return Load(stream);
     }
 
@@ -40,13 +44,14 @@ public static class ContentLoader
                 || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var schema))
                 throw new InvalidDataException("Content schemaVersion must be an integer.");
 
-            if (schema != CurrentSchemaVersion)
-                throw new InvalidDataException($"Unsupported content schemaVersion {schema}; expected {CurrentSchemaVersion}.");
+            if (schema is not (2 or CurrentSchemaVersion))
+                throw new InvalidDataException($"Unsupported content schemaVersion {schema}; expected 2 or {CurrentSchemaVersion}.");
 
             var document = source.RootElement.Deserialize<ContentDocument>(Json)!;
             ContentValidator.Validate(document);
             var canonical = document with
             {
+                Armors = document.Armors.IsDefault ? default : Sort(document.Armors, item => item.Id),
                 Units = Sort(document.Units, item => item.Id),
                 Buildings = Sort(document.Buildings, item => item.Id),
                 Weapons = Sort(document.Weapons, item => item.Id),

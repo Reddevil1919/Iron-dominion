@@ -71,6 +71,15 @@ internal sealed class BattlefieldFog : IDisposable
         return x >= 0 && x < Resolution && z >= 0 && z < Resolution && _cells[z * Resolution + x] == Visible;
     }
 
+    public bool CanSeeEffect(SimVector point, float altitude, PlayerObservation observation)
+    {
+        foreach (var observer in observation.Units)
+            if (_sight.HasElevatedLineOfSight(observer.Position, point, default,
+                observer.Altitude, altitude, observer.VisionRangeMeters))
+                return true;
+        return false;
+    }
+
     public byte[] CaptureExplored() => _cells.Select(cell => cell == 0 ? (byte)0 : Explored).ToArray();
 
     public void RestoreExplored(byte[] explored)

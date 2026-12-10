@@ -12,6 +12,7 @@ public partial class UnitSelectionController : Control
 
     private readonly Queue<Action> _pending = new();
     private UnitSelection? _selection;
+    private CombatProfile? _combat;
     private IReadOnlyList<UnitView> _units = [];
     private StaticBody3D _ground = null!;
     private RtsCamera _camera = null!;
@@ -41,9 +42,10 @@ public partial class UnitSelectionController : Control
         StaticBody3D ground, RtsCamera camera, Action<IReadOnlyList<EntityId>, SimVector, bool> move,
         Action<IReadOnlyList<EntityId>> hold,
         Func<GodotObject, EntityId?> hostile, Action<IReadOnlyList<EntityId>, EntityId> attack,
-        Action<IReadOnlyList<EntityId>, EntityId> repair, Action<string> reject, Func<GodotObject?, bool> selectBuilding)
+        Action<IReadOnlyList<EntityId>, EntityId> repair, Action<string> reject, Func<GodotObject?, bool> selectBuilding, CombatProfile? combat)
     {
         _selection = selection;
+        _combat = combat;
         _units = units;
         _ground = ground;
         _camera = camera;
@@ -251,7 +253,7 @@ public partial class UnitSelectionController : Control
         var repair = FriendlyTank(actor, selection) is not null
             && _units.Any(view => view.Kind == UnitKind.EngineerSquad && selection.Selected.Contains(view.Id));
         var attack = actor is not null && _hostile(actor).HasValue
-            && (selection.Selected.IsEmpty || HasCombatSelection(selection));
+            && (selection.Selected.IsEmpty || CanAimSelection(selection, actor));
         SetCursor(repair ? Input.CursorShape.Help : attack ? Input.CursorShape.Cross : Input.CursorShape.Arrow);
     }
 
@@ -387,7 +389,7 @@ public partial class UnitSelectionController : Control
 
         if (!attackMove && _hostile(actor) is { } targetId)
         {
-            var combat = _units.Where(view => view.Kind.CanAttack() && selection.Selected.Contains(view.Id))
+            var combat = _units.Where(view => (_combat is not null || view.Kind.CanAttack()) && selection.Selected.Contains(view.Id))
                 .Select(view => view.Id).ToArray();
             if (combat.Length == 0)
                 _reject("unit_cannot_attack");
@@ -455,8 +457,17 @@ public partial class UnitSelectionController : Control
         SetCursor(Input.CursorShape.Arrow);
     }
 
+    private bool CanAimSelection(UnitSelection selection, GodotObject actor)
+    {
+        if (_combat is not { } profile)
+            return HasCombatSelection(selection);
+        var domain = actor is UnitView view && view.Kind.IsAirborne() ? TargetDomain.Air : TargetDomain.Ground;
+        return _units.Where(view => selection.Selected.Contains(view.Id)).All(view => profile.CanTarget(view.Kind, domain));
+    }
+
     private bool HasCombatSelection(UnitSelection selection) =>
-        _units.Any(view => view.Kind.CanAttack() && selection.Selected.Contains(view.Id));
+        _units.Any(view => (_combat is { } profile ? !profile.Units[view.Kind].Weapons.IsEmpty
+            : view.Kind.CanAttack()) && selection.Selected.Contains(view.Id));
 
     private static UnitView? FriendlyTank(GodotObject? actor, UnitSelection selection) =>
         actor is UnitView { Kind: UnitKind.Tank } tank && selection.CanSelect(tank.Id) ? tank : null;

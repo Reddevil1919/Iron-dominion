@@ -46,14 +46,19 @@ public partial class Battlefield : Node3D
     {
         try
         {
-            var content = ContentLoader.LoadDefault();
+            var args = OS.GetCmdlineUserArgs();
+            var advanced = args.Contains("--advanced-combat");
+            var content = advanced ? ContentLoader.LoadAdvanced() : ContentLoader.LoadDefault();
             var configuration = LegacyContentAdapter.ToGameConfiguration(content);
             Engine.PhysicsTicksPerSecond = configuration.TickRate;
-            var args = OS.GetCmdlineUserArgs();
-            var scenario = ScenarioLoader.LoadBuiltIn(content).Get(SelectScenario(args));
+            var selectedScenario = advanced && !args.Contains("--scenario") && !args.Contains("--benchmark")
+                ? ScenarioLoader.DesertId : SelectScenario(args);
+            var scenario = ScenarioLoader.LoadBuiltIn(content).Get(selectedScenario);
             var benchmark = BenchmarkOptions.Parse(args);
             if (benchmark is not null && scenario.Id != ScenarioLoader.DepotId)
                 throw new InvalidDataException("The benchmark profiles run on Logistics Depot.");
+            if (advanced && benchmark is { V2: false })
+                throw new InvalidDataException("Advanced combat benchmarks require --v2-baseline.");
             BuildScenarioGeometry(scenario);
             SetUpUnits(configuration, content, scenario, benchmark);
         }
@@ -70,11 +75,12 @@ public partial class Battlefield : Node3D
         BenchmarkOptions? benchmark)
     {
         var isDepot = scenario.Id == ScenarioLoader.DepotId;
-        var benchmarkUnits = benchmark is null ? null : BattlefieldBenchmark.CreateRoster(benchmark, LocalPlayer, Opponent);
+        var advanced = configuration.Combat is not null;
+        var benchmarkUnits = benchmark is null ? null : BattlefieldBenchmark.CreateRoster(benchmark, LocalPlayer, Opponent, advanced);
         var legacyMap = isDepot ? WorldFactory.Create(scenario, content, legacyDepot: true, benchmarkUnits) : null;
         var world = benchmark is { Depot: false } ? legacyMap! : WorldFactory.Create(scenario, content, benchmarkUnits: benchmarkUnits);
         if (benchmark is not null)
-            _benchmark = new BattlefieldBenchmark(benchmark, benchmarkUnits!);
+            _benchmark = new BattlefieldBenchmark(benchmark, benchmarkUnits!, advanced);
         _teamMaterials.Add(LocalPlayer, new StandardMaterial3D { AlbedoColor = new Color("3da9fc") });
         _teamMaterials.Add(Opponent, new StandardMaterial3D { AlbedoColor = new Color("f7793c") });
         foreach (var (player, material) in _teamMaterials)
@@ -138,7 +144,7 @@ public partial class Battlefield : Node3D
         menu.Initialize(session, LocalPlayer);
         if (benchmark is null)
         {
-            var slot = isDepot ? "user://match-save.json" : $"user://match-{scenario.Id}.json";
+            var slot = advanced ? $"user://match-{scenario.Id}-advanced.json" : isDepot ? "user://match-save.json" : $"user://match-{scenario.Id}.json";
             var save = new MatchSaveFile(ProjectSettings.GlobalizePath(slot), isDepot ? "battlefield-1" : scenario.Id,
                 configuration, new ScenarioSaveIdentity(scenario.Version, scenario.Fingerprint), allowLegacyScenario: isDepot && scenario.Version == 1);
             menu.EnablePersistence(() => SaveMatch(save, fog),
@@ -174,7 +180,7 @@ public partial class Battlefield : Node3D
             selected => _session!.Commands.ScheduleHoldPosition(LocalPlayer, selected),
             actor => actor switch
             {
-                UnitView view when view.Player == Opponent && !view.Kind.IsAirborne() && fog.VisibleActors.Contains(view.Id) => view.Id,
+                UnitView view when view.Player == Opponent && (advanced || !view.Kind.IsAirborne()) && fog.VisibleActors.Contains(view.Id) => view.Id,
                 StaticBody3D body when _enemyBuildings.TryGetValue(body, out var id)
                     && fog.VisibleActors.Contains(id) => id,
                 _ => null
@@ -189,7 +195,14 @@ public partial class Battlefield : Node3D
                     : null;
                 _productionPanel?.Select(building, _session!.World);
                 return building is not null;
-            });
+            }, configuration.Combat);
+        if (advanced)
+        {
+            var modeLabel = HudStyle.Label("CombatProfile", 12, HudStyle.Amber);
+            modeLabel.Text = "ADVANCED COMBAT";
+            modeLabel.Position = new Vector2(24, 16);
+            canvas.AddChild(modeLabel);
+        }
         _productionPanel = new ProductionPanel(canvas, LocalPlayer, configuration,
             (producer, kind) => _session!.Commands.ScheduleTraining(LocalPlayer, producer, kind),
             center => _session!.Commands.ScheduleWorkshopResearch(LocalPlayer, center));
@@ -229,7 +242,7 @@ public partial class Battlefield : Node3D
         _benchmark?.ScheduleOrders(session);
         var startedAt = _benchmark is null ? 0 : Stopwatch.GetTimestamp();
         var events = session.AdvanceOneTick();
-        _benchmark?.RecordTick(startedAt, events, session.World);
+        _benchmark?.RecordTick(startedAt, events, session.World, session.CombatMetrics);
         if (session.World.Result == MatchResult.Running
             && _enemyCommander is { } commander && _enemyCommands is { } commands
             && EnemyCommander.IsDecisionTick(session.World.Tick))
@@ -242,7 +255,8 @@ public partial class Battlefield : Node3D
             if (gameEvent is EntityDestroyed loss && fog.VisibleActors.Contains(loss.Entity))
                 _visibleLosses.Add(loss.Entity);
 
-        fog.Update(session.Observe(LocalPlayer));
+        var observation = session.Observe(LocalPlayer);
+        fog.Update(observation);
         var visibleActors = fog.VisibleActors;
         var destroyed = false;
         foreach (var gameEvent in events)
@@ -267,6 +281,24 @@ public partial class Battlefield : Node3D
                 var impact = ResolveShotSurface(shot.Target, target);
                 _feedback?.Fire(shot, attacker, impact,
                     _visibleLosses.Contains(shot.Attacker), _visibleLosses.Contains(shot.Target));
+            }
+            if (gameEvent is WeaponFired weapon
+                && (visibleActors.Contains(weapon.Attacker) || _visibleLosses.Contains(weapon.Attacker))
+                && (visibleActors.Contains(weapon.Target) || _visibleLosses.Contains(weapon.Target))
+                && _views.Find(view => view.Id == weapon.Attacker) is { } firing)
+            {
+                var muzzlePosition = new Vector3(weapon.Origin.X, session.World.UnitAltitude(firing.Id), weapon.Origin.Z);
+                var aim = new Vector3(weapon.Aim.X, weapon.TargetAltitude, weapon.Aim.Z);
+                if (firing.Kind != UnitKind.Tank || weapon.DamageType == DamageType.Cannon)
+                    firing.PlayShot(muzzlePosition, aim, weapon.Target);
+                _feedback?.FireWeapon(weapon, firing, ResolveShotSurface(weapon.Target, aim),
+                    _visibleLosses.Contains(weapon.Attacker), _visibleLosses.Contains(weapon.Target));
+            }
+            if (gameEvent is ProjectileImpacted impactEvent)
+            {
+                var site = new Vector3(impactEvent.Position.X, impactEvent.Altitude, impactEvent.Position.Z);
+                if (fog.CanSeeEffect(impactEvent.Position, impactEvent.Altitude, observation))
+                    _feedback?.ProjectileImpact(impactEvent, site);
             }
             if (gameEvent is EntityDamaged damage && _healthBars.TryGetValue(damage.Entity, out var bar))
                 bar.SetHitPoints(damage.RemainingHitPoints);
@@ -476,7 +508,7 @@ public partial class Battlefield : Node3D
             var casualties = _casualties ??= new BattlefieldCasualties(this,
                 BattlefieldNavigation.BoxBounds(GetNode<CollisionShape3D>("Terrain/GroundCollision")));
             casualties.Emit(view, tick, view.Player == LocalPlayer);
-            if (view.Kind == UnitKind.Tank)
+            if (view.Kind.IsArmoredVehicle())
                 _feedback?.ExplodeTank(tick, view.GlobalPosition);
         }
         view.QueueFree();

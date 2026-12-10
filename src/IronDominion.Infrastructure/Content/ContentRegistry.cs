@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using IronDominion.Domain;
 
 namespace IronDominion.Infrastructure.Content;
 
@@ -17,6 +18,8 @@ public sealed class ContentRegistry
         WeaponsById = Weapons.ToFrozenDictionary(weapon => weapon.Id, StringComparer.Ordinal);
         TechnologiesById = Technologies.ToFrozenDictionary(technology => technology.Id, StringComparer.Ordinal);
     }
+
+    public ImmutableArray<ArmorDefinition> Armors => _document.Armors.IsDefault ? [] : _document.Armors;
 
     public int SchemaVersion => _document.SchemaVersion;
     public string Fingerprint { get; }
