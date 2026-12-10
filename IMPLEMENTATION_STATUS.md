@@ -1,5 +1,34 @@
 # Implementation status
 
+## V2 Sprint 4 — advanced combat
+
+Sprint 4 started from main at `7495c3b2714d4d174b7eac3a047542fc814f57a0`.
+V2-012 through V2-015 add a versioned armor matrix, independent weapon
+slots, explicit target domains, and scheduled projectile and splash
+damage. Launch with `-- --advanced-combat` to play the opt-in profile on
+Desert Outpost. It includes the barracks' Anti-Tank Squad, the factory's
+Mobile Air Defense, the two-weapon tank and AI counters based on visible
+contacts. [Rules, balance, and play instructions](docs/v2/05-COMBAT-SYSTEM.md#sprint-4-advanced-combat)
+
+The default profile retains the depot roster and format-7 save behavior.
+Advanced saves use format 8 and separate slots, with the combat catalog
+fingerprint, weapon cooldowns and in-flight projectiles. Scheduled
+impacts resume after loading. Godot does not recreate a cosmetic flight
+that started before the save. [ADR-009](docs/03-ARCHITECTURE.md#adr-009-opt-in-weapon-profiles-and-scheduled-impacts)
+
+| Verification | Observed result |
+| --- | --- |
+| `dotnet build IronDominion.sln -c Release --no-restore` | Passed with zero warnings and errors. |
+| `dotnet test IronDominion.sln -c Release --no-build` | 251 xUnit tests passed. Coverage includes invalid references, armor and rounding, targeting domains, cooldowns, range, cover, suppression, simultaneous destruction, splash, pending impacts, production and AI. Sprint 3 spatial parity tests still pass. |
+| Golden Match | Final tick `855`, digest `9E9B435E33DA9A41E2506F26CD8D0325A135B2BF0771F849B13E916BD95092C4`. |
+| `scripts/validate-godot.sh` | Debug build, headless import and launch, and all 26 scenarios passed. The advanced scenario verifies both real production and movement flows, three controlled counters, aircraft immunity to ground-only weapons, dual tank weapons, and one damage application across an in-flight save/load. The historical format-7 depot fixture loaded. Existing intermittent shutdown warnings remain. |
+| GitHub Actions | An account billing lock prevented the [.NET](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48499527005), [Godot](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48499526970) and [Windows](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48499527040) jobs from starting. |
+
+The local checks used .NET SDK 10.0.404 and Godot 4.6.3 .NET on Debian
+13 x86-64. Native Windows, physical GPU performance, graphical quality,
+and human playtesting remain unverified. See the
+[benchmark comparison](docs/09-PERFORMANCE.md#v2-015-sprint-4-combat-comparison).
+
 ## V2 Sprint 3 — maps and spatial index
 
 Sprint 3 started from main at `33eb59e01492cc55381548169f26be791755fa61`.

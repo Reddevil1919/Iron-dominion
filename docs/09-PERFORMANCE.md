@@ -307,3 +307,45 @@ mkdir -p /tmp/iron-v2-benchmark
 timeout 180s "$GODOT_BIN" --headless --fixed-fps 20 --quit-after 850 --path game -- \
     --benchmark 400 30 /tmp/iron-v2-benchmark/400-full.json --v2-baseline
 ```
+
+## V2-015 Sprint 4 combat comparison
+
+The Godot 4.6.3 .NET Debug runs used Logistics Depot on Debian 13.6
+x86-64, with two logical CPUs visible to Godot on a shared Intel Xeon
+Platinum 8573C cloud host. Godot ran headless in Compatibility with
+`--fixed-fps 20`. Headless rendered FPS and physical GPU data are
+unavailable. One sample per profile is reported, so timing changes
+do not establish a hardware performance trend.
+
+| Profile | Ticks | Sprint 3 p95 (ms) | Sprint 4 tick p50 / p95 / p99 (ms) | Peak working set / final managed heap (MiB) | Path requests | Weapon evaluations | Spatial candidates | Projectiles launched / impacted | Shots / damage events / destroyed |
+| --- | ---: | ---: | --- | --- | ---: | ---: | ---: | --- | --- |
+| 50 legacy | 600 | 0.85 | 0.17 / 0.54 / 0.71 | 498.5 / 125.6 | 350 | 25240 | 107142 | 0 / 0 | 200 / 200 / 0 |
+| 100 legacy | 600 | 1.13 | 0.45 / 0.96 / 1.46 | 500.5 / 136.0 | 700 | 49272 | 570367 | 0 / 0 | 472 / 472 / 0 |
+| 200 legacy | 600 | 2.66 | 1.28 / 1.98 / 3.45 | 513.6 / 48.9 | 1616 | 101488 | 2262442 | 0 / 0 | 840 / 838 / 0 |
+| 400 legacy | 80 | 7.93 | 4.28 / 7.44 / 14.49 | 536.8 / 111.8 | 1138 | 24708 | 1140538 | 0 / 0 | 368 / 366 / 0 |
+| 100 advanced | 600 | — | 0.53 / 0.89 / 1.89 | 508.7 / 106.0 | 645 | 46498 | 501094 | 328 / 336 | 562 / 690 / 0 |
+
+The equivalent legacy workload used ticks 101–700 for 50–200 actors and
+ticks 101–180 for 400. Path requests, accepted and rejected moves, shots,
+and damage events matched Sprint 3 at each size. The 400-actor result uses
+the same 80-tick comparison as Sprint 3.
+
+The advanced workload ran separately with 100 actors and a mixed roster
+of rifle infantry, tanks, anti-tank infantry, air defense and recon
+helicopters. It includes both weapon systems on tanks and tracks launches
+and impacts within the measurement window. Impacts can outnumber
+launches when shots from warmup land inside the window. Weapon
+evaluations count target acquisition checks, including attack-move
+checks. Spatial candidates count the IDs returned for acquisition and
+splash before the remaining combat filters.
+
+From the repository root after a Debug build and Godot import, use the
+Sprint 3 commands above for the legacy runs. Use `4` seconds and
+`--quit-after 220` for the 400-actor comparison. Run the separate profile
+with these arguments.
+
+```bash
+mkdir -p /tmp/iron-v2-benchmark
+"$GODOT_BIN" --headless --fixed-fps 20 --quit-after 850 --path game -- \
+    --advanced-combat --benchmark 100 30 /tmp/iron-v2-benchmark/advanced-100.json --v2-baseline
+```
