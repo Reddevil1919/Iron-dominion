@@ -17,6 +17,9 @@ public sealed class PlayerCommands
     public PlayerId Player { get; }
 
     public void Move(EntityId unit, SimVector destination) => _scheduler.ScheduleMove(Player, [unit], destination);
+    public void AttackMove(IReadOnlyList<EntityId> units, SimVector destination) =>
+        _scheduler.ScheduleAttackMove(Player, units, destination, formation: FormationKind.Spread);
+
     public void Attack(EntityId unit, EntityId target) => _scheduler.ScheduleAttack(Player, [unit], target);
     public void Train(EntityId producer, UnitKind kind) => _scheduler.ScheduleTraining(Player, producer, kind);
 

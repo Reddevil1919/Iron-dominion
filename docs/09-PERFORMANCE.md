@@ -468,3 +468,57 @@ The live Desert Supply smoke also sends two trucks through the same
 working depot and verifies conservation, depletion and reassignment
 after one shared reserve is exhausted. Narrow single-lane opposing
 traffic remains [issue #60](https://github.com/Reddevil1919/Iron-dominion/issues/60).
+
+## V2-026 Sprint 7 core gameplay measurement
+
+Compatibility workloads use Logistics Depot, Godot 4.6.3 .NET Debug,
+the unchanged `--v2-baseline` rules, and `--fixed-fps 20`. Measure
+600 ticks after warmup at 50, 100 and 200 actors, and 80 ticks at 400
+actors. The advanced 100-actor comparison uses advanced combat with
+the same movement mode as the Sprint 6 benchmark. Run workloads
+sequentially on an otherwise idle machine.
+
+```bash
+mkdir -p /tmp/iron-sprint7-bench
+for repeat in 1 2 3; do
+    for count in 50 100 200 400; do
+        seconds=30
+        frames=850
+        if [ "$count" = 400 ]; then seconds=4; frames=220; fi
+        "$GODOT_BIN" --headless --fixed-fps 20 --quit-after "$frames" --path game -- \
+            --benchmark "$count" "$seconds" "/tmp/iron-sprint7-bench/legacy-$count-$repeat.json" --v2-baseline
+    done
+    "$GODOT_BIN" --headless --fixed-fps 20 --quit-after 850 --path game -- \
+        --advanced-combat --benchmark 100 30 "/tmp/iron-sprint7-bench/advanced-$repeat.json" --v2-baseline
+    "$GODOT_BIN" --headless --fixed-fps 20 --quit-after 240 --path game -- \
+        --benchmark 200 6 "/tmp/iron-sprint7-bench/hud-$repeat.json" --depot-milestone --ui-heavy
+    IRON_LOGISTICS_BENCH=1 dotnet test tests/IronDominion.Integration.Tests -c Release --no-build \
+        --filter FullyQualifiedName~LogisticsWorkload --logger 'console;verbosity=detailed'
+done
+```
+
+For a local Windows graphical run on a supported GPU, execute from the
+unpacked Release archive. Keep the window in the foreground and record
+the hardware and renderer. Repeat at the same resolution before making
+comparisons.
+
+```powershell
+Start-Process -FilePath .\IronDominion.exe -Wait -ArgumentList @(
+    '--resolution', '1920x1080', '--disable-vsync', '--', '--benchmark',
+    '200', '6', 'windows-tactical-hud.json', '--depot-milestone', '--ui-heavy'
+)
+```
+
+The headless minimap timer measures CPU marker and fog preparation. The
+other HUD timers measure the alert/summary bookkeeping and selection
+update. Graphics submission, frame latency and FPS require a graphical
+run. The UI-heavy workload has a 200-actor depot roster, selected unit
+cards, active production and repair. It issues a construction command
+and reports active construction ticks. Passage-wide wait telemetry is
+unavailable because issue #60 has no directional owner implementation.
+Run the separate diagnostic for blocked-tick counts.
+
+```bash
+"$GODOT_BIN" --headless --fixed-fps 60 --quit-after 800 --path game \
+    --script "$PWD/tests/godot/narrow_passage_regression.gd" -- --passive-opponent
+```

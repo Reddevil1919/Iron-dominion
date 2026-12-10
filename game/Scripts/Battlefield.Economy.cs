@@ -21,7 +21,7 @@ public partial class Battlefield
     {
         _economicSelection = selection;
         var panel = HudStyle.Panel("LogisticsPanel", Control.MouseFilterEnum.Stop);
-        panel.Position = new(24, 82);
+        panel.Position = new(12, 122);
         var column = new VBoxContainer();
         panel.AddChild(column);
         _economyReadout = HudStyle.Label("EconomicReadout", 14, HudStyle.Text);

@@ -202,3 +202,41 @@ world and queues.
 
 See the [economy authoring guide](v2/20-ECONOMY-AUTHORING.md) for recovery
 and accounting rules.
+
+## ADR-012 Tactical HUD and economic production dispatch
+
+**Decision.** Build the tactical map from PlayerObservation, the
+existing terrain fog mask and public scenario geometry. The map uses a
+single Godot Control, an aspect-preserving pure C# projection and a
+5 Hz marker refresh. A lost hostile contact is removed between refreshes.
+Resource hover uses the visibility mask. The map consumes pointer events
+and sends standard contextual commands. The selection and alert state is
+presentation state; player settings use the Godot user settings file.
+
+**Authoritative state.** Economic checkpoints write version 11. Formats
+7–9 keep their original profiles and bytes. Format 10 retains its content
+fingerprint. It assigns old queue entries deterministic negative IDs
+on restore. New entries use the originating player's command sequence
+as a positive ID. The producer ID scopes cancellation. A pending order
+refunds 100%. Cancelling the queue head refunds half rounded down,
+including when power or an occupied exit stalls the head. Refund
+arithmetic rejects overflow. Commands apply in player/sequence order
+before combat. If a producer dies later in the same tick, its remaining
+orders and rally are lost. A cancellation issued after a producer has
+died is rejected.
+
+Rally placement validates map bounds, exit clearance and ground
+walkability. Spawn and training progress are unchanged. A successful
+spawn can claim a nearby formation slot and request a route within the
+existing per-tick movement budget. For a blocked or exhausted budget
+the unit remains at the exit and the HUD gives feedback. The player can
+order it to move or change the rally. Rally never reserves a route for a
+unit that has not spawned. Building rotation uses the existing
+BuildingPlacement and rotated footprint/exit paths. No new angle state
+is needed.
+
+**Alternatives.** Per-marker scene nodes and a second fog system would
+add state and duplication. Global queue indexes would become invalid
+when a previous order completes. A separate deferred rally queue would
+need ownership, replacement and save/load rules. The first version uses
+the existing bounded formation search and explicit failure feedback.

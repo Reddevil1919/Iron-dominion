@@ -35,6 +35,10 @@ public partial class UnitSelectionController : Control
     private bool _windowFocused = true;
     private Input.CursorShape _cursor = Input.CursorShape.Arrow;
 
+    internal Func<SimVector, bool>? GroundAction { get; set; }
+    internal Func<bool>? GroundActionArmed { get; set; }
+    internal enum PointerOrder { Move, Attack, Repair }
+    internal PointerOrder? ArmedOrder { get; private set; }
     public bool AttackMoveArmed { get; private set; }
 
     public bool HasAttackCursor() => _cursor == Input.CursorShape.Cross;
@@ -101,10 +105,21 @@ public partial class UnitSelectionController : Control
                 return;
 
             var point = button.Position;
-            if (AttackMoveArmed)
+            if (GroundActionArmed?.Invoke() == true)
             {
+                if (GetViewport().GetCamera3D() is { } camera && new Plane(Vector3.Up, 0)
+                    .IntersectsRay(camera.ProjectRayOrigin(point), camera.ProjectRayNormal(point)) is { } ground)
+                    GroundAction?.Invoke(new SimVector(ground.X, ground.Z));
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (AttackMoveArmed || ArmedOrder.HasValue)
+            {
+                var attackMove = AttackMoveArmed;
+                var direct = ArmedOrder;
                 AttackMoveArmed = false;
-                _pending.Enqueue(() => OrderSelected(selection, point, attackMove: true));
+                ArmedOrder = null;
+                _pending.Enqueue(() => OrderSelected(selection, point, attackMove, direct));
             }
             else
             {
@@ -142,7 +157,7 @@ public partial class UnitSelectionController : Control
                 _pending.Enqueue(() => selection.AssignGroup(group));
             else
             {
-                AttackMoveArmed = false;
+                CancelArmedOrder();
                 _pending.Enqueue(() =>
                 {
                     _selectBuilding(null);
@@ -292,7 +307,24 @@ public partial class UnitSelectionController : Control
             return;
 
         CancelGesture();
+        ArmedOrder = null;
         AttackMoveArmed = true;
+    }
+
+    internal void Arm(PointerOrder order)
+    {
+        if (_selection is not { Selected.IsEmpty: false })
+            return;
+        CancelInput();
+        ArmedOrder = order;
+    }
+
+    internal bool CancelArmedOrder()
+    {
+        if (!AttackMoveArmed && ArmedOrder is null)
+            return false;
+        CancelInput();
+        return true;
     }
 
     public void RequestHoldPosition()
@@ -324,7 +356,7 @@ public partial class UnitSelectionController : Control
 
         selection.Select(selection.Selected);
         if (selection.Selected.IsEmpty)
-            AttackMoveArmed = false;
+            CancelArmedOrder();
         ShowSelection(selection);
     }
 
@@ -367,12 +399,13 @@ public partial class UnitSelectionController : Control
             yield return unit.Id;
     }
 
-    private void OrderSelected(UnitSelection selection, Vector2 point, bool attackMove = false)
+    private void OrderSelected(UnitSelection selection, Vector2 point, bool attackMove = false,
+        PointerOrder? direct = null)
     {
         if (selection.Selected.IsEmpty)
             return;
 
-        if (!attackMove && selection.Selected.All(id => _units.Any(view => view.Id == id && view.Kind.IsAirborne())))
+        if (!attackMove && direct is not (PointerOrder.Attack or PointerOrder.Repair) && selection.Selected.All(id => _units.Any(view => view.Id == id && view.Kind.IsAirborne())))
         {
             var viewport = GetViewport();
             if (viewport.GetCamera3D() is { } camera && viewport.GetVisibleRect().HasPoint(point)
@@ -391,28 +424,15 @@ public partial class UnitSelectionController : Control
             return;
         }
 
-        if (!attackMove && _economicOrder?.Invoke(actor, selection.Selected) == true)
+        if (!attackMove && direct != PointerOrder.Move && TryOrderActor(selection, actor, direct))
             return;
+        if (direct is PointerOrder.Attack or PointerOrder.Repair)
+        {
+            _reject(direct == PointerOrder.Attack ? "invalid_target" : "invalid_repair_target");
+            return;
+        }
 
-        if (!attackMove && _hostile(actor) is { } targetId)
-        {
-            var combat = _units.Where(view => (_combat is not null || view.Kind.CanAttack()) && selection.Selected.Contains(view.Id))
-                .Select(view => view.Id).ToArray();
-            if (combat.Length == 0)
-                _reject("unit_cannot_attack");
-            else
-                _attack(combat, targetId);
-        }
-        else if (!attackMove && FriendlyTank(actor, selection) is { } tank)
-        {
-            var engineers = _units.Where(view => view.Kind == UnitKind.EngineerSquad && selection.Selected.Contains(view.Id))
-                .Select(view => view.Id).ToArray();
-            if (engineers.Length == 0)
-                _reject("blocked_ground");
-            else
-                _repair(engineers, tank.Id);
-        }
-        else if (actor == _ground)
+        if (actor == _ground)
         {
             var target = hit["position"].AsVector3();
             _move(selection.Selected, new SimVector(target.X, target.Z), attackMove);
@@ -428,6 +448,59 @@ public partial class UnitSelectionController : Control
         {
             _reject("blocked_ground");
         }
+    }
+
+    internal void OrderFromMap(SimVector destination, GodotObject? actor, bool attackMove)
+    {
+        if (_selection is not { Selected.IsEmpty: false } selection)
+            return;
+        var direct = ArmedOrder;
+        CancelInput();
+        _pending.Enqueue(() =>
+        {
+            if (selection.Selected.IsEmpty)
+                return;
+            if (!attackMove && direct != PointerOrder.Move && actor is not null
+                && IsInstanceValid(actor) && TryOrderActor(selection, actor, direct))
+                return;
+            if (direct is PointerOrder.Attack or PointerOrder.Repair)
+                _reject(direct == PointerOrder.Attack ? "invalid_target" : "invalid_repair_target");
+            else
+                _move(selection.Selected, destination, attackMove);
+        });
+    }
+
+    private bool TryOrderActor(UnitSelection selection, GodotObject actor, PointerOrder? direct)
+    {
+        if (direct is null && _economicOrder?.Invoke(actor, selection.Selected) == true)
+            return true;
+
+        if (direct != PointerOrder.Repair && _hostile(actor) is { } targetId)
+        {
+            var combat = _units.Where(view => selection.Selected.Contains(view.Id)
+                && (_combat is { } profile ? profile.CanTarget(view.Kind,
+                    actor is UnitView target && target.Kind.IsAirborne() ? TargetDomain.Air : TargetDomain.Ground)
+                    : view.Kind.CanAttack())).Select(view => view.Id).ToArray();
+            if (combat.Length == 0)
+                _reject("unit_cannot_attack");
+            else
+            {
+                _attack(combat, targetId);
+                if (combat.Length < selection.Selected.Length)
+                    _reject("partial_attack");
+            }
+            return true;
+        }
+
+        if (direct == PointerOrder.Attack || FriendlyTank(actor, selection) is not { } tank)
+            return false;
+        var engineers = _units.Where(view => view.Kind == UnitKind.EngineerSquad && selection.Selected.Contains(view.Id))
+            .Select(view => view.Id).ToArray();
+        if (engineers.Length == 0)
+            _reject("blocked_ground");
+        else
+            _repair(engineers, tank.Id);
+        return true;
     }
 
     private Godot.Collections.Dictionary? RaycastOrderTarget(Vector2 point) =>
@@ -466,6 +539,7 @@ public partial class UnitSelectionController : Control
     private void CancelInput()
     {
         AttackMoveArmed = false;
+        ArmedOrder = null;
         CancelGesture();
         CancelRightGesture();
         SetCursor(Input.CursorShape.Arrow);

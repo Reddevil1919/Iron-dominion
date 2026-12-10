@@ -125,7 +125,9 @@ public sealed partial class GameSimulation : IGameSimulation
                 && World.TryGetHitPoints(building.Id, out var hp) && hp > 0)
             .OrderBy(building => building.Id.Value)
             .Select(building => new FriendlyBuilding(building.Id, building.Kind, building.Position,
-                building.TrainedUnitKind, building.ProductionExit, World.TrainingQueue(building.Id).Count > 0))
+                _logistics is not null && building.Kind == BuildingKind.Headquarters ? UnitKind.ConstructionBulldozer
+                    : _logistics is not null && building.Kind == BuildingKind.SupplyCenter ? UnitKind.SupplyTruck : building.TrainedUnitKind,
+                building.ProductionExit, World.TrainingQueue(building.Id).Count > 0, World.RallyPoint(building.Id)))
             .ToImmutableArray();
         var contacts = _combat is not null && _movement is not null
             ? _combat.ObserveEnemies(player, _movement.Positions, World.Tick)
@@ -137,7 +139,8 @@ public sealed partial class GameSimulation : IGameSimulation
         var pending = World.ConstructionSites.Where(site => site.Placement.Owner == player)
             .Select(site => site.Placement.Kind).ToImmutableArray();
         return new PlayerObservation(World.Tick, player, World.Credits(player), units, buildings, contacts, sectors, zone, pending, _logistics is not null && _economy!.Credits.ContainsKey(player)
-            ? _logistics.Observe(player, _power!.Balance(player), _construction!.IdleBuilders(player)) : null);
+            ? _logistics.Observe(player, _power!.Balance(player), _construction!.IdleBuilders(player)) : null,
+            _logistics is null ? null : _entities.Construction?.Bounds);
     }
 
     public void Schedule(GameCommand command)
@@ -172,6 +175,8 @@ public sealed partial class GameSimulation : IGameSimulation
             events ??= new List<IGameEvent>();
             var result = command switch
             {
+                CancelTrainingCommand cancel => _production?.Cancel(cancel) ?? new(false, "production_unavailable"),
+                SetRallyPointCommand rally => _production?.SetRally(rally) ?? new(false, "production_unavailable"),
                 LogisticsOrder logistics => _logistics?.Order(logistics, tick, events) ?? new(false, "logistics_unavailable"),
                 SiteOrder site => _construction?.Order(site) ?? new(false, "construction_unavailable"),
                 BuildCommand build => _construction?.Order(build) ?? new(false, "construction_unavailable"),
@@ -330,6 +335,7 @@ public sealed partial class GameSimulation : IGameSimulation
         _repairs?.Active ?? ImmutableDictionary<EntityId, EntityId>.Empty,
         _production?.Queues ?? ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>>.Empty,
         _production?.FactorySpawnTicks ?? ImmutableDictionary<EntityId, long>.Empty,
+        _production?.Rallies ?? ImmutableDictionary<EntityId, SimVector>.Empty,
         _research?.States ?? ImmutableDictionary<PlayerId, WorkshopResearchState>.Empty);
 
     private sealed record WorldSnapshot(long Tick, MatchResult Result, ImmutableDictionary<EntityId, SimVector> Positions,
@@ -344,6 +350,7 @@ public sealed partial class GameSimulation : IGameSimulation
         ImmutableDictionary<EntityId, EntityId> Repairs,
         ImmutableDictionary<EntityId, ImmutableList<TrainingOrder>> Queues,
         ImmutableDictionary<EntityId, long> FactorySpawnTicks,
+        ImmutableDictionary<EntityId, SimVector> RallyPoints,
         ImmutableDictionary<PlayerId, WorkshopResearchState> Research) : IReadOnlyWorld
     {
         public float UnitAltitude(EntityId id) => Units.TryGetValue(id, out var unit) ? unit.AltitudeAt(Tick) : 0;
@@ -361,6 +368,7 @@ public sealed partial class GameSimulation : IGameSimulation
         public EntityId? RepairingTank(EntityId engineer) => Repairs.TryGetValue(engineer, out var tank) ? tank : null;
         public int Credits(PlayerId player) => Balances.GetValueOrDefault(player);
         public long IncomePerSecond(PlayerId player) => IncomeRates.GetValueOrDefault(player);
+        public SimVector? RallyPoint(EntityId producer) => RallyPoints.TryGetValue(producer, out var point) ? point : null;
         public long? LastTankSpawnTick(EntityId factory) =>
             FactorySpawnTicks.TryGetValue(factory, out var tick) ? tick : null;
         public IReadOnlyList<TrainingOrder> TrainingQueue(EntityId producer) =>

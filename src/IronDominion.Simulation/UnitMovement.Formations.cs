@@ -23,6 +23,17 @@ internal sealed partial class UnitMovement
         return true;
     }
 
+    public bool TryDispatchRally(Unit unit, SimVector exit, SimVector destination)
+    {
+        if (_formations is not { } formations)
+            return false;
+        var order = new PendingFormationMove(unit.Id, unit.Owner!.Value, _movementTick, 0, destination, false);
+        var result = formations.TryAccept(order, _movementTick, Positions[unit.Id], Positions, IsMoving, FindRoute,
+            (path, attackMove) => _routes[unit.Id] = new Route(new Queue<SimVector>(path), attackMove),
+            allowDeferral: false, canFinishAt: point => !ProductionRules.IsInsideExit(exit, point));
+        return result.Status == MoveActorStatus.Accepted;
+    }
+
     public bool HasDeferredFormationRequests => _formations?.HasPending == true;
     public MovementMetrics Metrics => _formations?.Metrics ?? default;
     public FormationCheckpoint? CaptureFormation() => _formations?.Capture();

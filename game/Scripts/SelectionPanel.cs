@@ -9,6 +9,10 @@ internal sealed class SelectionPanel
     private readonly UnitSelection _selection;
     private readonly UnitSelectionController _orders;
     private readonly Button _attackMove;
+    private readonly Button? _move;
+    private readonly Button? _attack;
+    private readonly Button? _repair;
+    private readonly Label? _orderState;
     private readonly IReadOnlyDictionary<UnitKind, int> _maximumHealth;
     private readonly PanelContainer _panel = HudStyle.Panel("SelectionPanel");
     private readonly Label _title = HudStyle.Label("SelectionTitle", 20, HudStyle.Text);
@@ -27,7 +31,7 @@ internal sealed class SelectionPanel
         _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
         _panel.OffsetLeft = -292;
         _panel.OffsetRight = -24;
-        _panel.OffsetTop = -198;
+        _panel.OffsetTop = configuration.Economic is null ? -198 : -248;
         _panel.OffsetBottom = -24;
         _panel.Visible = false;
         canvas.AddChild(_panel);
@@ -49,10 +53,24 @@ internal sealed class SelectionPanel
         rows.AddChild(orderButtons);
         _attackMove = AddOrderButton(orderButtons, "AttackMoveButton", "Attack move", "Shift+A, then click a destination",
             orders.ArmAttackMove);
-        AddOrderButton(orderButtons, "HoldPositionButton", "Hold position", "H", orders.RequestHoldPosition);
+        AddOrderButton(orderButtons, "HoldPositionButton", configuration.Economic is null ? "Hold position" : "Stop / Hold",
+            "Stop movement and clear the current manual order.", orders.RequestHoldPosition);
+        if (configuration.Economic is not null)
+        {
+            _orderState = HudStyle.Label("UnitOrderState", 13, HudStyle.Muted);
+            rows.AddChild(_orderState);
+            var context = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            rows.AddChild(context);
+            _move = AddOrderButton(context, "MoveOrder", "Move", "Click a destination after selecting Move.",
+                () => orders.Arm(UnitSelectionController.PointerOrder.Move));
+            _attack = AddOrderButton(context, "AttackOrder", "Attack", "Focus a visible enemy with compatible weapons.",
+                () => orders.Arm(UnitSelectionController.PointerOrder.Attack));
+            _repair = AddOrderButton(context, "RepairOrder", "Repair", "Select the friendly tank to repair.",
+                () => orders.Arm(UnitSelectionController.PointerOrder.Repair));
+        }
     }
 
-    public void Update(IReadOnlyWorld world, IReadOnlyList<UnitView> views)
+    public void Update(IReadOnlyWorld world, IReadOnlyList<UnitView> views, PlayerObservation? observation = null)
     {
         var selected = _selection.Selected;
         if (selected.IsEmpty)
@@ -63,6 +81,7 @@ internal sealed class SelectionPanel
 
         var infantry = 0;
         var tanks = 0;
+        var selectedIds = selected.Length < 8 ? null : selected.ToHashSet();
         var engineers = 0;
         var aircraft = 0;
         var antiTank = 0;
@@ -75,7 +94,7 @@ internal sealed class SelectionPanel
         long maxHp = 0;
         foreach (var view in views)
         {
-            if (!selected.Contains(view.Id) || !world.TryGetHitPoints(view.Id, out var current) || current <= 0)
+            if (!(selectedIds?.Contains(view.Id) ?? selected.Contains(view.Id)) || !world.TryGetHitPoints(view.Id, out var current) || current <= 0)
                 continue;
 
             if (view.Kind == UnitKind.InfantrySquad)
@@ -112,7 +131,27 @@ internal sealed class SelectionPanel
         var attackMoveLabel = _orders.AttackMoveArmed ? "Click ground" : "Attack move";
         if (_attackMove.Text != attackMoveLabel)
             _attackMove.Text = attackMoveLabel;
-        _attackMove.Disabled = infantry + tanks + antiTank + airDefense == 0;
+        var canAttack = infantry + tanks + antiTank + airDefense > 0;
+        _attackMove.Disabled = !canAttack;
+        if (_orderState is { } orderState)
+        {
+            _attackMove.Visible = canAttack;
+            _attack!.Visible = canAttack;
+            _repair!.Visible = engineers > 0;
+            _move!.Text = _orders.ArmedOrder == UnitSelectionController.PointerOrder.Move ? "Set destination" : "Move";
+            var moving = observation?.Units.Count(unit => unit.IsMoving && (selectedIds?.Contains(unit.Id) ?? selected.Contains(unit.Id))) ?? 0;
+            var suppressed = selected.Count(world.IsSuppressed);
+            HudStyle.SetText(orderState, _orders.ArmedOrder switch
+            {
+                UnitSelectionController.PointerOrder.Attack => "Choose a visible enemy",
+                UnitSelectionController.PointerOrder.Repair => "Choose a friendly tank",
+                _ when suppressed > 0 => $"{moving} moving · {suppressed} slowed by fire",
+                _ when moving > 0 => $"{moving} moving",
+                _ when selected.Any(id => world.FocusedTarget(id).HasValue) => "Engaging",
+                _ when repairing > 0 => "Repairing",
+                _ => "Standing by"
+            });
+        }
         var title = trucks == 1 ? "Supply Truck" : builders == 1 ? "Construction Bulldozer" : antiTank == 1 ? "Anti-Tank Squad" : airDefense == 1 ? "Mobile Air Defense"
             : aircraft == 1 ? "Recon helicopter"
             : engineers == 1 ? "Engineers" : infantry == 1 ? "Infantry squad" : "Tank";

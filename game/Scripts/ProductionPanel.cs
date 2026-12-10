@@ -36,10 +36,18 @@ internal sealed class ProductionPanel
         FocusMode = Control.FocusModeEnum.None,
         CustomMinimumSize = new Vector2(0, 32)
     };
+    private readonly OptionButton? _managedOrders;
+    private readonly Button? _cancelOrder;
+    private readonly Label? _rallyStatus;
+    private readonly Label _powerStatus = HudStyle.Label("ProductionPower", 13, HudStyle.Amber);
+    private long[] _orderIds = [];
     private Building? _selected;
 
+    internal EntityId? Selection => _selected?.Id;
+
     public ProductionPanel(Node canvas, PlayerId player, GameConfiguration configuration, Action<EntityId, UnitKind> train,
-        Action<EntityId> research)
+        Action<EntityId> research, Action<EntityId, long> cancel, Func<EntityId, bool> rally,
+        Action<EntityId> clearRally, bool tacticalLayout)
     {
         _player = player;
         _configuration = configuration;
@@ -48,7 +56,7 @@ internal sealed class ProductionPanel
         _definitions = configuration.Units.ToDictionary(unit => unit.Kind);
 
         var economy = HudStyle.Panel("EconomyPanel");
-        PlaceBottomLeft(economy, 24);
+        economy.Visible = configuration.Economic is null;
         var budget = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         budget.AddThemeConstantOverride("separation", 12);
         _income.VerticalAlignment = VerticalAlignment.Center;
@@ -56,11 +64,12 @@ internal sealed class ProductionPanel
         budget.AddChild(_credits);
         budget.AddChild(_income);
         canvas.AddChild(economy);
+        PlaceBottomLeft(economy, 24, false);
 
-        PlaceBottomLeft(_panel, 92);
         _panel.CustomMinimumSize = new Vector2(PanelWidth, 0);
         _panel.Hide();
         canvas.AddChild(_panel);
+        PlaceBottomLeft(_panel, configuration.Economic is null ? 92 : 12, tacticalLayout && configuration.Economic is not null);
 
         var content = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         content.AddThemeConstantOverride("separation", 6);
@@ -72,6 +81,8 @@ internal sealed class ProductionPanel
         heading.AddChild(_health);
         content.AddChild(heading);
         content.AddChild(_empty);
+        _powerStatus.Visible = false;
+        content.AddChild(_powerStatus);
 
         Container buttons = configuration.Combat is null ? new HBoxContainer() : new VBoxContainer();
         buttons.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -112,6 +123,39 @@ internal sealed class ProductionPanel
         _training.AddChild(_progress);
         _queueScroll.AddChild(_queue);
         _training.AddChild(_queueScroll);
+        if (configuration.Economic is not null)
+        {
+            _managedOrders = new OptionButton { Name = "ManagedTrainingOrders", FitToLongestItem = false };
+            _cancelOrder = new Button { Name = "CancelTrainingOrder", Text = "Cancel order" };
+            _rallyStatus = HudStyle.Label("RallyStatus", 13, HudStyle.Muted);
+            var management = new HBoxContainer();
+            _managedOrders.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _managedOrders.TooltipText = "Select a training order from this building.";
+            _cancelOrder.TooltipText = "Refund half the cost for the head order or the full cost for a waiting order.";
+            HudStyle.StyleButton(_managedOrders);
+            HudStyle.StyleButton(_cancelOrder);
+            _cancelOrder.Pressed += () =>
+            {
+                if (_selected is { } building && _managedOrders.Selected >= 0
+                    && _managedOrders.Selected < _orderIds.Length)
+                    cancel(building.Id, _orderIds[_managedOrders.Selected]);
+            };
+            management.AddChild(_managedOrders);
+            management.AddChild(_cancelOrder);
+            _training.AddChild(management);
+
+            var rallyButtons = new HBoxContainer();
+            var set = new Button { Name = "SetRally", Text = "Set rally", TooltipText = "Choose ground on the map or battlefield." };
+            var clear = new Button { Name = "ClearRally", Text = "Clear rally" };
+            HudStyle.StyleButton(set);
+            HudStyle.StyleButton(clear);
+            set.Pressed += () => { if (_selected is { } building) rally(building.Id); };
+            clear.Pressed += () => { if (_selected is { } building) clearRally(building.Id); };
+            rallyButtons.AddChild(set);
+            rallyButtons.AddChild(clear);
+            _training.AddChild(rallyButtons);
+            _training.AddChild(_rallyStatus);
+        }
         content.AddChild(_training);
 
         _research.AddThemeConstantOverride("separation", 6);
@@ -139,6 +183,8 @@ internal sealed class ProductionPanel
             return;
 
         _selected = building;
+        _orderIds = [];
+        _managedOrders?.Clear();
         _panel.Visible = building is not null;
         if (building is null)
             return;
@@ -159,8 +205,12 @@ internal sealed class ProductionPanel
         _panel.ResetSize();
     }
 
-    public void Update(IReadOnlyWorld world)
+    public void Update(IReadOnlyWorld world, PowerBalance? power = null)
     {
+        _powerStatus.Visible = _selected is not null && power is { Deficit: true } && (_training.Visible || _research.Visible);
+        if (_powerStatus.Visible)
+            HudStyle.SetText(_powerStatus, _selected?.Kind == BuildingKind.Headquarters
+                ? "Low power · builder training exempt" : "Low power · half work speed");
         var credits = world.Credits(_player);
         HudStyle.SetText(_credits, $"{credits} credits");
         HudStyle.SetText(_income, $"+{world.IncomePerSecond(_player)} credits/s");
@@ -184,13 +234,23 @@ internal sealed class ProductionPanel
             return;
 
         var credits = world.Credits(_player);
+        var queue = world.TrainingQueue(building.Id);
+        var managed = _configuration.Economic is not null;
         foreach (var (unit, button) in _options.Where(option => option.Button.Visible))
         {
-            button.Disabled = credits < unit.Cost;
-            button.TooltipText = button.Disabled ? $"Requires {unit.Cost} credits" : $"Train {UnitName(unit.Kind).ToLowerInvariant()}";
+            var full = managed && queue.Count >= ProductionRules.ManagedQueueCapacity;
+            button.Disabled = credits < unit.Cost || full;
+            button.TooltipText = full ? "The training queue is full."
+                : credits < unit.Cost ? $"Requires {unit.Cost} credits"
+                : $"{UnitName(unit.Kind)} · {FormatTime(unit.BuildTicks)}. {RoleHint(unit.Kind)}";
         }
 
-        var queue = world.TrainingQueue(building.Id);
+        if (managed)
+        {
+            UpdateManagedOrders(queue);
+            HudStyle.SetText(_rallyStatus!, world.RallyPoint(building.Id) is { } point
+                ? $"Rally · {point.X:0}, {point.Z:0}" : "Rally · production exit");
+        }
         if (queue.Count == 0)
         {
             HudStyle.SetText(_queue, "Idle");
@@ -208,6 +268,23 @@ internal sealed class ProductionPanel
         HudStyle.SetProgressColor(_progress, blocked ? HudStyle.Amber : HudStyle.Blue);
         var duration = Math.Max(1, _definitions[active.Kind].BuildTicks);
         _progress.Value = 1 - (double)active.RemainingTicks / duration;
+    }
+
+    private void UpdateManagedOrders(IReadOnlyList<TrainingOrder> queue)
+    {
+        var options = _managedOrders!;
+        _cancelOrder!.Disabled = queue.Count == 0;
+        var ids = queue.Select(order => order.Id).ToArray();
+        if (_orderIds.AsSpan().SequenceEqual(ids))
+            return;
+        var previouslySelected = options.Selected is var index && index >= 0 && index < _orderIds.Length
+            ? _orderIds[index] : 0;
+        _orderIds = ids;
+        options.Clear();
+        for (var i = 0; i < queue.Count; i++)
+            options.AddItem($"{i + 1}. {UnitName(queue[i].Kind)}");
+        if (queue.Count > 0)
+            options.Select(Math.Max(0, Array.IndexOf(_orderIds, previouslySelected)));
     }
 
     private void UpdateResearch(IReadOnlyWorld world, EntityId center)
@@ -231,17 +308,38 @@ internal sealed class ProductionPanel
         });
     }
 
-    private static void PlaceBottomLeft(Control panel, int bottom)
+    private static void PlaceBottomLeft(Control panel, int bottom, bool tacticalLayout)
     {
-        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
-        panel.GrowVertical = Control.GrowDirection.Begin;
-        panel.OffsetLeft = 24;
-        panel.OffsetRight = 24 + PanelWidth;
-        panel.OffsetTop = -bottom;
-        panel.OffsetBottom = -bottom;
+        var left = tacticalLayout ? 226 : 24;
+        var viewport = panel.GetViewport();
+        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
+        panel.CustomMinimumSize = new Vector2(PanelWidth, 0);
+        panel.Resized += Reposition;
+        viewport.SizeChanged += Reposition;
+        panel.TreeExiting += () => viewport.SizeChanged -= Reposition;
+        Reposition();
+
+        void Reposition()
+        {
+            if (panel.IsInsideTree())
+                panel.Position = new Vector2(left, Math.Max(8, panel.GetViewportRect().End.Y - bottom - panel.Size.Y));
+        }
     }
 
     private string FormatTime(int ticks) => $"{Math.Ceiling((double)ticks / _tickRate):0}s";
+
+    private static string RoleHint(UnitKind kind) => kind switch
+    {
+        UnitKind.AntiTankSquad => "Effective against armor. Vulnerable to rifle fire.",
+        UnitKind.MobileAirDefense => "Engages aircraft. Vulnerable to ground armor.",
+        UnitKind.InfantrySquad => "Captures sectors and fights infantry. Weak against heavy armor.",
+        UnitKind.Tank => "Fights vehicles and buildings. Keep away from anti-tank squads.",
+        UnitKind.ReconHelicopter => "Scouts over obstacles. Unarmed and vulnerable to air defense.",
+        UnitKind.EngineerSquad => "Repairs friendly vehicles. Unarmed.",
+        UnitKind.SupplyTruck => "Collects and delivers finite resources. Unarmed.",
+        UnitKind.ConstructionBulldozer => "Builds and resumes sites. Unarmed.",
+        _ => ""
+    };
 
     private static string UnitName(UnitKind kind) => kind switch
     {

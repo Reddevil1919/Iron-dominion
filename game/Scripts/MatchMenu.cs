@@ -22,6 +22,15 @@ public partial class MatchMenu : Control
     private bool _restarting;
     private Action<float>? _setEffectsLevel;
     private Action<float>? _setAmbienceLevel;
+    private SkirmishChoice? _currentChoice;
+    private Func<SkirmishChoice, bool>? _hasScenarioSave;
+    private Action<SkirmishChoice>? _selectScenario;
+    private InterfaceSettings? _settings;
+    private SkirmishSetup? _setup;
+    private Control? _pauseContent;
+    private bool _showingSetup;
+    private bool _editingHold;
+    private Action<Key>? ChangeHoldBinding { get; set; }
     internal Func<bool>? CloseConstruction { get; set; }
 
     public void Initialize(GameSession session, PlayerId localPlayer)
@@ -42,6 +51,17 @@ public partial class MatchMenu : Control
         _setEffectsLevel = setEffectsLevel;
         _setAmbienceLevel = setAmbienceLevel;
     }
+
+    internal void EnableSetup(SkirmishChoice choice, Func<SkirmishChoice, bool> hasSave,
+        Action<SkirmishChoice> select, InterfaceSettings settings)
+    {
+        _currentChoice = choice;
+        _hasScenarioSave = hasSave;
+        _selectScenario = select;
+        _settings = settings;
+    }
+
+    internal void ResumeAtStartup() => Callable.From(LoadSavedMatch).CallDeferred();
 
     public override void _Ready()
     {
@@ -79,6 +99,7 @@ public partial class MatchMenu : Control
         center.AddChild(panel);
         panel.AddChild(margin);
         margin.AddChild(content);
+        _pauseContent = content;
 
         _title = HudStyle.Label("MatchTitle", 32, HudStyle.Text);
         _detail = HudStyle.Label("MatchDetail", 15, HudStyle.Muted);
@@ -90,22 +111,58 @@ public partial class MatchMenu : Control
         _load = AddButton(content, "LoadButton", "Load saved match", LoadSavedMatch);
         if (_setEffectsLevel is not null && _setAmbienceLevel is not null)
         {
-            AddVolumeSlider(content, "EffectsVolume", "Sound effects", _setEffectsLevel);
-            AddVolumeSlider(content, "AmbienceVolume", "Ambience", _setAmbienceLevel);
+            AddVolumeSlider(content, "EffectsVolume", "Sound effects", _settings?.Effects ?? 1, value =>
+            {
+                _setEffectsLevel(value);
+                _settings?.SetVolume(true, value);
+            });
+            AddVolumeSlider(content, "AmbienceVolume", "Ambience", _settings?.Ambience ?? 1, value =>
+            {
+                _setAmbienceLevel(value);
+                _settings?.SetVolume(false, value);
+            });
         }
+        if (_settings is { } settings)
+            AddSettings(content, settings);
 
         _restart = AddButton(content, "RestartButton", "Restart match", RequestRestart);
+        if (_currentChoice is not null)
+        {
+            AddButton(content, "SkirmishSetupButton", "Match setup", OpenSetup);
+            var pauseSetup = AddButton(this, "OpenMatchSetup", "Match setup", OpenSetup);
+            pauseSetup.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+            pauseSetup.OffsetLeft = -408;
+            pauseSetup.OffsetRight = -287;
+            pauseSetup.OffsetTop = 24;
+            pauseSetup.OffsetBottom = 60;
+        }
         AddButton(content, "QuitButton", "Quit game", () => GetTree().Quit());
+        if (_currentChoice is { } choice)
+        {
+            _setup = new SkirmishSetup(choice, _hasScenarioSave!, SelectScenario, CloseSetup);
+            margin.AddChild(_setup.Panel);
+            _setup.Panel.Hide();
+        }
         _overlay.Hide();
     }
 
     public override void _Input(InputEvent inputEvent)
     {
-        if (inputEvent is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
+        if (inputEvent is not InputEventKey { Pressed: true, Echo: false } key)
             return;
-
+        if (_editingHold)
+        {
+            _editingHold = false;
+            ChangeHoldBinding?.Invoke(key.Keycode);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (key.Keycode != Key.Escape)
+            return;
         GetViewport().SetInputAsHandled();
-        if (CloseConstruction?.Invoke() != true)
+        if (_showingSetup)
+            CloseSetup();
+        else if (CloseConstruction?.Invoke() != true)
             TogglePause();
     }
 
@@ -137,6 +194,7 @@ public partial class MatchMenu : Control
         _resume.ReleaseFocus();
         _overlay.Hide();
         _pause.Show();
+        GetNodeOrNull<Button>("OpenMatchSetup")?.Show();
         GetTree().Paused = false;
     }
 
@@ -152,6 +210,7 @@ public partial class MatchMenu : Control
         _load.Visible = _loadMatch is not null;
         _load.Disabled = _hasSave?.Invoke() != true;
         _pause.Hide();
+        GetNodeOrNull<Button>("OpenMatchSetup")?.Hide();
         _overlay.Show();
         (resumable ? _resume : _restart).GrabFocus();
         GetTree().Paused = true;
@@ -206,6 +265,65 @@ public partial class MatchMenu : Control
         _detail.Show();
     }
 
+    private void OpenSetup()
+    {
+        if (_setup is null)
+            return;
+        if (_session.World.Result == MatchResult.Running && !_session.IsPaused)
+            TogglePause();
+        _showingSetup = true;
+        _pauseContent?.Hide();
+        _setup.RefreshResume();
+        _setup.Panel.Show();
+    }
+
+    private void CloseSetup()
+    {
+        _showingSetup = false;
+        _setup?.Panel.Hide();
+        _pauseContent?.Show();
+    }
+
+    private void SelectScenario(SkirmishChoice choice)
+    {
+        if (_restarting)
+            return;
+        _selectScenario?.Invoke(choice);
+        RequestRestart();
+    }
+
+    private void AddSettings(VBoxContainer content, InterfaceSettings settings)
+    {
+        var row = new HBoxContainer();
+        content.AddChild(row);
+        var scale = new OptionButton { Name = "InterfaceScale", TooltipText = "UI scale is capped to keep the battlefield controls in view." };
+        var scales = new[] { 0.85f, 1f, 1.25f, 1.5f };
+        foreach (var value in scales)
+            scale.AddItem($"UI {value:P0}");
+        scale.Select(Math.Max(0, Array.IndexOf(scales, settings.Scale)));
+        scale.ItemSelected += index => settings.SetScale(scales[index]);
+        row.AddChild(scale);
+
+        var binding = new Button { Name = "HoldBinding", Text = $"Hold · {settings.Hold}" };
+        HudStyle.StyleButton(binding);
+        binding.Pressed += () =>
+        {
+            _editingHold = true;
+            binding.Text = "Press a key";
+            ChangeHoldBinding = key =>
+            {
+                if (settings.SetHold(key))
+                    binding.Text = $"Hold · {settings.Hold}";
+                else
+                {
+                    binding.Text = $"Hold · {settings.Hold}";
+                    ShowStatus("That key is reserved or already bound.", HudStyle.Amber);
+                }
+            };
+        };
+        row.AddChild(binding);
+    }
+
     private void RequestRestart()
     {
         if (_restarting)
@@ -232,7 +350,7 @@ public partial class MatchMenu : Control
         }
     }
 
-    private static void AddVolumeSlider(VBoxContainer parent, string name, string title, Action<float> updateLevel)
+    private static void AddVolumeSlider(VBoxContainer parent, string name, string title, float initialValue, Action<float> updateLevel)
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
@@ -249,7 +367,7 @@ public partial class MatchMenu : Control
             MinValue = 0,
             MaxValue = 100,
             Step = 1,
-            Value = 100
+            Value = initialValue * 100
         };
         slider.ValueChanged += value => updateLevel((float)(value / 100));
         row.AddChild(slider);

@@ -23,10 +23,16 @@ internal sealed class UnitProduction(
     public ImmutableDictionary<EntityId, long> FactorySpawnTicks { get; private set; } =
         ImmutableDictionary<EntityId, long>.Empty;
 
+    public ImmutableDictionary<EntityId, SimVector> Rallies { get; private set; } =
+        ImmutableDictionary<EntityId, SimVector>.Empty;
+
     public void Restore(ImmutableArray<BuildingCheckpoint> buildings)
     {
         Queues = buildings.Where(building => !building.Queue.IsEmpty)
-            .ToImmutableDictionary(building => building.Id, building => building.Queue.ToImmutableList());
+            .ToImmutableDictionary(building => building.Id, building => building.Queue.Select((order, index) =>
+                configuration.Economic is not null && order.Id == 0 ? order with { Id = -1L - index } : order).ToImmutableList());
+        Rallies = buildings.Where(building => building.Rally.HasValue)
+            .ToImmutableDictionary(building => building.Id, building => building.Rally!.Value);
         FactorySpawnTicks = buildings.Where(building => building.LastTankSpawnTick.HasValue)
             .ToImmutableDictionary(building => building.Id, building => building.LastTankSpawnTick!.Value);
     }
@@ -38,18 +44,67 @@ internal sealed class UnitProduction(
             || !_definitions.TryGetValue(command.Kind, out var definition))
             return new(false, "invalid_production_type");
 
+        var queue = Queues.GetValueOrDefault(producer.Id, ImmutableList<TrainingOrder>.Empty);
+        if (configuration.Economic is not null && queue.Count >= ProductionRules.ManagedQueueCapacity)
+            return new(false, "production_queue_full");
         if (!economy.TrySpend(command.Player, definition.Cost))
             return new(false, "insufficient_credits");
 
-        var queue = Queues.GetValueOrDefault(producer.Id, ImmutableList<TrainingOrder>.Empty);
-        Queues = Queues.SetItem(producer.Id, queue.Add(new TrainingOrder(command.Kind, definition.BuildTicks)));
+        Queues = Queues.SetItem(producer.Id, queue.Add(new TrainingOrder(command.Kind, definition.BuildTicks,
+            Id: configuration.Economic is null ? 0 : command.Sequence)));
         return Accepted;
     }
+
+    public CommandResult Cancel(CancelTrainingCommand command)
+    {
+        if (!OwnsProducer(command.Player, command.Producer))
+            return new(false, "invalid_managed_producer");
+        if (!Queues.TryGetValue(command.Producer, out var queue) || command.OrderId == 0)
+            return new(false, "unknown_training_order");
+        var index = queue.FindIndex(order => order.Id == command.OrderId);
+        if (index < 0)
+            return new(false, "unknown_training_order");
+
+        var cost = _definitions[queue[index].Kind].Cost;
+        if (!economy.TryCredit(command.Player, index == 0 ? cost / 2 : cost))
+            return new(false, "refund_overflow");
+        Queues = queue.Count == 1 ? Queues.Remove(command.Producer)
+            : Queues.SetItem(command.Producer, queue.RemoveAt(index));
+        return Accepted;
+    }
+
+    public CommandResult SetRally(SetRallyPointCommand command)
+    {
+        if (!OwnsProducer(command.Player, command.Producer))
+            return new(false, "invalid_managed_producer");
+        if (command.Clear)
+        {
+            Rallies = Rallies.Remove(command.Producer);
+            return Accepted;
+        }
+        if (world.Construction?.Bounds.Contains(command.Destination) != true)
+            return new(false, "invalid_rally_destination");
+        var producer = (Building)world.Find(command.Producer)!;
+        if (ProductionRules.IsInsideExit(producer.ProductionExit!.Value, command.Destination)
+            || producer.Kind != BuildingKind.Airport
+            && movement.FindRoute(command.Destination, command.Destination) is null)
+            return new(false, "invalid_rally_destination");
+        Rallies = Rallies.SetItem(command.Producer, command.Destination);
+        return Accepted;
+    }
+
+    private bool OwnsProducer(PlayerId player, EntityId id) =>
+        configuration.Economic is not null && world.Find(id) is Building producer
+        && producer.Owner == player && combat.Health.GetValueOrDefault(id) > 0
+        && producer.ProductionExit.HasValue && _definitions.Keys.Any(kind => configuration.CanTrain(producer, kind));
 
     public void Advance(long tick, List<IGameEvent> events, PowerSystem? power = null)
     {
         foreach (var loss in events.OfType<EntityDestroyed>())
+        {
             FactorySpawnTicks = FactorySpawnTicks.Remove(loss.Entity);
+            Rallies = Rallies.Remove(loss.Entity);
+        }
 
         foreach (var id in Queues.Keys.OrderBy(id => id.Value).ToArray())
         {
@@ -83,6 +138,8 @@ internal sealed class UnitProduction(
             movement.Register(unit);
             combat.Register(unit);
             events.Add(new UnitSpawned(tick, unit));
+            if (Rallies.TryGetValue(producer.Id, out var rally) && !movement.TryDispatchRally(unit, exit, rally))
+                events.Add(new RallyDispatchFailed(tick, producer.Owner.Value, producer.Id, unit.Id));
             if (producer.Kind == BuildingKind.TankFactory)
                 FactorySpawnTicks = FactorySpawnTicks.SetItem(producer.Id, tick);
             Queues = queue.Count == 1

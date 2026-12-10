@@ -11,7 +11,7 @@ public sealed record ScenarioSaveIdentity(int Version, string Fingerprint);
 public sealed class MatchSaveFile(string path, string battlefield, GameConfiguration configuration,
     ScenarioSaveIdentity? scenario = null, bool allowLegacyScenario = false)
 {
-    private const int CurrentSchemaVersion = 10;
+    private const int CurrentSchemaVersion = 11;
     private const int MaximumBytes = 8 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -118,12 +118,12 @@ public sealed class MatchSaveFile(string path, string battlefield, GameConfigura
             if (number is < 1 or > CurrentSchemaVersion)
                 throw new InvalidDataException($"Save format {number} is unsupported.");
 
-            if ((number == 10) != (_economicHash is not null) || (number >= 8) != (configuration.Combat is not null) || number == 9 && _movementHash is null)
+            if ((number >= 10) != (_economicHash is not null) || (number >= 8) != (configuration.Combat is not null) || number == 9 && _movementHash is null)
                 throw new InvalidDataException("This save requires its original legacy or advanced combat profile.");
             var saved = root.Deserialize<Document<T>>(number == 3 ? Format3Json : Json)
                 ?? throw new InvalidDataException("The save file is empty.");
             // Formats 6 and 7 add research and factory dispatch state without changing the configuration document.
-            var expectedHash = number == 10 ? _economicHash : number == 9 ? _movementHash : number >= 5 ? _configurationHash : LegacyConfigurationHash(configuration, number);
+            var expectedHash = number >= 10 ? _economicHash : number == 9 ? _movementHash : number >= 5 ? _configurationHash : LegacyConfigurationHash(configuration, number);
             if ((number < 5 && configuration.Workshop != WorkshopTechnology.LegacyRules)
                 || saved.Battlefield != battlefield || saved.ConfigurationVersion != configuration.SchemaVersion
                 || saved.ConfigurationHash != expectedHash)

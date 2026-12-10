@@ -41,6 +41,7 @@ public partial class Battlefield
         var observation = session.Observe(LocalPlayer);
         fog.RestoreExplored(saved.Explored);
         _session = session;
+        ResetTacticalHud();
         _enemyCommander = enemy;
         _enemyCommands = enemy is null ? null : session.Commands.ForPlayer(Opponent);
         _unitSelection.ResetForLoad();

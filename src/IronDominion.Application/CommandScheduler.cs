@@ -55,6 +55,12 @@ public sealed class CommandScheduler
     public SiteOrder ScheduleSite(PlayerId player, SimVector position, EntityId? builder = null, bool cancel = false) =>
         Schedule(player, null, (tick, sequence) => new SiteOrder(player, tick, sequence, position, builder, cancel));
 
+    public CancelTrainingCommand ScheduleTrainingCancellation(PlayerId player, EntityId producer, long orderId) =>
+        Schedule(player, null, (tick, sequence) => new CancelTrainingCommand(player, tick, sequence, producer, orderId));
+
+    public SetRallyPointCommand ScheduleRally(PlayerId player, EntityId producer, SimVector destination, bool clear = false) =>
+        Schedule(player, null, (tick, sequence) => new SetRallyPointCommand(player, tick, sequence, producer, destination, clear));
+
     public TrainUnitCommand ScheduleTraining(PlayerId player, EntityId producer, UnitKind kind,
         long? executeAtTick = null)
     {
