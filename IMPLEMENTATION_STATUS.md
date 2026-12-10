@@ -1,5 +1,61 @@
 # Implementation status
 
+## V2 Sprint 7 — tactical HUD and core gameplay gate
+
+Sprint 7 targets main at `8540829654ff9e0e6b3b1d6792af36db58d42bca`.
+The tactical map uses filtered contacts, ground fog, scenario terrain,
+selection, rallies and alerts. It accepts contextual orders and camera
+panning. Match setup selects the scenario, profile and its save slot.
+Desert Supply adds the economic command panel, queue cancellation,
+rallies, and separate UI preferences. Existing rotation geometry
+controls previews, builder approach, footprints and production exits.
+[UI controls](docs/v2/10-UI-UX-DESIGN.md#sprint-7-controls)
+
+Format 11 adds economic queue IDs, rally positions and pending
+management orders. Formats 7–10 continue to load in their original
+profiles. A legacy match continues to write its original save format.
+[ADR-012](docs/03-ARCHITECTURE.md#adr-012-tactical-hud-and-economic-production-dispatch)
+
+| Verification | Observed result |
+| --- | --- |
+| `dotnet build IronDominion.sln -c Release --no-restore` | Passed with zero warnings and errors on Debian 13 x86-64, .NET SDK 10.0.404. |
+| `dotnet test IronDominion.sln -c Release --no-build` | All 300 xUnit cases passed, including format-10 migration, duplicate refunds, same-tick producer destruction, exit and rally after restore, and minimap coordinate transforms. |
+| Golden Match | Tick `855` and original digest `9E9B435E33DA9A41E2506F26CD8D0325A135B2BF0771F849B13E916BD95092C4`. |
+| `scripts/validate-godot.sh` | Headless import and launch passed with all 32 scenarios on Godot 4.6.3 .NET. Tactical HUD checks cover map panning and commands, hidden contacts, alert focus, queue and rally UI, settings, and layout at all four requested resolutions. Existing intermittent shutdown warnings remain. |
+| GitHub Actions | Billing lock blocked the [.NET](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48667559390), [Godot](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48667559481) and [Windows](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48667559425) jobs before execution. |
+| Windows x64 archive | Exported from `29e79205276124c1004cee8c91a0d4ac853b98fa`. Godot 4.6.3 .NET, included .NET 10.0.15 runtime. ZIP and reconstructed split download passed integrity checks. SHA-256 `8458f54a5c13080ec015f912a679a4a400d7390fe119bfecf095bb1abc00d4ef`. |
+
+A fresh Godot Desert Supply duel ended in local defeat at tick 6,597
+(5 min 29.85 s of simulation) with 52 unreachable firing position
+rejections. Two fresh fixed-step xUnit fixtures, using the straight
+navigation test adapter, reached victory at ticks 6,192 and 5,284
+with one active commander in the shorter match and two in the longer.
+There were zero command rejections in those fixtures. The first full
+Godot duel exposed a kneel-to-gait interpolation exception. A
+presentation-only change normalizes the animation rotations.
+
+Three repeats of each compatibility, logistics and HUD workload
+completed. The 400-actor legacy median p95 was 7.31 ms over the
+80-tick window, with p99 samples from 12.90 to 17.81 ms. The corrected
+200-actor UI workload kept construction active for all 120 measured
+ticks and measured minimap CPU p95 between 0.42 and 0.60 ms.
+[Measured results and Windows benchmark commands](docs/09-PERFORMANCE.md#v2-026-sprint-7-core-gameplay-measurement)
+
+Issue #60 remains open. In 70 simulation seconds only 1 of 20 infantry
+crossed the opposing 2.5 m corridor and 2 of 20 trucks crossed a 4.8 m
+corridor. Restoring during replan reproduced the same positions.
+The open-route logistics fixtures verify accounting and ordinary dock
+contention. They do not prove single-lane clearance.
+[Traffic diagnostic and performance reproduction](docs/09-PERFORMANCE.md#v2-026-sprint-7-core-gameplay-measurement)
+
+Patrol and queued waypoints remain deferred. Rally can fail when
+no nearby route is available or the path budget is spent, in which
+case the spawned actor stays at the exit and the HUD reports it.
+Native Windows, physical GPU performance and the human review remain
+unverified. The G1 gate remains open because human playtesting is
+pending and issue #60 still blocks opposing narrow traffic.
+[Windows playtest checklist and score sheet](docs/v2/21-G1-CORE-GAMEPLAY-PLAYTEST.md)
+
 ## V2 Sprint 6 — economy, logistics and base development
 
 Sprint 6 started from main at `573bd26880bc01523e0bd231b947e999a95771ff`.
