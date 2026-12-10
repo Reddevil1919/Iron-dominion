@@ -60,14 +60,24 @@ internal sealed partial class InfantryMotion
             var support = FrontBoot.Origin - Pelvis.Origin;
             // Shift over the planted boot at knee height before straightening the leg.
             var origin = Pelvis.Origin + support.Slide(Vector3.Up) * (0.69f * Load) + Vector3.Up * (0.19f * Push);
-            return new Transform3D(Pelvis.Basis.Slerp(gait.Basis, Release), origin.Lerp(gait.Origin, Release));
+            return BlendRotation(Pelvis.Basis, gait.Basis, Release, origin.Lerp(gait.Origin, Release));
         }
 
         public Transform3D MoveBoot(Transform3D gait, bool rear)
         {
             var progress = rear ? RearSwing : Release;
-            var boot = (rear ? RearBoot : FrontBoot).InterpolateWith(gait, progress);
-            return boot.Translated(Vector3.Up * (Mathf.Sin(progress * Mathf.Pi) * (rear ? 0.15f : 0.095f)));
+            var planted = rear ? RearBoot : FrontBoot;
+            var lift = Vector3.Up * (Mathf.Sin(progress * Mathf.Pi) * (rear ? 0.15f : 0.095f));
+            return BlendRotation(planted.Basis, gait.Basis, progress, planted.Origin.Lerp(gait.Origin, progress) + lift);
+        }
+
+        private static Transform3D BlendRotation(Basis from, Basis to, float weight, Vector3 origin)
+        {
+            // The captured kneeling transform has passed through root interpolation and a frame change.
+            // Project it back to a rigid rotation before blending, while keeping the planted position.
+            var start = from.Orthonormalized().GetRotationQuaternion().Normalized();
+            var end = to.Orthonormalized().GetRotationQuaternion().Normalized();
+            return new Transform3D(new Basis(start.Slerp(end, weight)), origin);
         }
     }
 }

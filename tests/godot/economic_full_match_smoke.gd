@@ -19,6 +19,7 @@ func _run() -> void:
 	var title := menu.find_child("MatchTitle", true, false) as Label
 	var summary := title.text if paused else "Timed out"
 	print("Fresh Desert Supply duel: ", summary, " at tick ", tick, "; rejections: ", rejected)
-	assert(tick > 0 and ((outcome == 0 and not paused) or title.text in ["Victory", "Defeat", "Draw"]))
+	assert(tick > 0 and outcome != 0 and paused and title.text in ["Victory", "Defeat", "Draw"],
+		"The fresh match must reach a result before the 18,000-tick limit")
 	print("Fresh economy match validation completed.")
 	quit()
