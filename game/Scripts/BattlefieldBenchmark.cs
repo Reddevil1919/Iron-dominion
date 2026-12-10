@@ -35,6 +35,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
     private int _allQueuesTicks;
     private int _scoutTicks;
     private int _constructionTicks;
+    private string? _constructionRejection;
     private int WarmupTicks => options.Depot ? DepotBenchmarkScenario.WarmupTicks : WarmupSeconds * GameConfiguration.FixedTickRate;
     private long EndTick => WarmupTicks + (long)options.Seconds * GameConfiguration.FixedTickRate;
 
@@ -93,6 +94,9 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
     {
         var elapsed = Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
         _lastCombat = combat;
+        if (options.Ui && _constructionRejection is null)
+            _constructionRejection = events.OfType<CommandProcessed>()
+                .FirstOrDefault(order => order.Command is BuildCommand && !order.Result.Accepted)?.Result.RejectionCode;
         if (_finished || (options.FixedTickWindow
             ? world.Tick <= WarmupTicks || world.Tick > EndTick
             : _startedAt == 0))
@@ -159,6 +163,8 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             return false;
 
         _finished = true;
+        if (options.Ui && _constructionTicks == 0)
+            GD.PushError($"Tactical HUD benchmark did not sustain construction ({_constructionRejection ?? "no site"}).");
         SampleMemory(now);
         WriteReport(activeUnits, pathRequests - _firstPathRequests, duration);
         return true;
@@ -208,6 +214,7 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             frameSamples = _frameMs.Count,
             tacticalHud = HudMetrics?.Summarize(),
             uiConstructionTicks = options.Ui ? _constructionTicks : (int?)null,
+            uiConstructionRejection = _constructionRejection,
             renderedFps = display == "headless" ? (double?)null : _frameMs.Count / wallSeconds,
             frameTimeMs = Summarize(_frameMs),
             simulationSamples = _tickMs.Count,

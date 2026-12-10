@@ -40,6 +40,13 @@ func _run() -> void:
 	await _click(_map_point(map, Vector2(-70, 42)), MOUSE_BUTTON_LEFT)
 	assert(rig.position.distance_to(Vector3(-70, 0, 42)) < 1.5 and rig.position != initial_focus,
 		"Map pan expected (-70, 42) but got %s from %s at %s" % [rig.position, initial_focus, _map_point(map, Vector2(-70, 42))])
+	var camera := root.get_camera_3d()
+	var zoom := camera.size
+	for factor in [0.5, 1.5]:
+		camera.size = zoom * factor
+		await _click(_map_point(map, Vector2(-71, 42)), MOUSE_BUTTON_LEFT)
+		assert(rig.position.distance_to(Vector3(-71, 0, 42)) < 1.5)
+	camera.size = zoom
 	var infantry := current_scene.get_node("Units/Unit1") as Node3D
 	await _click(root.get_camera_3d().unproject_position(infantry.global_position + Vector3.UP), MOUSE_BUTTON_LEFT)
 	var selection := hud.get_node("SelectionPanel") as Control
@@ -92,12 +99,22 @@ func _run() -> void:
 	scale.item_selected.emit(0)
 	var settings := ConfigFile.new()
 	assert(settings.load("user://interface.cfg") == OK and is_equal_approx(settings.get_value("interface", "scale"), 0.85))
+	var binding := menu.find_child("HoldBinding", true, false) as Button
+	binding.pressed.emit()
+	await _press(KEY_B)
+	assert(binding.text.ends_with("H"), "The existing construction shortcut cannot be reassigned")
+	binding.pressed.emit()
+	await _press(KEY_J)
+	assert(binding.text.ends_with("J"))
+	assert(settings.load("user://interface.cfg") == OK and settings.get_value("interface", "hold") == KEY_J)
 	(menu.find_child("RestartButton", true, false) as Button).pressed.emit()
 	await scene_changed
 	_sync_navigation()
 	await _ticks(8)
 	assert(current_scene.has_node("BlueHQ") and not current_scene.has_node("BlueTankFactory"))
 	assert(is_equal_approx(root.content_scale_factor, 0.85))
+	menu = current_scene.get_node("MatchMenuLayer/MatchMenu")
+	assert((menu.find_child("HoldBinding", true, false) as Button).text.ends_with("J"))
 	print("Tactical HUD smoke checks passed.")
 	quit()
 
@@ -126,6 +143,15 @@ func _click(point: Vector2, button: MouseButton) -> void:
 		Input.flush_buffered_events()
 		await process_frame
 	await _ticks(4)
+
+func _press(key: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await process_frame
 
 func _ticks(count: int) -> void:
 	for tick in range(count):
