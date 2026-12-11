@@ -46,6 +46,14 @@ uses the normal scene, fog, HUD and rendering resource loaders. It
 is an isolated test fixture. The same visuals load in an ordinary
 economy match through the normal launcher.
 
+The comparison set contains 14 pairs at 1920×1080. It includes the
+starting and developed bases, HQ close-up, a multi-building view, wide
+and western-perimeter views, infantry and tank close-ups, a mixed
+army, a loaded supply truck, live cannon fire, construction placement,
+production and the tactical HUD. The terrain and base, units and
+combat, and tactical interface boards are assembled from those
+unretouched screenshots.
+
 ## Architecture boundaries
 
 The rendered landscape continues past the playfield. Elevation ramps
@@ -78,9 +86,9 @@ blender --background -t 2 --factory-startup --python-exit-code 1 \
 ```
 
 Each kit surface stores a finish class in its UVs. The shared Godot
-material applies concrete, dark steel, glass and team identification,
-with world geometry cleared for the prescribed footprint. The compiled
-assets use inspectable OBJ and SVG sources. The [asset manifest](../../assets/ASSET_MANIFEST.md)
+material applies concrete, dark steel, glass and team identification.
+Godot scales the meshes to the existing footprint and retains the
+local exit orientation. The assets use inspectable OBJ and SVG files. The [asset manifest](../../assets/ASSET_MANIFEST.md)
 records the scanned rock provenance, acquisition and license.
 
 ## Pending visual acceptance
@@ -88,9 +96,13 @@ records the scanned rock provenance, acquisition and license.
 The reference capture host uses Mesa llvmpipe. Physical GPU targets,
 Forward+ visual parity, native Windows execution and human artistic
 approval remain open. The playable ground remains logically flat.
-Inventory and building graphics are original silhouette icons.
+Unit portraits and building thumbnails use original silhouette icons.
+The complete command dock is scoped to the economy profile. The legacy
+depot retains its panel placement with the shared visual style.
 Infantry retains the existing procedural rig, and the existing
 simulation-controlled rotor and track mounts still drive motion.
 The smoke and sparks are reference effects and the wreck glow is
-short-lived. This pass does not include a complete new animation or
-destruction library.
+short-lived. Tank and infantry changes are smaller than the environment
+and HUD changes in the paired renders. Roof details, contact shadows
+and team markings still need a human readability check at native
+resolution across the normal camera range.

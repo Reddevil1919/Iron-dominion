@@ -1,6 +1,6 @@
 # Iron Dominion — Technical dossier
 
-Hybrid RTS combining base building and resource economy with squad tactics, cover, and territory control. Original game design; no third-party game assets or IP included.
+Hybrid RTS combining base building and resource economy with squad tactics, cover, and territory control. Original game design with credited third-party environment assets. [Asset manifest](assets/ASSET_MANIFEST.md)
 
 ## Current depot skirmish
 Windows desktop, Godot 4 .NET and a pure C# simulation. Two symmetric factions play against each other on a 128 m × 128 m depot, with one human player and one AI opponent. The depot has construction, ground units, recon helicopters, Workshop tooling research, passive credits and capturable sectors. Defeat follows the loss of the last completed HQ.
@@ -14,7 +14,10 @@ On Windows, extract the complete package and open
 existing battlefield with `-- --profile economy`. During play,
 press Escape to change Low, Medium or High, fullscreen and VSync.
 A separate Forward+ launcher requests Vulkan and High on supported
-machines. See the [art bible](docs/v2/24-ART-DIRECTION-BIBLE.md) and
+machines. Desert Supply includes the military infrastructure kit, a
+continuous desert landscape and a graphite command interface.
+See the [matched capture procedure](docs/v2/26-VISUAL-TRANSFORMATION.md),
+[art bible](docs/v2/24-ART-DIRECTION-BIBLE.md) and
 [verified results](IMPLEMENTATION_STATUS.md).
 
 ## Documents

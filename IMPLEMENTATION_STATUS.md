@@ -1,5 +1,47 @@
 # Implementation status
 
+## V2 Sprint 7.3 — visual transformation
+
+Started from merged main at `1ae38af`. Desert Supply has a continuous
+desert basin beyond the playable rectangle, a weathered asphalt route,
+compacted logistics tracks, distant ridges and a feathered outer fog
+mask. A shared military kit gives all seven installations distinct
+silhouettes. The builder, supply truck, air defense and scout helicopter
+use new visual meshes. Tank and infantry finishes, contact shadows,
+selection markers and reference combat effects have been refined.
+The active-economy profile uses a graphite command dock, integrated
+status strip and minimap, contextual production and a construction grid.
+The legacy depot retains its panel placement with the shared styling.
+
+The terrain and kit changes are presentation-only. Scenario data, map
+bounds, navigation, production, the 20 Hz simulation and checkpoint
+formats 7–12 use the existing contracts.
+[Visual review and capture fixture](docs/v2/26-VISUAL-TRANSFORMATION.md) ·
+[Asset provenance](assets/ASSET_MANIFEST.md) ·
+[Architecture](docs/03-ARCHITECTURE.md#adr-014-renderer-profiles-and-reusable-reference-art)
+
+| Check | Observed result |
+| --- | --- |
+| Release build | Godot 4.6.3 .NET and .NET SDK 10.0.404. Zero warnings and errors. |
+| xUnit | 308 passed. The Golden Match still ends at tick `855` with digest `9E9B435E33DA9A41E2506F26CD8D0325A135B2BF0771F849B13E916BD95092C4`. |
+| Godot headless | All 33 scenarios passed. The fresh Desert Supply AI duel ended in defeat at tick `8219` with no reported command rejections. Both opposing-flow fixtures cleared 20/20 actors, and the constrained logistics route delivered 600 credits with zero loss. The existing intermittent ObjectDB shutdown warning still appears. |
+| Art integration | The smoke test checked all seven building footprints, all four support meshes and the absence of decorative gameplay colliders. The developed fixture used normal save/load, construction preview, the production UI and a truck carrying 100 credits. |
+| Visual review | Four in-development milestones and 14 matched 1080p pairs were rendered in Compatibility and inspected. The developed-base, perimeter and tactical HUD views show the largest changes. The tank and infantry remain targeted refinements. |
+| Windows package | Built from `3e1a642c25657f7e3c57857068b8d4cfcd4aacc2`. Verified extraction, x86-64 PE32+ executable, Godot 4.6.3, bundled .NET 10.0.15, packed art, provenance and both launchers. The full and split transfers matched SHA-256 `7b9a2ebedcc92acc0aea1dfdd35e527b777073df7401704d9ba7319ef1038374` from the cloud service. |
+| GitHub Actions | The account billing lock prevented the jobs from starting. Local validation used the existing repository scripts. |
+
+Three headless 400-actor runs matched the previous path and combat
+counters. The median simulation p95 was 6.539 ms and p99 was
+15.024 ms across 80 measured ticks each.
+
+The captured renderer was Mesa llvmpipe. Forward+ was requested
+separately, reported missing `VK_KHR_surface` and switched to OpenGL.
+Forward+ visual review, the physical GPU performance target, and native
+Windows execution remain open. The graphics pass has original
+silhouette portraits and retains the existing infantry animation rig
+and effects architecture. Human artistic approval and G1 both remain
+pending. [Render counters and Windows benchmark instructions](docs/09-PERFORMANCE.md#sprint-73-matched-render-counters)
+
 ## V2 Sprint 7.2 — graphics foundation
 
 Started from main at `5ea1d1c`. Desert Supply uses a dedicated
