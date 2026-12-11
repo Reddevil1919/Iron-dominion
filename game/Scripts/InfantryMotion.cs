@@ -11,6 +11,9 @@ internal sealed partial class InfantryMotion
     private const float StanceFraction = 0.58f;
     private readonly Skeleton3D _skeleton;
     private readonly MeshInstance3D _skinView;
+    private readonly InfantryArt _art;
+
+    public void SetLod(int level) => _skinView.Mesh = _art.MeshFor(level);
     private readonly Transform3D[] _pose = new Transform3D[BonesPerSoldier];
     private readonly Vector3[] _muzzles = new Vector3[Formation.Length];
     private readonly Step[] _steps = new Step[Formation.Length];
@@ -37,6 +40,7 @@ internal sealed partial class InfantryMotion
     {
         _skeleton = new Skeleton3D { Name = "InfantryRig" };
         AddBones(_skeleton);
+        _art = art;
         _skinView = new MeshInstance3D
         {
             Name = "InfantrySkin", Mesh = art.Mesh, Skin = art.Skin, Skeleton = new NodePath(".."),

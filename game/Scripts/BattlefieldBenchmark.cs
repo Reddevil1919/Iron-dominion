@@ -28,6 +28,8 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
     private int _damageEvents;
     private int _destroyedActors;
     private bool _finished;
+    internal Func<Godot.Collections.Dictionary>? Graphics { get; set; }
+    internal double SceneLoadMs { get; set; }
     internal TacticalHudMetrics? HudMetrics { get; } = options.Ui ? new() : null;
     private CombatMetrics _firstCombat;
     private CombatMetrics _lastCombat;
@@ -213,6 +215,8 @@ internal sealed class BattlefieldBenchmark(BenchmarkOptions options, IReadOnlyLi
             godot = Engine.GetVersionInfo()["string"].AsString(),
             frameSamples = _frameMs.Count,
             tacticalHud = HudMetrics?.Summarize(),
+            graphics = Graphics is { } collect ? JsonSerializer.Deserialize<JsonElement>(Godot.Json.Stringify(collect())) : (JsonElement?)null,
+            sceneLoadMs = SceneLoadMs,
             uiConstructionTicks = options.Ui ? _constructionTicks : (int?)null,
             uiConstructionRejection = _constructionRejection,
             renderedFps = display == "headless" ? (double?)null : _frameMs.Count / wallSeconds,

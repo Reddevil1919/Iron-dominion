@@ -71,6 +71,10 @@ curl --fail --location --silent --show-error --retry 3 "$dotnet_source/THIRD-PAR
 
 printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "" "IronDominion.exe" -- --profile economy\r\n'     > "$package/Play-Desert-Supply.cmd"
 
+printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "" "IronDominion.exe" --rendering-method forward_plus --rendering-driver vulkan -- --profile economy --graphics high\r\n' \
+    > "$package/Play-Desert-Supply-Forward-Plus.cmd"
+cp "$repo_root/assets/ASSET_MANIFEST.md" "$package/LICENCES/ASSET_MANIFEST.md"
+
 cat > "$package/README.txt" <<'INSTRUCTIONS'
 Iron Dominion for Windows x64
 
@@ -82,11 +86,13 @@ choice is Match setup → Desert Supply → Active economy.
 
 To preview Forward+ on a Vulkan-capable Windows GPU, run this command
 from the extracted directory:
-IronDominion.exe --rendering-method forward_plus --rendering-driver vulkan
+Play-Desert-Supply-Forward-Plus.cmd
+Or: IronDominion.exe --rendering-method forward_plus --rendering-driver vulkan -- --profile economy --graphics high
 
 Left-click or drag to select. Right-click the ground to move, or a visible
 enemy to attack. Arrow keys or WASD pan the map, and the mouse wheel zooms.
-Escape opens the pause menu.
+Escape opens the pause menu. Change Low, Medium or High, fullscreen and
+VSync in this menu. Renderer selection is applied at launch.
 
 Parcours de test
 1. Cliquez sur la caserne bleue et commandez Infantry. Déplacez

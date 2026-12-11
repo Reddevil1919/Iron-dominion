@@ -53,6 +53,7 @@ public partial class Battlefield : Node3D
 
     public override void _Ready()
     {
+        var loading = Stopwatch.GetTimestamp();
         try
         {
             var args = OS.GetCmdlineUserArgs();
@@ -83,8 +84,15 @@ public partial class Battlefield : Node3D
                 throw new InvalidDataException("The benchmark profiles run on Logistics Depot.");
             if (advanced && benchmark is { V2: false })
                 throw new InvalidDataException("Advanced combat benchmarks require --v2-baseline.");
+            _graphics = new GraphicsSettings(GetWindow(), ApplyGraphics);
+            _graphics.Restore(args);
             BuildScenarioGeometry(scenario);
             SetUpUnits(configuration, content, scenario, benchmark);
+            if (_benchmark is { } metrics)
+            {
+                metrics.Graphics = GetGraphicsDiagnostics;
+                metrics.SceneLoadMs = Stopwatch.GetElapsedTime(loading).TotalMilliseconds;
+            }
         }
         catch (InvalidDataException exception)
         {
@@ -151,7 +159,7 @@ public partial class Battlefield : Node3D
         else
             foreach (var obstacle in scenario.Obstacles)
                 GetNode<MeshInstance3D>($"{obstacle.NodeName}/Mesh").MaterialOverride = fog.SceneryMaterial;
-        DepotLighting.Configure(this, GetNode<WorldEnvironment>("WorldEnvironment"));
+        SetUpGraphics(scenario);
         _contactShadows = new BattlefieldContactShadows(this, BattlefieldNavigation.BoxBounds(groundCollision).End.Y);
         var session = new GameSession(world, configuration, navigation, sight);
         if (!isDepot)
@@ -179,7 +187,7 @@ public partial class Battlefield : Node3D
             _interfaceSettings.Restore();
             GetWindow().SizeChanged += _interfaceSettings.Apply;
             menu.EnableSetup(choice, candidate => Godot.FileAccess.FileExists(SaveSlot(candidate)),
-                candidate => _chosenSkirmish = candidate, _interfaceSettings);
+                candidate => _chosenSkirmish = candidate, _interfaceSettings, _graphics);
         }
         if (benchmark is null)
         {
@@ -222,7 +230,7 @@ public partial class Battlefield : Node3D
             session.Commands.ScheduleBuild(LocalPlayer, new EntityId(7), BuildingKind.ResearchCenter, new SimVector(-48, -14), 1);
         }
         var surfaces = new DepotImpactSurfaces(ground.GetNode<MeshInstance3D>("GroundMesh"), parcels);
-        var feedback = new BattlefieldFeedback(this, canvas, surfaces, _audio);
+        var feedback = new BattlefieldFeedback(this, canvas, surfaces, _audio, () => _graphics.Quality.Effects);
         _feedback = feedback;
         if (configuration.Formations is not null)
             _formationFeedback = new FormationFeedback(this, canvas);
@@ -310,6 +318,8 @@ public partial class Battlefield : Node3D
     {
         var view = UnitView.Create(unit, _unitArt[unit.Owner!.Value]);
         _unitRoot.AddChild(view);
+        if (_graphicsLevel >= 0)
+            view.SetVisualLod(_graphicsLevel);
         view.ResetPhysicsInterpolation();
         _views.Add(view);
         _healthBars.Add(unit.Id, new HealthBar(view, unit.HitPoints, unit.Kind.IsAirborne() ? 3.8f : 3.35f, 0.085f));
@@ -461,6 +471,7 @@ public partial class Battlefield : Node3D
         _uiMetrics?.AddSelection(selectionStartedAt);
         UpdateActorVisibility(visibleActors);
         UpdateUnitViews(session.World, emitEffects: true);
+        PresentBuildingDamage(session.World);
         _feedback?.Update(session.World.Tick, fog);
         _formationFeedback?.Update(session.World.Tick);
         _casualties?.Advance(session.World.Tick, fog);
@@ -470,6 +481,7 @@ public partial class Battlefield : Node3D
 
     public override void _Process(double delta)
     {
+        RefreshGraphics(delta);
         _contactShadows?.Render(_views);
         var tickFraction = Engine.GetPhysicsInterpolationFraction();
         _audio?.FollowCamera();

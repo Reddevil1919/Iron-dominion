@@ -48,11 +48,7 @@ public partial class Battlefield
         {
             var body = new StaticBody3D { Name = $"Stock_{stock.Id}", Visible = false, CollisionLayer = 0,
                 CollisionMask = 0, Position = new Vector3(stock.Position.X, 0, stock.Position.Z) };
-            var mesh = new ArtMesh();
-            mesh.Box(new(0, 0.2f, 0), new(5, 0.4f, 4), "786858");
-            mesh.Box(new(-0.85f, 0.9f, 0), new(2.1f, 1.4f, 3), "d5ab61");
-            mesh.Box(new(1.05f, 0.7f, -0.35f), new(1.5f, 1.1f, 2.0f), "9d763b");
-            body.AddChild(new MeshInstance3D { Mesh = mesh.Build() });
+            body.AddChild(new MeshInstance3D { Name = "StockpileArt", Mesh = DesertPresentation.Stockpile() });
             body.AddChild(new CollisionShape3D { Position = Vector3.Up, Shape = new BoxShape3D { Size = new(5, 2, 4) } });
             AddChild(body);
             _resources.Add(body, stock);

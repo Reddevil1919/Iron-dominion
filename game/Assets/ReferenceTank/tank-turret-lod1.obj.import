@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://4hi62vi7yclg"
+path="res://.godot/imported/tank-turret-lod1.obj-f88de3a61c853a5e1fff4c2f6375719c.mesh"
+
+[deps]
+
+files=["res://.godot/imported/tank-turret-lod1.obj-f88de3a61c853a5e1fff4c2f6375719c.mesh"]
+
+source_file="res://Assets/ReferenceTank/tank-turret-lod1.obj"
+dest_files=["res://.godot/imported/tank-turret-lod1.obj-f88de3a61c853a5e1fff4c2f6375719c.mesh", "res://.godot/imported/tank-turret-lod1.obj-f88de3a61c853a5e1fff4c2f6375719c.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

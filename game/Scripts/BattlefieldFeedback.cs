@@ -11,9 +11,9 @@ internal sealed class BattlefieldFeedback
     private readonly Label _message = HudStyle.Label("OrderMessage", 15, HudStyle.Amber);
     private long _noticeUntil;
 
-    public BattlefieldFeedback(Node3D battlefield, Node canvas, DepotImpactSurfaces surfaces, BattlefieldAudio? audio)
+    public BattlefieldFeedback(Node3D battlefield, Node canvas, DepotImpactSurfaces surfaces, BattlefieldAudio? audio, Func<float> detail)
     {
-        _effects = new BattlefieldEffects(battlefield, surfaces, audio);
+        _effects = new BattlefieldEffects(battlefield, surfaces, audio, detail);
 
         _notice.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
         _notice.OffsetLeft = -304;
@@ -41,6 +41,10 @@ internal sealed class BattlefieldFeedback
         _effects.TrackTerrain(tank, tick, overshoot, friendly);
 
     public void FootstepDust(EntityId squad, long tick, Vector3 position) => _effects.FootstepDust(squad, tick, position);
+
+    public int ActiveParticles => _effects.ActiveParticles;
+
+    public void BuildingSmoke(EntityId id, long tick, Vector3 position) => _effects.BuildingSmoke(id, tick, position);
 
     public void EngineSmoke(EntityId tank, long tick, Vector3 position) => _effects.EngineSmoke(tank, tick, position);
 

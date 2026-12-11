@@ -13,6 +13,7 @@ internal sealed partial class BattlefieldEffects
     private static readonly Color EngineSoot = new("474340");
 
     private readonly Node3D _battlefield;
+    private readonly Func<float> _detail;
     private readonly DepotImpactSurfaces _surfaces;
     private readonly BattlefieldAudio? _audio;
     private readonly Dictionary<ImpactMaterial, EffectBatch> _impactBatches = [];
@@ -27,9 +28,10 @@ internal sealed partial class BattlefieldEffects
     private EffectBatch? _welding;
     private long _tick = -1;
 
-    public BattlefieldEffects(Node3D battlefield, DepotImpactSurfaces surfaces, BattlefieldAudio? audio)
+    public BattlefieldEffects(Node3D battlefield, DepotImpactSurfaces surfaces, BattlefieldAudio? audio, Func<float> detail)
     {
         _battlefield = battlefield;
+        _detail = detail;
         _surfaces = surfaces;
         _audio = audio;
         using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/battlefield_effect.gdshader") };
@@ -40,6 +42,10 @@ internal sealed partial class BattlefieldEffects
         _footstepDust = new EffectBatch(battlefield, "FootstepDust", material, 96);
         _trackMarks = new TrackMarkBatch(battlefield);
     }
+
+    public int ActiveParticles => _rifles.Count + _cannons.Count + _shells.Count + _dust.Count + _footstepDust.Count
+        + (_engineSmoke?.Count ?? 0) + (_explosions?.Count ?? 0) + (_welding?.Count ?? 0)
+        + _impactBatches.Values.Sum(batch => batch.Count);
 
     public void Fire(ShotFired shot, UnitView attacker, ShotSurface target,
         bool sourceDestroyed, bool targetDestroyed)
@@ -81,14 +87,14 @@ internal sealed partial class BattlefieldEffects
         for (var pulse = 0; pulse < InfantryMotion.BurstShots; pulse++)
         {
             var born = tick + (double)spacing * pulse;
-            var muzzle = attacker.ShotOrigin(InfantryMotion.Shooter(pulse));
+            var muzzle = attacker.RifleOrigin(InfantryMotion.Shooter(pulse));
             var hit = _surfaces.Resolve(target, muzzle, (pulse - 1) * 0.34f);
             var direction = (hit.Point - muzzle).Normalized();
             var flash = muzzle + direction * 0.11f;
             _audio?.Queue(BattlefieldCue.Rifle, muzzle, born, visibility.Source, visibility.Target);
             _rifles.Emit(new Particle(visibility, born, 0.85f, flash, direction * 1.8f,
                 0.34f, RifleFlash, 0.96f, Shape.Flash));
-            if (pulse < 2)
+            if (pulse < (_detail() < 0.6f ? 1 : 2))
                 _rifles.Emit(new Particle(visibility, born + 0.24, 7.5f, flash,
                     direction * 0.82f + Vector3.Up * 0.60f, 0.31f, PaleSmoke, 0.40f, Shape.Cloud));
 
@@ -129,7 +135,7 @@ internal sealed partial class BattlefieldEffects
         if (_explosions is null)
         {
             using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/battlefield_effect.gdshader") };
-            _explosions = new EffectBatch(_battlefield, "TankExplosions", material);
+            _explosions = new EffectBatch(_battlefield, "TankExplosions", material, 144);
         }
 
         // This site was observed at destruction. The burst stays at that fixed location.
@@ -142,7 +148,7 @@ internal sealed partial class BattlefieldEffects
         _explosions.Emit(new Particle(default, tick + 0.6, 26f, site + Vector3.Up * 0.1f, Vector3.Zero,
             4.35f, Dust, 0.68f, Shape.GroundDust));
 
-        for (var lobe = 0; lobe < 5; lobe++)
+        for (var lobe = 0; lobe < Mathf.RoundToInt(5 * _detail()); lobe++)
         {
             var angle = lobe * 2.4f;
             var sideways = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
@@ -151,7 +157,7 @@ internal sealed partial class BattlefieldEffects
                 sideways * 1.1f + Vector3.Up * (1.6f + lobe * 0.27f), 2.15f + lobe * 0.16f,
                 new Color("393634"), 0.76f, Shape.Cloud));
         }
-        for (var spark = 0; spark < 10; spark++)
+        for (var spark = 0; spark < Mathf.RoundToInt(10 * _detail()); spark++)
         {
             var angle = spark * 2.4f;
             var velocity = new Vector3(Mathf.Cos(angle) * 6.6f, 4.1f + spark * 0.37f, Mathf.Sin(angle) * 6.6f);
@@ -160,7 +166,23 @@ internal sealed partial class BattlefieldEffects
         }
     }
 
+    public void BuildingSmoke(EntityId building, long tick, Vector3 position)
+    {
+        var batch = SmokeBatch();
+        batch.Emit(new Particle(new Visibility(building, null), tick, 27f, position,
+            new Vector3(0.64f, 1.8f, 0.32f), 1.02f, EngineSoot, 0.54f, Shape.Cloud));
+    }
+
     public void EngineSmoke(EntityId tank, long tick, Vector3 position)
+    {
+        var batch = SmokeBatch();
+        var drift = Mathf.Sin(tick * 0.37f);
+        var velocity = new Vector3(1.05f + drift * 0.32f, 3.15f, -0.38f + drift * 0.29f);
+        batch.Emit(new Particle(new Visibility(tank, null), tick, 42f, position,
+            velocity, 1.36f + drift * 0.18f, EngineSoot, 0.93f, Shape.Cloud));
+    }
+
+    private EffectBatch SmokeBatch()
     {
         if (_engineSmoke is null)
         {
@@ -168,11 +190,9 @@ internal sealed partial class BattlefieldEffects
             _engineSmoke = new EffectBatch(_battlefield, "DamagedTankSmoke", material, 240);
         }
 
-        var drift = Mathf.Sin(tick * 0.37f);
-        var velocity = new Vector3(1.05f + drift * 0.32f, 3.15f, -0.38f + drift * 0.29f);
-        _engineSmoke.Emit(new Particle(new Visibility(tank, null), tick, 42f, position,
-            velocity, 1.36f + drift * 0.18f, EngineSoot, 0.93f, Shape.Cloud));
+        return _engineSmoke;
     }
+
 
     public void Weld(TankRepaired repair, SurfaceImpact contact)
     {
@@ -287,6 +307,8 @@ internal sealed partial class BattlefieldEffects
             };
             battlefield.AddChild(_view);
         }
+
+        public int Count => _particles.Count;
 
         public void Emit(Particle particle)
         {

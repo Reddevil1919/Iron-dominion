@@ -48,6 +48,8 @@ public partial class UnitView : StaticBody3D
     private float _movementHeading;
     private Node3D? _tankAimTarget;
     private float _speed;
+    private float _poseElapsed;
+    internal int VisualLevel { get; private set; }
     private float _shotTime;
     private bool _covered;
     private bool _suppressed;
@@ -59,6 +61,17 @@ public partial class UnitView : StaticBody3D
     public PlayerId Player { get; private set; }
 
     public Vector3 ShotOrigin(int rifle = 0) => _tank?.Muzzle ?? _infantry?.Muzzle(rifle) ?? _model.ToGlobal(new Vector3(0, 2.2f, -0.64f));
+    internal Vector3 RifleOrigin(int rifle) => _tank?.SecondaryMuzzle ?? ShotOrigin(rifle);
+
+    internal void SetVisualLod(int level)
+    {
+        if (VisualLevel == level)
+            return;
+        VisualLevel = level;
+        _tank?.SetLod(level);
+        _infantry?.SetLod(level);
+    }
+
     public Mesh? TurretMesh => _tank?.TurretMesh;
     internal MeshInstance3D? ArmorMesh => _tank?.Hull ?? _airDefense;
     internal Transform3D ContactPose => _model.GetGlobalTransformInterpolated();
@@ -233,13 +246,21 @@ public partial class UnitView : StaticBody3D
         var heading = previousHeading + rotation;
         _model.Rotation = new Vector3(0f, heading, 0f);
         if (_tank is { } tank)
-            tank.Update(seconds, _speed, previousHeading, heading, TankAimHeading(), recoil);
+            tank.Update(seconds, _speed, previousHeading, heading, TankAimHeading(), TankAimPitch(), recoil);
         else if (_helicopter is { } helicopter)
             helicopter.UpdateTilt(seconds, _speed);
         else if (_infantry is { } infantry && seconds > 0f)
         {
+            // Planted contacts and transitions must follow every rendered movement step.
+            var farIdle = VisualLevel == 2 && !aiming && !_covered && !_suppressed && weld is null
+                && _speed < 0.05f && Mathf.Abs(rotation) < 0.0001f;
+            _poseElapsed += seconds;
+            if (farIdle && _poseElapsed < 1f / 24)
+                return;
+            var poseStep = farIdle ? _poseElapsed : seconds;
+            _poseElapsed = 0;
             var localVelocity = Vector3.Forward.Rotated(Vector3.Up, _movementHeading - heading) * _speed;
-            infantry.Update(seconds, localVelocity, rotation / seconds,
+            infantry.Update(poseStep, localVelocity, rotation / seconds,
                 aiming ? ShotAimDuration - _shotTime : null, _covered, _suppressed, weld);
         }
         _shotTime = Mathf.Max(0f, _shotTime - seconds);
@@ -252,6 +273,15 @@ public partial class UnitView : StaticBody3D
 
         var direction = target.GetGlobalTransformInterpolated().Origin - GetGlobalTransformInterpolated().Origin;
         return new Vector2(direction.X, direction.Z).LengthSquared() > 0.001f ? Heading(direction) : null;
+    }
+
+    private float? TankAimPitch()
+    {
+        if (_tank is not { } tank || !GodotObject.IsInstanceValid(_tankAimTarget) || _tankAimTarget is not { } target)
+            return null;
+        var aim = target.GetGlobalTransformInterpolated().Origin + Vector3.Up * 1.1f - tank.Muzzle;
+        var horizontal = new Vector2(aim.X, aim.Z).Length();
+        return horizontal > 0.3f ? Mathf.Clamp(Mathf.Atan2(aim.Y, horizontal), -0.12f, 0.27f) : null;
     }
 
     private static float Heading(Vector3 direction) => Mathf.Atan2(-direction.X, -direction.Z);

@@ -293,3 +293,31 @@ The legacy profile retains format 7 and its original combat and
 movement rules. Patrol and shift-queued waypoints remain deferred
 because their order and replacement semantics would extend the same
 checkpoint and movement paths under stabilization.
+
+## ADR-014 Renderer profiles and reusable reference art
+
+Compatibility remains the project and Windows launcher default. A
+Vulkan-capable player can launch the same project in Forward+ with
+High. This choice happens at process start. A persisted preset controls
+shadow distance and splits, terrain-instance counts, mesh LOD thresholds,
+antialiasing and effect density. Presets do not select maps or profiles.
+Display and graphics preferences live in `user://graphics.cfg`,
+separate from match saves and interface preferences.
+
+Keep the existing fixed-tick snapshot and event boundary. Infantry
+shares its rig and bind-space materials across LODs. Articulated tank
+parts share an atlas and swap independently of their pivots. The
+visual registry maps stable content IDs to optional resources and
+provides fallback geometry. The asset manifest records original
+provenance and the Blender exporter emits reviewable text meshes and
+an optional GLB preview. Use the same authoritative construction
+footprints and visibility for every renderer. Decoration uses
+non-colliding, spatially batched MultiMesh surfaces. Firing effects
+retain the existing fog gating and bounded batches.
+
+For an orthographic camera, projected size depends on camera zoom.
+Select render tiers from that zoom and the preset at bounded
+intervals. Preserve actor nodes, colliders, animation poses and
+muzzle sockets through swaps. No content or scenario fingerprint
+change, new checkpoint format or simulation dependency is required.
+See the [pipeline](v2/25-ASSET-PRODUCTION-PIPELINE.md).

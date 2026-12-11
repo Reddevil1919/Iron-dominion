@@ -26,6 +26,7 @@ public partial class MatchMenu : Control
     private Func<SkirmishChoice, bool>? _hasScenarioSave;
     private Action<SkirmishChoice>? _selectScenario;
     private InterfaceSettings? _settings;
+    private GraphicsSettings? _graphics;
     private SkirmishSetup? _setup;
     private Control? _pauseContent;
     private bool _showingSetup;
@@ -53,12 +54,13 @@ public partial class MatchMenu : Control
     }
 
     internal void EnableSetup(SkirmishChoice choice, Func<SkirmishChoice, bool> hasSave,
-        Action<SkirmishChoice> select, InterfaceSettings settings)
+        Action<SkirmishChoice> select, InterfaceSettings settings, GraphicsSettings graphics)
     {
         _currentChoice = choice;
         _hasScenarioSave = hasSave;
         _selectScenario = select;
         _settings = settings;
+        _graphics = graphics;
     }
 
     internal void ResumeAtStartup() => Callable.From(LoadSavedMatch).CallDeferred();
@@ -124,6 +126,8 @@ public partial class MatchMenu : Control
         }
         if (_settings is { } settings)
             AddSettings(content, settings);
+        if (_graphics is { } graphics)
+            AddGraphics(content, graphics);
 
         _restart = AddButton(content, "RestartButton", "Restart match", RequestRestart);
         if (_currentChoice is not null)
@@ -322,6 +326,29 @@ public partial class MatchMenu : Control
             };
         };
         row.AddChild(binding);
+    }
+
+    private static void AddGraphics(VBoxContainer content, GraphicsSettings graphics)
+    {
+        var row = new HBoxContainer();
+        content.AddChild(row);
+        var preset = new OptionButton { Name = "GraphicsPreset", TooltipText =
+            "Adjust shadows, detail, LOD and effects. For Forward+, relaunch with the Forward+ launcher on a supported GPU." };
+        foreach (var level in Enum.GetValues<GraphicsPreset>())
+            preset.AddItem($"Graphics · {level}");
+        preset.Select((int)graphics.Preset);
+        preset.ItemSelected += index => graphics.SetPreset((GraphicsPreset)index);
+        row.AddChild(preset);
+
+        AddToggle("Fullscreen", graphics.Fullscreen, graphics.SetFullscreen);
+        AddToggle("VSync", graphics.VSync, graphics.SetVSync);
+
+        void AddToggle(string name, bool enabled, Action<bool> update)
+        {
+            var toggle = new CheckBox { Name = name, Text = name, ButtonPressed = enabled };
+            toggle.Toggled += enabled => update(enabled);
+            row.AddChild(toggle);
+        }
     }
 
     private void RequestRestart()

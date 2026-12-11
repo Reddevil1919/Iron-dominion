@@ -673,3 +673,67 @@ and frame latency remain pending. The [stabilization
 report](v2/22-G1-STABILIZATION-REPORT.md) records passage clearance,
 waiting, minimum separation, path counts and combat approach probes
 from real Godot navigation fixtures and matches.
+
+## Sprint 7.2 graphical measurement on Windows
+
+Use the extracted x64 Release package at 1920×1080. The reference
+machine is a Core i5-11400, RTX 4060 and 16 GB RAM. Record the
+actual hardware, driver, Windows version and `BUILD.txt` commit.
+Keep the game in the foreground and workloads sequential. Run
+50, 100, 200 and 400 actors three times for each configuration.
+To compare equivalent CPU workloads, use the separate Sprint 7.1
+headless loop and its original 80-tick window at 400 actors.
+
+```powershell
+foreach ($repeat in 1..3) {
+    foreach ($preset in @('low', 'medium', 'high')) {
+        $renderer = @('--rendering-method', 'gl_compatibility')
+        if ($preset -eq 'high') {
+            $renderer = @('--rendering-method', 'forward_plus', '--rendering-driver', 'vulkan')
+        }
+        foreach ($count in 50, 100, 200, 400) {
+            Start-Process -FilePath .\IronDominion.exe -Wait -ArgumentList (
+                $renderer + @('--resolution', '1920x1080', '--disable-vsync', '--',
+                    '--benchmark', "$count", '30', "graphics-$preset-$count-$repeat.json",
+                    '--v2-baseline', '--graphics', $preset)
+            )
+        }
+    }
+}
+```
+
+Check the report's actual renderer after each run for fallback.
+Isolate preset cost by repeating High with Compatibility or Medium
+with Forward+ on the same device. The JSON records frame and
+simulation percentiles, FPS, peak working set, scene startup time,
+and a final render sample with object, draw call, primitive,
+visible-actor, LOD, effect and available video-memory counts.
+Renderer object and primitive counts include multiple render passes
+where applicable. Use a GPU performance counter or hardware profiler
+alongside the run for utilization and dedicated memory. A zero memory
+counter from the renderer means the metric is unavailable there.
+The targets remain 60 FPS at 200 mobile actors in Medium or High and
+a stable 20 Hz simulation at 400.
+
+Cloud graphics capture used Compatibility and Mesa llvmpipe. No
+physical GPU or native Windows results were collected. The local
+Forward+ request reported missing `VK_KHR_surface` and Godot
+fell back to OpenGL. Native graphical targets remain pending.
+
+### Reference geometry and resource budgets
+
+| Asset | Near triangles | Tactical triangles | Wide triangles |
+| --- | ---: | ---: | ---: |
+| Tank, hull + turret + gun | 11,756 | 6,216 | 608 |
+| Shared track belts | 72 | 72 | 72 |
+| Four-member rifle squad | 20,224 | 7,776 | 7,776 |
+| Headquarters | 864 | 864 | 432 |
+
+These are source triangles measured by the Godot graphics smoke before
+any importer or renderer reductions. The squad uses 64 bones and has
+no sampled uniform texture. The tank's three 2048² maps share a single
+layout and are reused by both teams and all LODs. Full RGBA8 copies
+with mipmaps would use about 64 MiB combined, before any import or
+driver compression. HQ and terrain surfaces use vertex color and
+shared procedural materials. Large-scene CPU timings and physical
+GPU budgets are evaluated independently.

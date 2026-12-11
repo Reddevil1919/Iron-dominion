@@ -44,11 +44,9 @@ public partial class Battlefield
             var mesh = new MeshInstance3D { Name = "Mesh" };
             if (scenario.Id != ScenarioLoader.DepotId || obstacle.NodeName != "Roadblock")
             {
-                var art = new ArtMesh();
-                art.Box(new Vector3(0, -0.14f, 0), dimensions with { Y = dimensions.Y - 0.28f }, "a07b53");
-                art.Box(new Vector3(0, dimensions.Y / 2 - 0.14f, 0),
-                    new Vector3(dimensions.X * 0.86f, 0.28f, dimensions.Z * 0.83f), "ccad80");
-                mesh.Mesh = art.Build();
+                mesh.Mesh = scenario.Id == ScenarioLoader.DepotId
+                    ? new BoxMesh { Size = dimensions }
+                    : DesertPresentation.RockShelf(dimensions, obstacle.Height >= 5);
             }
             body.AddChild(mesh);
             AddChild(body);
@@ -105,11 +103,15 @@ public partial class Battlefield
         var sideFacing = Mathf.Abs(direction.X) > Mathf.Abs(direction.Z);
         var plan = definition.Construction! with { Width = sideFacing ? item.Depth : item.Width,
             Depth = sideFacing ? item.Width : item.Depth };
-        body.AddChild(new MeshInstance3D
+        var team = _teamMaterials[building.Owner!.Value].AlbedoColor;
+        var facade = new MeshInstance3D
         {
             Name = "Base", Rotation = Vector3.Up * front,
-            Mesh = _buildingArt.Model(definition.Kind, plan, _teamMaterials[building.Owner!.Value].AlbedoColor, item.RelayRoof)
-        });
+            Mesh = _buildingArt.Model(definition.Kind, plan, team, item.RelayRoof)
+        };
+        body.AddChild(facade);
+        if (building.Kind == BuildingKind.Headquarters)
+            TrackCommandPost(building.Id, facade, plan, team);
         body.AddChild(_buildingArt.Foundation(plan, front));
         var apron = _buildingArt.Apron(plan.Depth, direction.Length(), ApronWidth(definition.Kind, plan.Width));
         apron.Position = direction;
