@@ -5,7 +5,7 @@ namespace IronDominion.Game;
 
 internal sealed class BattlefieldFog : IDisposable
 {
-    private const int Resolution = 48;
+    internal const int Resolution = 48;
     private const int MaskIntervalTicks = 4;
     private const byte Explored = 128;
     private const byte Visible = 255;
@@ -61,14 +61,21 @@ internal sealed class BattlefieldFog : IDisposable
         _texture.Dispose();
     }
 
+    internal long Revision { get; private set; }
+    internal ReadOnlySpan<byte> Cells => _cells;
+
+    internal bool HasExplored(SimVector position) => GroundCell(position) is var cell && cell >= 0 && _cells[cell] != 0;
+
     public IReadOnlySet<EntityId> VisibleActors => _visibleActors;
 
-    public bool CanSeeGround(SimVector position)
+    public bool CanSeeGround(SimVector position) => GroundCell(position) is var cell && cell >= 0 && _cells[cell] == Visible;
+
+    private int GroundCell(SimVector position)
     {
         var cell = (new Vector2(position.X, position.Z) - _origin) / _cellSize;
         var x = Mathf.FloorToInt(cell.X);
         var z = Mathf.FloorToInt(cell.Y);
-        return x >= 0 && x < Resolution && z >= 0 && z < Resolution && _cells[z * Resolution + x] == Visible;
+        return x >= 0 && x < Resolution && z >= 0 && z < Resolution ? z * Resolution + x : -1;
     }
 
     public bool CanSeeEffect(SimVector point, float altitude, PlayerObservation observation)
@@ -92,6 +99,7 @@ internal sealed class BattlefieldFog : IDisposable
         _lastMaskTick = -MaskIntervalTicks;
         using var image = CreateImage();
         _texture.Update(image);
+        Revision++;
     }
 
     public void Update(PlayerObservation observation)
@@ -125,6 +133,7 @@ internal sealed class BattlefieldFog : IDisposable
 
         using var image = CreateImage();
         _texture.Update(image);
+        Revision++;
     }
 
     private bool CanSeeGround(Observer[] observers, SimVector point)

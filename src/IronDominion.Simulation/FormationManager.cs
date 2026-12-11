@@ -105,7 +105,8 @@ internal sealed class FormationManager(FormationRules rules, WorldEntities world
 
     public MoveActorResult TryAccept(PendingFormationMove order, long tick, SimVector origin,
         IReadOnlyDictionary<EntityId, SimVector> positions, Func<EntityId, bool> moving,
-        Func<SimVector, SimVector, IReadOnlyList<SimVector>?> findPath, Action<IReadOnlyList<SimVector>, bool> install)
+        Func<SimVector, SimVector, IReadOnlyList<SimVector>?> findPath, Action<IReadOnlyList<SimVector>, bool> install,
+        bool allowDeferral = true, Func<SimVector, bool>? canFinishAt = null)
     {
         const int fallbackCount = 13;
         var layer = Layer(order.Actor);
@@ -113,11 +114,14 @@ internal sealed class FormationManager(FormationRules rules, WorldEntities world
         {
             var point = Alternative(order.Actor, order.Slot, attempt);
             if (!InsideMap(order.Actor, point)
+                || canFinishAt?.Invoke(point) == false
                 || !CanReserve(order.Actor, point, positions, moving))
                 continue;
 
             if (layer == SpatialLayer.Ground && !HasBudget)
             {
+                if (!allowDeferral)
+                    return new(order.Actor, MoveActorStatus.Rejected, point, "path_budget");
                 if (order.NextCandidate != attempt || !_pending.ContainsKey(order.Actor))
                     _deferred++;
                 _pending[order.Actor] = order with { NextCandidate = attempt };

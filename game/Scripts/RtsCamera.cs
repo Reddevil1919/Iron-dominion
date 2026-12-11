@@ -51,6 +51,24 @@ public partial class RtsCamera : Node3D
         Pan(displacement);
     }
 
+    internal void FocusOn(IronDominion.Domain.SimVector position) =>
+        Pan(new Vector2(position.X - GlobalPosition.X, position.Z - GlobalPosition.Z));
+
+    internal bool TryGroundCorner(int corner, out IronDominion.Domain.SimVector position)
+    {
+        var viewport = GetViewport().GetVisibleRect();
+        var screen = corner switch
+        {
+            0 => viewport.Position,
+            1 => new Vector2(viewport.End.X, viewport.Position.Y),
+            2 => viewport.End,
+            _ => new Vector2(viewport.Position.X, viewport.End.Y)
+        };
+        var hit = new Plane(Vector3.Up, _groundHeight).IntersectsRay(_view.ProjectRayOrigin(screen), _view.ProjectRayNormal(screen));
+        position = hit is { } value ? new(value.X, value.Z) : default;
+        return hit.HasValue;
+    }
+
     internal void DragGround(Vector2 previous, Vector2 current)
     {
         var plane = new Plane(Vector3.Up, _groundHeight);

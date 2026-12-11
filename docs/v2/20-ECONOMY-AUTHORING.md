@@ -16,7 +16,8 @@ run the executable from PowerShell.
 Other launch profiles are `--profile legacy` (the unflagged default)
 and `--profile combat` (equivalent to the existing `--advanced-combat`).
 The economy profile includes advanced combat and formations. It uses
-Desert Supply and a separate format-10 save slot. The older profiles
+Desert Supply and a separate save slot. Sprint 7 writes format 11
+and can load Sprint 6 format-10 saves in the same slot. The older profiles
 still open compatible format-7 through format-9 saves.
 
 ## Playtest route

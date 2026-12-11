@@ -24,7 +24,8 @@ public readonly record struct UnitCheckpoint(EntityId Id, PlayerId Owner, UnitKi
 
 public readonly record struct RouteCheckpoint(bool AttackMove, ImmutableArray<SimVector> Waypoints);
 public readonly record struct BuildingCheckpoint(EntityId Id, int HitPoints, ImmutableArray<TrainingOrder> Queue,
-    BuildingPlacement? Placement = null, long? LastTankSpawnTick = null);
+    BuildingPlacement? Placement = null, long? LastTankSpawnTick = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SimVector? Rally = null);
 public readonly record struct PlayerCheckpoint(PlayerId Id, int Credits, long IncomeRemainder,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PassiveIncomeCheckpoint? Passive = null);
 public readonly record struct PassiveIncomeCheckpoint(long Headquarters, long Sectors, long HeadquartersRemainder, long SectorRemainder);
@@ -39,14 +40,15 @@ public enum SavedOrderKind
     Train = 4,
     Build = 5,
     Repair = 6,
-    ResearchWorkshop = 7, Logistics = 8, StopLogistics = 9, AssignBuilder = 10, CancelSite = 11
+    ResearchWorkshop = 7, Logistics = 8, StopLogistics = 9, AssignBuilder = 10, CancelSite = 11, CancelTraining = 12, SetRally = 13, ClearRally = 14
 }
 
 public readonly record struct CommandCheckpoint(PlayerId Player, long Tick, long Sequence, SavedOrderKind Kind,
     ImmutableArray<EntityId> Units, SimVector Destination, EntityId Target, UnitKind TrainingKind,
     BuildingKind BuildingKind = default, int QuarterTurns = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormationKind? Formation = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Resource = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Resource = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] long QueueOrderId = 0)
 {
     internal static CommandCheckpoint Capture(GameCommand command)
     {
@@ -73,6 +75,10 @@ public readonly record struct CommandCheckpoint(PlayerId Player, long Tick, long
                 Units = [logistics.Truck], Resource = logistics.Source, Target = logistics.Depot ?? default },
             SiteOrder site => order with { Kind = site.Cancel ? SavedOrderKind.CancelSite : SavedOrderKind.AssignBuilder,
                 Destination = site.Position, Target = site.Builder ?? default },
+            CancelTrainingCommand cancel => order with { Kind = SavedOrderKind.CancelTraining,
+                Target = cancel.Producer, QueueOrderId = cancel.OrderId },
+            SetRallyPointCommand rally => order with { Kind = rally.Clear ? SavedOrderKind.ClearRally : SavedOrderKind.SetRally,
+                Target = rally.Producer, Destination = rally.Destination },
             TrainUnitCommand train => order with
             {
                 Kind = SavedOrderKind.Train, Target = train.Producer, TrainingKind = train.Kind
@@ -94,6 +100,9 @@ public readonly record struct CommandCheckpoint(PlayerId Player, long Tick, long
             new LogisticsOrder(Player, Tick, Sequence, Units[0], Resource, Target.Value > 0 ? Target : null, Kind == SavedOrderKind.StopLogistics),
         SavedOrderKind.AssignBuilder or SavedOrderKind.CancelSite =>
             new SiteOrder(Player, Tick, Sequence, Destination, Target.Value > 0 ? Target : null, Kind == SavedOrderKind.CancelSite),
+        SavedOrderKind.CancelTraining => new CancelTrainingCommand(Player, Tick, Sequence, Target, QueueOrderId),
+        SavedOrderKind.SetRally or SavedOrderKind.ClearRally => new SetRallyPointCommand(Player, Tick, Sequence,
+            Target, Destination, Kind == SavedOrderKind.ClearRally),
         SavedOrderKind.Train => new TrainUnitCommand(Player, Tick, Sequence, Target, TrainingKind),
         _ => throw new InvalidDataException("Unknown saved order type.")
     };

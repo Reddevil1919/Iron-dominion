@@ -94,6 +94,8 @@ internal partial class ConstructionMenu : Node
         UpdateAvailability();
     }
 
+    internal bool IsPlacing => _selected is not null;
+
     internal bool Cancel()
     {
         if (!_panel.Visible)

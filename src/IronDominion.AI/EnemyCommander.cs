@@ -59,7 +59,8 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
         var headquarters = world.Buildings.FirstOrDefault(building => building.Kind == BuildingKind.Headquarters);
         if (!PlanEconomy(world, commands, headquarters) && !MaintainProducers(world, commands, headquarters, producers) && !ProduceCounter(world, commands, producers))
             Produce(world, commands, producers);
-        var clearing = ClearProductionExits(world, commands, producers);
+        var clearing = ClearProductionExits(world, commands, world.Economy is null ? producers
+            : world.Buildings.Where(building => building.Exit.HasValue && building.IsTraining).ToArray());
         var living = world.Units.Select(unit => unit.Id).ToHashSet();
         foreach (var unit in _approaches.Keys.Where(id => !living.Contains(id)).ToArray())
             _approaches.Remove(unit);
@@ -87,7 +88,11 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
         var capturing = CaptureNearest(world, commands, clearing);
         var available = world.Units.Where(unit => unit.Id != capturing && !clearing.Contains(unit.Id)
             && unit.Kind is not (UnitKind.MobileAirDefense or UnitKind.SupplyTruck or UnitKind.ConstructionBulldozer)).ToArray();
-        if (world.Units.Length >= AssaultForceSize && available.Any(unit => unit.Kind == UnitKind.Tank))
+        if (world.Economy is not null && headquarters is not null && world.BattlefieldBounds is { } map)
+        {
+            AssaultEconomy(world, headquarters, available, map, commands);
+        }
+        else if (world.Units.Length >= AssaultForceSize && available.Any(unit => unit.Kind == UnitKind.Tank))
         {
             var target = world.Contacts.FirstOrDefault(contact => contact.Kind == EnemyContactKind.Headquarters);
             if (target is not null)
@@ -157,7 +162,7 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
         var objective = (from unit in world.Units
                          where unit.Kind == UnitKind.InfantrySquad && !clearing.Contains(unit.Id)
                          from sector in world.Sectors
-                         where sector.Owner is null
+                         where sector.Owner is null || world.Economy is not null && sector.Owner != world.Player
                          orderby DistanceSquared(unit.Position, sector.Position), unit.Id.Value, sector.Id.Value
                          select ((FriendlyUnit Unit, SectorSite Sector)?)(unit, sector)).FirstOrDefault();
         if (objective is not { } capture)
@@ -175,6 +180,40 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
         _captureOrder = order;
         _approaches.Remove(squad.Id);
         return squad.Id;
+    }
+
+    private void AssaultEconomy(PlayerObservation world, FriendlyBuilding headquarters, FriendlyUnit[] available,
+        ConstructionBounds map, PlayerCommands commands)
+    {
+        var army = available.Where(unit => configuration.Combat!.CanTarget(unit.Kind, TargetDomain.Ground)).ToArray();
+        if (army.Length < 3)
+            return;
+
+        var target = world.Contacts.Where(contact => contact.Kind is EnemyContactKind.Headquarters
+                or EnemyContactKind.Barracks or EnemyContactKind.Structure)
+            .OrderBy(contact => contact.Kind != EnemyContactKind.Headquarters)
+            .ThenBy(contact => DistanceSquared(contact.Position, army[0].Position)).ThenBy(contact => contact.Id.Value)
+            .FirstOrDefault();
+        if (target is not null)
+        {
+            foreach (var unit in army)
+                Engage(unit, target, commands);
+            return;
+        }
+
+        // Sweep the far side of public map bounds. No hidden base coordinates enter the plan.
+        const int sweepTicks = 1200;
+        var sweep = (int)(world.Tick / sweepTicks % 3);
+        var x = headquarters.Position.X < (map.Minimum.X + map.Maximum.X) / 2
+            ? map.Maximum.X - (map.Maximum.X - map.Minimum.X) * 0.22f
+            : map.Minimum.X + (map.Maximum.X - map.Minimum.X) * 0.22f;
+        var z = map.Minimum.Z + (map.Maximum.Z - map.Minimum.Z) * (0.2f + sweep * 0.3f);
+        var objective = new SimVector(x, z);
+        var newSweep = world.Tick % sweepTicks == 0;
+        var scouts = army.Where(unit => (newSweep || !unit.IsMoving && unit.Destination is null)
+            && DistanceSquared(unit.Position, objective) > 14 * 14).Select(unit => unit.Id).ToArray();
+        if (scouts.Length > 0)
+            commands.AttackMove(scouts, objective);
     }
 
     private void Engage(FriendlyUnit unit, EnemyContact target, PlayerCommands commands)

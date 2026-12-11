@@ -11,9 +11,14 @@ public partial class Battlefield
 {
     // The headless smoke drives the production rectangle router and fixed-tick simulation on a controlled choke.
     public Godot.Collections.Dictionary ExerciseFormationCorridor(bool opposing)
+        => RunCorridor(opposing, opposing ? 5f : 1.25f, false);
+
+    public Godot.Collections.Dictionary ReproduceDirectionalStall(bool trucks)
+        => RunCorridor(true, trucks ? 2.4f : 1.25f, trucks);
+
+    private static Godot.Collections.Dictionary RunCorridor(bool opposing, float halfWidth, bool trucks)
     {
         var floor = new Rect2(-70, -20, 140, 40);
-        var halfWidth = opposing ? 5f : 1.25f;
         var geometry = new ConstructionRoutes(floor,
             [new Rect2(-5, -20, 10, 20 - halfWidth), new Rect2(-5, halfWidth, 10, 20 - halfWidth)]);
         var navigation = new CorridorNavigation(geometry);
@@ -22,13 +27,15 @@ public partial class Battlefield
         {
             var right = opposing && index > 10;
             var row = right ? index - 11 : index - 1;
-            var point = new SimVector((right ? 1 : -1) * (10 + row * 2.12f), right ? -0.6f : 0.6f);
-            return new Unit(new(index), LocalPlayer, point, UnitKind.InfantrySquad, 400);
+            var point = new SimVector((right ? 1 : -1) * (10 + row * (trucks ? 4.2f : 2.12f)), right ? -0.6f : 0.6f);
+            return new Unit(new(index), LocalPlayer, point, trucks ? UnitKind.SupplyTruck : UnitKind.InfantrySquad,
+                trucks ? 350 : 400);
         }).ToArray();
         var layout = new ConstructionLayout(bounds, ImmutableDictionary<PlayerId, ConstructionBounds>.Empty, []);
         var world = new WorldEntities(actors, construction: layout);
-        var content = ContentLoader.LoadAdvanced();
-        var setup = LegacyContentAdapter.ToGameConfiguration(content, MovementContentLoader.Load(content));
+        var content = trucks ? ContentLoader.LoadEconomic() : ContentLoader.LoadAdvanced();
+        var setup = LegacyContentAdapter.ToGameConfiguration(content, MovementContentLoader.Load(content),
+            trucks ? EconomicContentLoader.Load(content) : null);
         var match = new GameSimulation(world, setup, navigation, new CorridorSight());
         var group = actors.Where(actor => actor.Position.X < 0).Select(actor => actor.Id).ToArray();
         match.Schedule(new MoveCommand(LocalPlayer, 1, 1, group, new(25, 0), formation: FormationKind.Box));
@@ -60,11 +67,14 @@ public partial class Battlefield
         var metrics = match.MovementMetrics;
         return new Godot.Collections.Dictionary
         {
+            ["width"] = halfWidth * 2, ["actor_kind"] = trucks ? "Truck" : "Infantry",
             ["completed"] = metrics.Completed, ["ticks"] = match.World.Tick,
             ["minimum_separation"] = minSeparation, ["paths"] = metrics.Paths,
             ["replans"] = metrics.Replans, ["congestion"] = metrics.Congestion,
             ["restored"] = resumed is not null,
-            ["stuck"] = match.Capture().Movement!.Traveling.Count(actor => actor.BlockedTicks >= 12)
+            ["stuck"] = match.Capture().Movement!.Traveling.Count(actor => actor.BlockedTicks >= 12),
+            ["max_consecutive_blocked_ticks"] = match.Capture().Movement!.Traveling
+                .Select(actor => actor.BlockedTicks).DefaultIfEmpty().Max()
         };
     }
 

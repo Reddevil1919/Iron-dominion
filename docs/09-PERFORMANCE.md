@@ -468,3 +468,130 @@ The live Desert Supply smoke also sends two trucks through the same
 working depot and verifies conservation, depletion and reassignment
 after one shared reserve is exhausted. Narrow single-lane opposing
 traffic remains [issue #60](https://github.com/Reddevil1919/Iron-dominion/issues/60).
+
+## V2-026 Sprint 7 core gameplay measurement
+
+Compatibility workloads use Logistics Depot, Godot 4.6.3 .NET Debug,
+the unchanged `--v2-baseline` rules, and `--fixed-fps 20`. Measure
+600 ticks after warmup at 50, 100 and 200 actors, and 80 ticks at 400
+actors. The advanced 100-actor comparison uses advanced combat with
+the same movement mode as the Sprint 6 benchmark. Run workloads
+sequentially on an otherwise idle machine.
+
+```bash
+mkdir -p /tmp/iron-sprint7-bench
+for repeat in 1 2 3; do
+    for count in 50 100 200 400; do
+        seconds=30
+        frames=850
+        if [ "$count" = 400 ]; then seconds=4; frames=220; fi
+        "$GODOT_BIN" --headless --fixed-fps 20 --quit-after "$frames" --path game -- \
+            --benchmark "$count" "$seconds" "/tmp/iron-sprint7-bench/legacy-$count-$repeat.json" --v2-baseline
+    done
+    "$GODOT_BIN" --headless --fixed-fps 20 --quit-after 850 --path game -- \
+        --advanced-combat --benchmark 100 30 "/tmp/iron-sprint7-bench/advanced-$repeat.json" --v2-baseline
+    "$GODOT_BIN" --headless --fixed-fps 20 --quit-after 240 --path game -- \
+        --benchmark 200 6 "/tmp/iron-sprint7-bench/hud-$repeat.json" --depot-milestone --ui-heavy
+    IRON_LOGISTICS_BENCH=1 dotnet test tests/IronDominion.Integration.Tests -c Release --no-build \
+        --filter FullyQualifiedName~LogisticsWorkload --logger 'console;verbosity=detailed'
+done
+```
+
+For a local Windows graphical run on a supported GPU, execute from the
+unpacked Release archive. Keep the window in the foreground and record
+the hardware and renderer. Repeat at the same resolution before making
+comparisons.
+
+```powershell
+Start-Process -FilePath .\IronDominion.exe -Wait -ArgumentList @(
+    '--resolution', '1920x1080', '--disable-vsync', '--', '--benchmark',
+    '200', '6', 'windows-tactical-hud.json', '--depot-milestone', '--ui-heavy'
+)
+```
+
+The headless minimap timer measures CPU marker and fog preparation. The
+other HUD timers measure the alert/summary bookkeeping and selection
+update. Graphics submission, frame latency and FPS require a graphical
+run. The UI-heavy workload has a 200-actor depot roster, selected unit
+cards, active production and repair. It issues a construction command
+and reports active construction ticks. Passage-wide wait telemetry is
+unavailable because issue #60 has no directional owner implementation.
+Run the separate diagnostic for blocked-tick counts.
+
+```bash
+"$GODOT_BIN" --headless --fixed-fps 60 --quit-after 800 --path game \
+    --script "$PWD/tests/godot/narrow_passage_regression.gd" -- --passive-opponent
+```
+
+### Narrow passages
+
+The deterministic diagnostic uses a 10 m long crossing through two
+rectangular obstacles. Ten actors on each side receive opposing
+formation orders. The fixture stops at 1,400 ticks (70 simulation
+seconds); the same positions replay after restoring mid-congestion.
+
+| Probe | Walkable width (m) | Actor radius (m) | Reached destination | Minimum separation (m) | Path requests | Congestion events | Stuck at stop | Longest final continuous block |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Infantry | 2.5 | 0.85 | 1/20 | 1.70005 | 90 | 387 | 17 | 1,329 ticks (66.45 s) |
+| Trucks | 4.8 | 1.50 | 2/20 | 3.00024 | 61 | 305 | 18 | 1,268 ticks (63.40 s) |
+
+The truck fixture issues manual formation commands with the economic
+movement profile. Dock reservations and cargo are covered by the
+separate open-route logistics fixtures. The narrow run does not
+establish dock-to-dock throughput or conservation under opposing
+traffic. Directional ownership, waiting bays, fairness and congestion
+cleanup remain unresolved for [issue #60](https://github.com/Reddevil1919/Iron-dominion/issues/60).
+
+### Measured compatibility and logistics workloads
+
+On the shared Debian 13 x64 host with two logical Intel Xeon Platinum
+8573C CPUs available, all 15 compatibility runs completed. Godot ran in
+headless Compatibility mode. The table gives medians across three runs,
+except for the explicit p95 samples and workload counters.
+
+| Profile | Ticks | Sprint 6 p95 (ms) | Sprint 7 p50 / p95 / p99 (ms) | Sprint 7 p95 samples (ms) | Peak working set (MiB) | Paths / shots / damage / spatial candidates |
+| --- | ---: | ---: | --- | --- | ---: | --- |
+| Legacy 50 | 600 | 0.67 | 0.191 / 0.579 / 0.873 | 0.573, 0.579, 0.592 | 492.9 | 350 / 200 / 200 / 107142 |
+| Legacy 100 | 600 | 1.06 | 0.444 / 0.809 / 1.312 | 0.769, 0.847, 0.809 | 508.2 | 700 / 472 / 472 / 570367 |
+| Legacy 200 | 600 | 3.38 | 1.276 / 1.839 / 2.856 | 2.040, 1.837, 1.839 | 515.0 | 1616 / 840 / 838 / 2262442 |
+| Legacy 400 | 80 | 15.78, 7.09 | 4.266 / 7.308 / 15.512 | 7.572, 7.308, 5.718 | 539.1 | 1138 / 368 / 366 / 1140538 |
+| Advanced combat 100 | 600 | 1.03 | 0.544 / 0.963 / 1.515 | 0.983, 0.963, 0.934 | 501.9 | 645 / 562 / 690 / 501094 |
+
+Path requests and combat counts were stable across the repeats and
+matched the Sprint 6 workloads. The 400-actor p99 samples were 12.90,
+15.51 and 17.81 ms, compared with 60.50 ms and 16.99 ms in Sprint 6.
+These 400-actor runs used the 80-tick comparison window. Shared-host
+timings alone cannot establish a hardware performance trend.
+
+The Release C# logistics workload used the same 1,200 ticks and
+fixtures as Sprint 6. Across three runs per size, accounting and
+movement counters matched the Sprint 6 fixtures. The table gives
+timing and working-set medians, and observed simulation counters.
+
+| Trucks | Sprint 6 p95 (ms) | Sprint 7 p50 / p95 / p99 (ms) | Transactions / deliveries | Mean cycle (s) | Idle truck ticks / failures | Paths / replans / congestion | Credits | Working set (MiB) |
+| ---: | ---: | --- | --- | ---: | --- | --- | ---: | ---: |
+| 10 | 0.160 | 0.032 / 0.078 / 0.146 | 51 / 8 | 21.28 | 7251 / 0 | 25 / 0 / 21 | 800 | 117.2 |
+| 20 | 0.294 | 0.062 / 0.173 / 0.345 | 88 / 15 | 24.54 | 14589 / 0 | 45 / 1 / 91 | 1500 | 109.7 |
+| 50 | 0.747 | 0.208 / 0.392 / 0.695 | 148 / 27 | 26.99 | 38286 / 0 | 111 / 22 / 334 | 2700 | 134.8 |
+
+### Measured HUD workload
+
+The three 200-actor runs had 201 mobile actors at the end, 40 initially
+selected, 120 measured ticks with a research center under
+construction, 119 ticks with all three production queues active and
+120 with an airborne scout and a tank being repaired. All three runs
+had 587 path requests, 180 shots and 178 damage events. Each run
+recorded 40 minimap refreshes including warmup, of which 12 displayed
+at least one alert. The HUD samples are CPU costs.
+
+| Repeat | Tick p50 / p95 / p99 (ms) | Minimap p95 (ms) | Info and alerts p95 (ms) | Selection p95 (ms) | Peak working set (MiB) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | 1.389 / 3.743 / 9.589 | 0.534 | 0.168 | 0.216 | 523.9 |
+| 2 | 1.387 / 3.457 / 9.242 | 0.416 | 0.113 | 0.138 | 514.5 |
+| 3 | 1.395 / 2.238 / 9.100 | 0.599 | 0.216 | 0.165 | 514.2 |
+
+The first UI workload rejected its construction order. Its samples
+are excluded from this table. The corrected workload kept a valid site
+active for the entire measurement window and reports the count so a
+missing site can be detected. There are no native Windows timings or
+rendered FPS measurements from this run.

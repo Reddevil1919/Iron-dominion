@@ -61,15 +61,14 @@ public sealed partial class EnemyCommander
             && TryBuild(BuildingKind.PowerPlant))
             return true;
 
-        if (depot is { IsTraining: false } && economy.Trucks.Length < 1
-            && economy.ResourcesRemaining > 0 && world.Credits >= _definitions[UnitKind.SupplyTruck].Cost)
+        var truckTarget = world.Buildings.Any(building => building.Kind == BuildingKind.TankFactory) ? 2 : 1;
+        var truckCost = _definitions[UnitKind.SupplyTruck].Cost;
+        if (depot is { IsTraining: false } && economy.Trucks.Length < truckTarget
+            && economy.ResourcesRemaining > 0 && world.Credits >= truckCost * (economy.Trucks.Length == 0 ? 1 : 2))
         {
             commands.Train(depot.Id, UnitKind.SupplyTruck);
             return true;
         }
-        // A newly trained builder may have no work while sitting on the HQ exit.
-        if (headquarters.Exit is { } exit && headquarters.IsTraining)
-            ClearProductionExits(world, commands, [headquarters]);
         return false;
 
         bool TryBuild(BuildingKind kind)
@@ -101,9 +100,12 @@ public sealed partial class EnemyCommander
         var exits = producers.Select(producer => producer.Exit!.Value).Distinct().ToArray();
         var clearing = new HashSet<EntityId>();
         var destinations = new List<SimVector>();
+        var assignedTrucks = world.Economy?.Trucks.Where(truck => truck.Assignment is not null)
+            .Select(truck => truck.Truck).ToHashSet();
         foreach (var unit in world.Units.Where(unit => !unit.Kind.IsAirborne()))
         {
-            if (world.Economy is not null && unit.Kind is UnitKind.SupplyTruck or UnitKind.ConstructionBulldozer && unit.IsMoving)
+            if (assignedTrucks?.Contains(unit.Id) == true || world.Economy is not null
+                && unit.Kind is UnitKind.SupplyTruck or UnitKind.ConstructionBulldozer && unit.IsMoving)
                 continue;
             var nearby = exits.Where(exit => ProductionRules.IsInsideExit(exit, unit.Position)).ToArray();
             if (nearby.Length == 0)

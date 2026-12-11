@@ -20,5 +20,6 @@ public interface IReadOnlyWorld
     long IncomePerSecond(PlayerId player);
     ImmutableArray<SectorState> Sectors { get; }
     IReadOnlyList<TrainingOrder> TrainingQueue(EntityId producer);
+    SimVector? RallyPoint(EntityId producer) => null;
     long? LastTankSpawnTick(EntityId factory) => null;
 }

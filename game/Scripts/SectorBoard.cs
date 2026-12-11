@@ -24,9 +24,9 @@ internal sealed class SectorBoard
         var ring = radius > 0f ? CaptureOutline(radius) : null;
 
         var panel = HudStyle.Panel("SectorPanel");
-        panel.OffsetLeft = 24;
-        panel.OffsetTop = 24;
-        panel.OffsetRight = 284;
+        panel.OffsetLeft = configuration.Economic is null ? 24 : 226;
+        panel.OffsetTop = configuration.Economic is null ? 24 : 74;
+        panel.OffsetRight = configuration.Economic is null ? 284 : 460;
         canvas.AddChild(panel);
 
         var rows = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };

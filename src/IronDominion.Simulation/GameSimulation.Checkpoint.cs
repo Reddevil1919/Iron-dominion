@@ -19,7 +19,7 @@ public sealed partial class GameSimulation
         var buildings = _entities.Buildings.OrderBy(building => building.Id.Value).Select(building =>
             new BuildingCheckpoint(building.Id, combat.Health[building.Id],
                 World.TrainingQueue(building.Id).ToImmutableArray(), building.Placement,
-                World.LastTankSpawnTick(building.Id))).ToImmutableArray();
+                World.LastTankSpawnTick(building.Id), World.RallyPoint(building.Id))).ToImmutableArray();
         var pending = _pending.UnorderedItems.OrderBy(item => item.Priority)
             .Select(item => CommandCheckpoint.Capture(item.Element)).ToImmutableArray();
         var used = _scheduledSequences.OrderBy(item => item.Player.Value).ThenBy(item => item.Sequence)
@@ -186,6 +186,13 @@ public sealed partial class GameSimulation
                     && order.RemainingTicks >= 0 && order.RemainingTicks <= definition.BuildTicks
                     && (order.HalfProgress == 0 || configuration.Economic is not null && order.HalfProgress == 1 && order.RemainingTicks > 0))),
                 "Invalid saved production queue.");
+            Require(configuration.Economic is not null || building.Queue.All(order => order.Id == 0),
+                "Managed production is unavailable for this profile.");
+            Require(building.Queue.Where(order => order.Id != 0).Select(order => order.Id).Distinct().Count()
+                == building.Queue.Count(order => order.Id != 0), "Duplicate saved production order.");
+            Require(building.Rally is not { } rally || configuration.Economic is not null && building.HitPoints > 0
+                && producer.ProductionExit.HasValue && map.Construction?.Bounds.Contains(rally) == true,
+                "Invalid saved rally point.");
             Require(building.LastTankSpawnTick is not { } spawn || (building.HitPoints > 0
                 && producer.Kind == BuildingKind.TankFactory && producer.ProductionExit.HasValue
                 && spawn > 0 && spawn <= saved.Tick), "Invalid saved tank production tick.");

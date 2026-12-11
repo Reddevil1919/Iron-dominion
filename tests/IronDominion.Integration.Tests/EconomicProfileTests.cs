@@ -88,7 +88,7 @@ public sealed class EconomicProfileTests(ITestOutputHelper output)
             var slot = new MatchSaveFile(path, "economy", Config);
             slot.Write(sim.Capture());
             using var document = JsonDocument.Parse(File.ReadAllText(path));
-            Assert.Equal(10, document.RootElement.GetProperty("schemaVersion").GetInt32());
+            Assert.Equal(11, document.RootElement.GetProperty("schemaVersion").GetInt32());
             var resumed = GameSimulation.Restore(world, Config, new Navigation(), Visibility, slot.Read<SimulationCheckpoint>());
             for (var t = 0; t < 220; t++)
                 Assert.Equal(sim.Tick().ToArray(), resumed.Tick().ToArray());
@@ -276,6 +276,171 @@ public sealed class EconomicProfileTests(ITestOutputHelper output)
         Assert.Contains(ai.Units, unit => unit.Kind == UnitKind.SupplyTruck);
         Assert.True(ai.Economy!.Ledger.Delivered > 0);
         Assert.True(ai.Units.Count(unit => unit.Kind == UnitKind.InfantrySquad || unit.Kind == UnitKind.Tank) >= 2);
+    }
+
+    [Fact]
+    public void CancelsProductionExactlyOnceAndDispatchesFromRotatedExitAfterRestore()
+    {
+        var world = BaseWorld(threat: true);
+        var setup = Make(world);
+        var placement = new BuildingPlacement(Blue, BuildingKind.Barracks, new(-57, 51), 1);
+        var barracks = new EntityId(8);
+        var producer = new BuildingCheckpoint(barracks, 700, [], placement);
+        var checkpoint = setup.Capture();
+        var match = GameSimulation.Restore(world, Config, new Navigation(), Visibility,
+            checkpoint with { Buildings = checkpoint.Buildings.Add(producer) });
+
+        match.Schedule(new TrainUnitCommand(Blue, 1, 1, barracks, UnitKind.InfantrySquad));
+        match.Schedule(new TrainUnitCommand(Blue, 1, 2, barracks, UnitKind.EngineerSquad));
+        match.Schedule(new TrainUnitCommand(Blue, 1, 3, barracks, UnitKind.InfantrySquad));
+        var rally = new SimVector(-45, 4);
+        match.Schedule(new SetRallyPointCommand(Blue, 1, 4, barracks, rally));
+        Assert.All(match.Tick().OfType<CommandProcessed>(), order => Assert.True(order.Result.Accepted));
+        var reserved = match.World.Credits(Blue);
+        Assert.Equal(new long[] { 1, 2, 3 }, match.World.TrainingQueue(barracks).Select(order => order.Id));
+
+        match.Schedule(new CancelTrainingCommand(Blue, 2, 5, barracks, 2));
+        match.Schedule(new CancelTrainingCommand(Blue, 2, 6, barracks, 1));
+        match.Schedule(new CancelTrainingCommand(Blue, 2, 7, barracks, 2));
+        match.Schedule(new CancelTrainingCommand(Orange, 2, 1, barracks, 3));
+        var saved = match.Capture();
+        var restored = GameSimulation.Restore(world, Config, new Navigation(), Visibility, saved);
+        var results = restored.Tick().OfType<CommandProcessed>().ToArray();
+        Assert.Equal(new string?[] { null, null, "unknown_training_order", "invalid_managed_producer" },
+            results.Select(order => order.Result.RejectionCode));
+        var definitions = Config.Units.ToDictionary(unit => unit.Kind);
+        Assert.Equal(reserved + definitions[UnitKind.EngineerSquad].Cost + definitions[UnitKind.InfantrySquad].Cost / 2,
+            restored.World.Credits(Blue));
+        Assert.Equal(3, Assert.Single(restored.World.TrainingQueue(barracks)).Id);
+        Assert.Equal(rally, restored.World.RallyPoint(barracks));
+
+        var exit = placement.ProductionExit(Config.Buildings.Single(building => building.Kind == BuildingKind.Barracks).Construction!);
+        var spawns = new List<Unit>();
+        for (var i = 0; i < 900; i++)
+            spawns.AddRange(restored.Tick().OfType<UnitSpawned>().Select(evt => evt.Unit));
+        var spawned = Assert.Single(spawns);
+        Assert.Equal(exit, spawned.Position);
+        Assert.True(restored.World.TryGetUnitPosition(spawned.Id, out var destination));
+        Assert.Equal(rally, destination);
+    }
+
+    [Fact]
+    public void ManagedQueueCapacityAndInvalidRallyDoNotSpendCredits()
+    {
+        var match = Make(BaseWorld());
+        var barracks = new EntityId(6);
+        for (var i = 1; i <= ProductionRules.ManagedQueueCapacity + 1; i++)
+            match.Schedule(new TrainUnitCommand(Blue, 1, i, barracks, UnitKind.InfantrySquad));
+        match.Schedule(new SetRallyPointCommand(Blue, 1, 10, barracks, new(-400, 0)));
+        match.Schedule(new SetRallyPointCommand(Blue, 1, 11, barracks, new(-68, -9)));
+        var results = match.Tick().OfType<CommandProcessed>().ToArray();
+        Assert.All(results.Take(8), order => Assert.True(order.Result.Accepted));
+        Assert.Equal(new[] { "production_queue_full", "invalid_rally_destination", "invalid_rally_destination" },
+            results.Skip(8).Select(order => order.Result.RejectionCode));
+        Assert.Equal(8, match.World.TrainingQueue(barracks).Count);
+        Assert.Equal(2000 - 8 * Config.Units.Single(unit => unit.Kind == UnitKind.InfantrySquad).Cost,
+            match.World.Credits(Blue));
+        Assert.Null(match.World.RallyPoint(barracks));
+    }
+
+    [Fact]
+    public void CancellationBeforeSameTickProducerDestructionRefundsOnlyTheCancelledOrder()
+    {
+        var world = BaseWorld(threat: true);
+        var simulation = Make(world);
+        var barracks = new EntityId(6);
+        simulation.Schedule(new TrainUnitCommand(Blue, 1, 1, barracks, UnitKind.InfantrySquad));
+        simulation.Schedule(new TrainUnitCommand(Blue, 1, 2, barracks, UnitKind.EngineerSquad));
+        simulation.Tick();
+        var saved = simulation.Capture();
+        var loaded = GameSimulation.Restore(world, Config, new Navigation(), Visibility, saved with
+        {
+            Units = saved.Units.Select(unit => unit.Owner == Orange
+                ? unit with { Position = new SimVector(-60, -20) } : unit).ToImmutableArray(),
+            Buildings = saved.Buildings.Select(building => building.Id == barracks
+                ? building with { HitPoints = 1 } : building).ToImmutableArray()
+        });
+        loaded.Schedule(new CancelTrainingCommand(Blue, 2, 3, barracks, 1));
+        var before = loaded.World.Credits(Blue);
+        var events = loaded.Tick();
+        Assert.True(Assert.Single(events.OfType<CommandProcessed>()).Result.Accepted);
+        Assert.Contains(events.OfType<EntityDestroyed>(), evt => evt.Entity == barracks);
+        Assert.Empty(loaded.World.TrainingQueue(barracks));
+        Assert.Equal(before + Config.Units.Single(unit => unit.Kind == UnitKind.InfantrySquad).Cost / 2,
+            loaded.World.Credits(Blue));
+    }
+
+    [Fact]
+    public void FormatTenQueuesMigrateWithStableNoncollidingIds()
+    {
+        var world = BaseWorld();
+        var setup = Make(world);
+        var checkpoint = setup.Capture();
+        var headquarters = checkpoint.Buildings.Single(building => building.Id.Value == 4);
+        var old = checkpoint with { Buildings = checkpoint.Buildings.Replace(headquarters, headquarters with
+        {
+            Queue = [new(UnitKind.ConstructionBulldozer, 100), new(UnitKind.ConstructionBulldozer, 240)]
+        }) };
+        var path = Path.Combine(Path.GetTempPath(), $"iron-economy-format10-{Guid.NewGuid():N}.json");
+        try
+        {
+            var slot = new MatchSaveFile(path, "economy", Config);
+            slot.Write(old);
+            var saved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            saved["schemaVersion"] = 10;
+            File.WriteAllText(path, saved.ToJsonString());
+            var restored = GameSimulation.Restore(world, Config, new Navigation(), Visibility, slot.Read<SimulationCheckpoint>());
+            Assert.Equal(new long[] { -1, -2 }, restored.World.TrainingQueue(headquarters.Id).Select(order => order.Id));
+            restored.Schedule(new CancelTrainingCommand(Blue, 1, 1, headquarters.Id, -2));
+            Assert.True(Assert.Single(restored.Tick().OfType<CommandProcessed>()).Result.Accepted);
+            Assert.Equal(-1, Assert.Single(restored.World.TrainingQueue(headquarters.Id)).Id);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FreshEconomyMatchRunsWithoutScriptedCheckpoints(bool bothCommanders)
+    {
+        var scenario = ScenarioLoader.LoadBuiltIn(Content).Get(ScenarioLoader.EconomicId);
+        var session = new GameSession(WorldFactory.Create(scenario, Content), Config, new Navigation(), new CloselyVisible());
+        var blue = new EnemyCommander(Config);
+        var orange = new EnemyCommander(Config);
+        var blueOrders = session.Commands.ForPlayer(Blue);
+        var orangeOrders = session.Commands.ForPlayer(Orange);
+        var rejected = new Dictionary<string, int>();
+        var trained = new HashSet<(PlayerId, UnitKind)>();
+        while (session.World.Tick < 20 * 60 * 15 && session.World.Result == MatchResult.Running)
+        {
+            foreach (var evt in session.AdvanceOneTick())
+            {
+                if (evt is CommandProcessed { Result.Accepted: false } order)
+                {
+                    var reason = order.Result.RejectionCode ?? "unknown";
+                    rejected[reason] = rejected.GetValueOrDefault(reason) + 1;
+                }
+                if (evt is UnitSpawned spawn)
+                    trained.Add((spawn.Unit.Owner!.Value, spawn.Unit.Kind));
+            }
+            if (bothCommanders)
+                blue.Plan(session.Observe(Blue), blueOrders);
+            orange.Plan(session.Observe(Orange), orangeOrders);
+        }
+        var current = session.Observe(Orange);
+        output.WriteLine($"Fresh economy, two commanders={bothCommanders}: {session.World.Result} after {session.World.Tick} ticks. " +
+            $"Orange deliveries {current.Economy!.Ledger.Deliveries}. Rejections {string.Join(", ", rejected.Select(pair => $"{pair.Key}={pair.Value}"))}.");
+        output.WriteLine($"Trained: {string.Join(", ", trained.OrderBy(item => item.Item1.Value).ThenBy(item => item.Item2))}");
+        Assert.Contains((Orange, UnitKind.Tank), trained);
+        Assert.Contains((Orange, UnitKind.InfantrySquad), trained);
+        if (bothCommanders)
+        {
+            Assert.Contains((Blue, UnitKind.Tank), trained);
+            Assert.Contains((Blue, UnitKind.InfantrySquad), trained);
+            Assert.NotEqual(MatchResult.Running, session.World.Result);
+        }
+        else
+            Assert.Equal(MatchResult.PlayerTwoWon, session.World.Result);
     }
 
     [Fact]

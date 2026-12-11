@@ -38,19 +38,29 @@ public partial class Battlefield : Node3D
     private BattlefieldCasualties? _casualties;
     private MatchMenu? _matchMenu;
     private GameSession? _session;
+    private TacticalHudMetrics? _uiMetrics;
+    private InterfaceSettings? _interfaceSettings;
+    private static SkirmishChoice? _chosenSkirmish;
+    private SkirmishChoice? _launchChoice;
     private BattlefieldBenchmark? _benchmark;
     private BattlefieldNavigation? _navigation;
     private EnemyCommander? _enemyCommander;
     private PlayerCommands? _enemyCommands;
+#if DEBUG
+    private EnemyCommander? _testLocalCommander;
+    private readonly Dictionary<string, int> _testRejected = [];
+#endif
 
     public override void _Ready()
     {
         try
         {
             var args = OS.GetCmdlineUserArgs();
+            _launchChoice = _chosenSkirmish;
             var profileIndex = Array.IndexOf(args, "--profile");
             var profile = profileIndex < 0 ? (args.Contains("--advanced-combat") ? "combat" : "legacy")
                 : profileIndex + 1 < args.Length ? args[profileIndex + 1] : "";
+            profile = _launchChoice?.Profile ?? profile;
             if (profile is not ("legacy" or "combat" or "economy"))
                 throw new InvalidDataException("Expected --profile legacy, combat, or economy.");
             var advanced = profile != "legacy";
@@ -65,6 +75,7 @@ public partial class Battlefield : Node3D
             Engine.PhysicsTicksPerSecond = configuration.TickRate;
             var selectedScenario = advanced && !args.Contains("--scenario") && !args.Contains("--benchmark")
                 ? economic ? ScenarioLoader.EconomicId : ScenarioLoader.DesertId : SelectScenario(args);
+            selectedScenario = _launchChoice?.Scenario ?? selectedScenario;
             var scenario = ScenarioLoader.LoadBuiltIn(content).Get(selectedScenario);
             if (economic != (scenario.Id == ScenarioLoader.EconomicId))
                 throw new InvalidDataException("Desert Supply requires the economy profile and is its only supported map.");
@@ -158,27 +169,50 @@ public partial class Battlefield : Node3D
         menu.Initialize(session, LocalPlayer);
         if (benchmark is null)
         {
-            var slot = economic ? "user://match-desert_supply-economy.json" : advanced ? $"user://match-{scenario.Id}-advanced.json" : isDepot ? "user://match-save.json" : $"user://match-{scenario.Id}.json";
+            var choice = new SkirmishChoice(economic ? "economy" : advanced ? "combat" : "legacy", scenario.Id);
+            var slot = SaveSlot(choice);
             var save = new MatchSaveFile(ProjectSettings.GlobalizePath(slot), isDepot ? "battlefield-1" : scenario.Id,
                 configuration, new ScenarioSaveIdentity(scenario.Version, scenario.Fingerprint), allowLegacyScenario: isDepot && scenario.Version == 1);
             menu.EnablePersistence(() => SaveMatch(save, fog),
                 () => LoadMatch(save, world, legacyMap, configuration, navigation, sight, fog), () => save.Exists);
+            _interfaceSettings = new InterfaceSettings(GetWindow());
+            _interfaceSettings.Restore();
+            GetWindow().SizeChanged += _interfaceSettings.Apply;
+            menu.EnableSetup(choice, candidate => Godot.FileAccess.FileExists(SaveSlot(candidate)),
+                candidate => _chosenSkirmish = candidate, _interfaceSettings);
         }
         if (benchmark is null)
         {
             _audio = new BattlefieldAudio(this, GetNode<Camera3D>("CameraRig/OverviewCamera"));
             menu.EnableAudio(_audio.SetEffectsLevel, _audio.SetAmbienceLevel);
+            _audio.SetEffectsLevel(_interfaceSettings?.Effects ?? 1);
+            _audio.SetAmbienceLevel(_interfaceSettings?.Ambience ?? 1);
         }
         _matchMenu = menu;
         AddChild(menuLayer);
         menuLayer.AddChild(menu);
+        if (_launchChoice is { Resume: true } resume)
+        {
+            _chosenSkirmish = resume with { Resume = false };
+            menu.ResumeAtStartup();
+        }
 
         if (benchmark is null && (!OS.IsDebugBuild() || !OS.GetCmdlineUserArgs().Contains("--passive-opponent")))
         {
             _enemyCommander = new EnemyCommander(configuration);
             _enemyCommands = session.Commands.ForPlayer(Opponent);
         }
+#if DEBUG
+        if (economic && OS.GetCmdlineUserArgs().Contains("--validation-duel"))
+            _testLocalCommander = new EnemyCommander(configuration);
+#endif
         var selection = new UnitSelection(LocalPlayer, id => _session!.World.LivingUnitOwner(id));
+        if (benchmark is { Ui: true })
+        {
+            _uiMetrics = _benchmark!.HudMetrics;
+            selection.Select(_views.Where(view => view.Player == LocalPlayer).Take(40).Select(view => view.Id));
+            session.Commands.ScheduleBuild(LocalPlayer, new EntityId(7), BuildingKind.ResearchCenter, new SimVector(-48, -14), 1);
+        }
         var surfaces = new DepotImpactSurfaces(ground.GetNode<MeshInstance3D>("GroundMesh"), parcels);
         var feedback = new BattlefieldFeedback(this, canvas, surfaces, _audio);
         _feedback = feedback;
@@ -221,32 +255,48 @@ public partial class Battlefield : Node3D
         {
             var modeLabel = HudStyle.Label("CombatProfile", 12, HudStyle.Amber);
             modeLabel.Text = economic ? "DESERT SUPPLY" : "ADVANCED COMBAT";
-            modeLabel.Position = new Vector2(24, 16);
+            modeLabel.Position = economic ? new Vector2(256, 46) : new Vector2(24, 16);
             canvas.AddChild(modeLabel);
         }
         if (economic)
             SetUpEconomy(canvas, scenario, selection);
         _productionPanel = new ProductionPanel(canvas, LocalPlayer, configuration,
             (producer, kind) => _session!.Commands.ScheduleTraining(LocalPlayer, producer, kind),
-            center => _session!.Commands.ScheduleWorkshopResearch(LocalPlayer, center));
+            center => _session!.Commands.ScheduleWorkshopResearch(LocalPlayer, center),
+            (producer, order) => _session!.Commands.ScheduleTrainingCancellation(LocalPlayer, producer, order),
+            producer => BeginRally(producer),
+            producer => _session!.Commands.ScheduleRally(LocalPlayer, producer, default, clear: true),
+            tacticalLayout: benchmark is null);
         if (benchmark is null)
         {
             var constructionMenu = new ConstructionMenu { Name = "ConstructionMenu" };
             constructionMenu.Initialize(canvas, this, configuration, LocalPlayer, _constructionGround, _buildingArt,
                 () => _session!, () =>
                 {
+                    CancelRally();
                     _unitSelection.CancelConstructionInput();
                     _productionPanel.Select(null, _session!.World);
                 });
             AddChild(constructionMenu);
             _constructionMenu = constructionMenu;
-            menu.CloseConstruction = constructionMenu.Cancel;
+            menu.CloseConstruction = () => constructionMenu.Cancel() || CancelRally() || _unitSelection.CancelArmedOrder();
+            _unitSelection.GroundAction = TrySetRally;
+            _unitSelection.GroundActionArmed = () => _rallyProducer.HasValue && !constructionMenu.IsPlacing;
         }
+        if (benchmark is null || benchmark.Ui)
+            SetUpTacticalHud(canvas, scenario, selection, economic);
         _productionPanel.Update(session.World);
         sectorBoard.Update(session.World, fog.CanSeeGround);
         UpdateActorVisibility(fog.VisibleActors);
         UpdateUnitViews(session.World);
     }
+
+#if DEBUG
+    public long GetValidationTick() => _session!.World.Tick;
+    public int GetValidationOutcome() => (int)_session!.World.Result;
+    public string GetValidationRejections() => string.Join(", ", _testRejected.OrderBy(item => item.Key)
+        .Select(item => $"{item.Key}={item.Value}"));
+#endif
 
     private void AddUnitView(Unit unit)
     {
@@ -273,6 +323,16 @@ public partial class Battlefield : Node3D
             commander.Plan(session.Observe(Opponent), commands);
         }
 
+#if DEBUG
+        if (_testLocalCommander is not null && EnemyCommander.IsDecisionTick(session.World.Tick))
+            _testLocalCommander.Plan(session.Observe(LocalPlayer), session.Commands.ForPlayer(LocalPlayer));
+        if (_testLocalCommander is not null)
+            foreach (var order in events.OfType<CommandProcessed>().Where(order => !order.Result.Accepted))
+            {
+                var code = order.Result.RejectionCode ?? "unknown";
+                _testRejected[code] = _testRejected.GetValueOrDefault(code) + 1;
+            }
+#endif
         _visibleLosses.Clear();
         foreach (var gameEvent in events)
             if (gameEvent is EntityDestroyed loss && fog.VisibleActors.Contains(loss.Entity))
@@ -375,12 +435,15 @@ public partial class Battlefield : Node3D
         if (destroyed)
             _unitSelection.RefreshSelection();
 
+        UpdateTacticalHud(observation, fog, events);
         UpdateConstructionSites(session.World, fog);
         UpdateBuildingProduction(session.World);
         _constructionMenu?.Update(events);
-        _productionPanel?.Update(session.World);
+        _productionPanel?.Update(session.World, observation.Economy?.Power);
         _sectorBoard?.Update(session.World, fog.CanSeeGround);
-        _selectionPanel?.Update(session.World, _views);
+        var selectionStartedAt = _uiMetrics is null ? 0 : Stopwatch.GetTimestamp();
+        _selectionPanel?.Update(session.World, _views, observation);
+        _uiMetrics?.AddSelection(selectionStartedAt);
         UpdateActorVisibility(visibleActors);
         UpdateUnitViews(session.World, emitEffects: true);
         _feedback?.Update(session.World.Tick, fog);
@@ -412,8 +475,18 @@ public partial class Battlefield : Node3D
         }
     }
 
+    private static string SaveSlot(SkirmishChoice choice) => choice.Profile switch
+    {
+        "economy" => "user://match-desert_supply-economy.json",
+        "combat" => $"user://match-{choice.Scenario}-advanced.json",
+        _ when choice.Scenario == ScenarioLoader.DepotId => "user://match-save.json",
+        _ => $"user://match-{choice.Scenario}.json"
+    };
+
     public override void _ExitTree()
     {
+        if (_interfaceSettings is not null)
+            GetWindow().SizeChanged -= _interfaceSettings.Apply;
         _audio?.Dispose();
         _benchmark?.Dispose();
         _casualties?.Dispose();

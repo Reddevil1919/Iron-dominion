@@ -25,7 +25,9 @@ advanced_data=$(mktemp -d)
 formation_data=$(mktemp -d)
 economy_data=$(mktemp -d)
 economy_ai_data=$(mktemp -d)
-trap 'rm -f "$log"; rm -rf "$save_test_data" "$audio_test_data" "$repair_test_data" "$construction_test_data" "$legacy_production_data" "$flight_data" "$workshop_data" "$building_art_data" "$factory_dispatch_data" "$ai_loop_data" "$desert_data" "$advanced_data" "$formation_data" "$economy_data" "$economy_ai_data"' EXIT
+tactical_hud_data=$(mktemp -d)
+economy_duel_data=$(mktemp -d)
+trap 'rm -f "$log"; rm -rf "$save_test_data" "$audio_test_data" "$repair_test_data" "$construction_test_data" "$legacy_production_data" "$flight_data" "$workshop_data" "$building_art_data" "$factory_dispatch_data" "$ai_loop_data" "$desert_data" "$advanced_data" "$formation_data" "$economy_data" "$economy_ai_data" "$tactical_hud_data" "$economy_duel_data"' EXIT
 
 run_godot() {
     "$godot" --headless --path "$repo_root/game" "$@" 2>&1 | tee "$log"
@@ -98,3 +100,8 @@ XDG_DATA_HOME="$formation_data" run_smoke_test formation_movement_smoke.gd 'Form
 
 XDG_DATA_HOME="$economy_data" run_smoke_test economic_profile_smoke.gd 'Economic profile smoke checks passed.' 20000 passive --profile economy
 XDG_DATA_HOME="$economy_ai_data" run_smoke_test economic_ai_smoke.gd 'Economic AI smoke checks passed.' 11000 active --profile economy
+
+
+XDG_DATA_HOME="$tactical_hud_data" run_smoke_test tactical_hud_smoke.gd 'Tactical HUD smoke checks passed.' 1800
+run_smoke_test narrow_passage_regression.gd 'Narrow passage reproduction completed.' 800
+XDG_DATA_HOME="$economy_duel_data" run_smoke_test economic_full_match_smoke.gd 'Fresh economy match validation completed.' 56000 active --profile economy --validation-duel
