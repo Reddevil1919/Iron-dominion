@@ -720,6 +720,17 @@ physical GPU or native Windows results were collected. The local
 Forward+ request reported missing `VK_KHR_surface` and Godot
 fell back to OpenGL. Native graphical targets remain pending.
 
+The matched 1280×720 captures provide single-frame draw counters.
+They include HUD and fog drawing. Renderer primitives include the
+render passes counted by Godot.
+
+| Frame | Baseline draws / primitives | Sprint 7.2 draws / primitives |
+| --- | --- | --- |
+| Desert Supply base | 62 / 65,680 | 67 / 74,060 |
+| Desert Supply wide | 100 / 67,004 | 124 / 42,776 |
+| Depot tank close | 69 / 107,586 | 69 / 111,842 |
+| Depot live cannon burst | 124 / 282,192 | 124 / 288,440 |
+
 ### Reference geometry and resource budgets
 
 | Asset | Near triangles | Tactical triangles | Wide triangles |
@@ -737,3 +748,27 @@ with mipmaps would use about 64 MiB combined, before any import or
 driver compression. HQ and terrain surfaces use vertex color and
 shared procedural materials. Large-scene CPU timings and physical
 GPU budgets are evaluated independently.
+
+### Sprint 7.2 headless CPU comparison
+
+The headless series uses the same simulation windows and workloads as
+Sprint 7.1. Runs use Godot 4.6.3 .NET Debug, the Medium graphics preset,
+Debian 13 x86-64 and a shared Intel Xeon Platinum 8573C host with a
+two-CPU quota.
+The graphics captures and match fixtures finished before these runs.
+Milliseconds are medians over three runs unless samples are listed.
+Scene load measures battlefield setup after the Godot process starts.
+
+| Workload | Measured ticks | Sprint 7.1 median p95 (ms) | Sprint 7.2 p50 / p95 / p99 (ms) | Sprint 7.2 p95 samples (ms) | Working set (MiB) | Scene load (ms) | Paths / shots / damage / spatial candidates |
+| --- | ---: | ---: | --- | --- | ---: | ---: | --- |
+| Legacy 50 | 600 | 0.741 | 0.205 / 0.611 / 1.013 | 0.610, 0.611, 0.642 | 496.4 | 1074.2 | 350 / 200 / 200 / 107142 |
+| Legacy 100 | 600 | 0.997 | 0.455 / 0.971 / 1.974 | 0.933, 1.008, 0.971 | 502.3 | 1194.3 | 700 / 472 / 472 / 570367 |
+| Legacy 200 | 600 | 2.624 | 1.359 / 2.282 / 4.321 | 2.282, 2.043, 3.208 | 522.2 | 1473.4 | 1616 / 840 / 838 / 2262442 |
+| Legacy 400 | 80 | 7.987 | 4.638 / 7.374 / 16.957 | 6.654, 7.374, 9.653 | 549.7 | 1375.2 | 1138 / 368 / 366 / 1140538 |
+| Advanced combat 100 | 600 | 1.232 | 0.572 / 1.167 / 2.282 | 1.167, 0.988, 1.285 | 523.3 | 1298.6 | 645 / 562 / 690 / 501094 |
+
+The 400-actor profile used the same 80 measured ticks as Sprint 7.1.
+Its p99 samples were 17.941, 16.216, 16.957 ms, with a median of 16.957 ms
+against 14.353 ms in Sprint 7.1. Timing on the shared host varies.
+Paths, shots, damage and spatial candidates matched Sprint 7.1 for all
+15 runs. These headless results measure simulation CPU time.

@@ -43,3 +43,7 @@ The cloud machine exposed no physical render device or Vulkan ICD at
 baseline. Godot launched graphically in private Xvfb on Mesa llvmpipe
 (OpenGL 4.5). Use that renderer for image comparisons only. It cannot
 establish Windows or physical GPU performance.
+
+Set `IRON_GRAPHICS_ACTION=1` for the depot run to capture the same
+issued movement orders and a live cannon flash. On software rendering
+add `--disable-render-loop` so the harness only draws its samples.
