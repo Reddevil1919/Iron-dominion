@@ -15,7 +15,7 @@ internal sealed partial class DepotBuildingArt
     private static readonly Color Glass = new("415a62");
     private static readonly Color Paint = new("e9ce80");
 
-    private readonly Dictionary<(BuildingKind Kind, float Width, float Depth, Color Team, bool Relay), ArrayMesh> _models = new();
+    private readonly Dictionary<(BuildingKind Kind, float Width, float Depth, Color Team, bool Relay, bool Reduced), ArrayMesh> _models = new();
     private ShaderMaterial? _surface;
     private readonly DepotGroundArt _ground = new();
 
@@ -33,9 +33,9 @@ internal sealed partial class DepotBuildingArt
         }
     }
 
-    public ArrayMesh Model(BuildingKind kind, ConstructionDefinition plan, Color team, bool relay = false)
+    public ArrayMesh Model(BuildingKind kind, ConstructionDefinition plan, Color team, bool relay = false, bool reduced = false)
     {
-        var key = (kind, plan.Width, plan.Depth, team, relay);
+        var key = (kind, plan.Width, plan.Depth, team, relay, reduced);
         if (_models.TryGetValue(key, out var cached))
             return cached;
 
@@ -43,23 +43,15 @@ internal sealed partial class DepotBuildingArt
         model.Box(0, 0.09f, 0, 0.98f, 0.18f, 0.98f, Footing);
         switch (kind)
         {
-            case BuildingKind.Headquarters: Headquarters(model, team); break;
+            case BuildingKind.Headquarters: Headquarters(model, team, reduced); break;
             case BuildingKind.Barracks: Barracks(model, team); break;
             case BuildingKind.TankFactory: Factory(model, team); break;
             case BuildingKind.Airport:
                 Airport(model, team, LocalProductionExit(kind, plan)!.Value.X / plan.Width);
                 break;
             case BuildingKind.ResearchCenter: Research(model, team); break;
-            case BuildingKind.SupplyCenter:
-                model.Box(0, 1.3f, -0.15f, 0.9f, 2.6f, 0.61f, team);
-                model.Box(0, 2.7f, -0.15f, 0.96f, 0.25f, 0.67f, Footing);
-                model.Box(0, 0.4f, 0.3f, 0.77f, 0.8f, 0.27f, Footing);
-                break;
-            case BuildingKind.PowerPlant:
-                model.Box(0, 1.4f, 0, 0.88f, 2.8f, 0.86f, Footing);
-                model.Box(-0.24f, 2.6f, -0.18f, 0.2f, 5.2f, 0.24f, team);
-                model.Box(0.24f, 2.6f, -0.18f, 0.2f, 5.2f, 0.24f, team);
-                break;
+            case BuildingKind.SupplyCenter: SupplyCenter(model, team); break;
+            case BuildingKind.PowerPlant: PowerPlant(model, team); break;
         }
         if (relay)
             AddRelay(model);
@@ -97,32 +89,91 @@ internal sealed partial class DepotBuildingArt
         return apron;
     }
 
-    private static void Headquarters(ModelBuilder m, Color team)
+    private static void Headquarters(ModelBuilder m, Color team, bool reduced)
     {
-        m.Box(0, 1.64f, -0.025f, 0.88f, 2.92f, 0.79f, Concrete);
-        m.Box(0, 3.16f, -0.025f, 0.94f, 0.24f, 0.84f, Steel);
-        m.Box(-0.08f, 3.70f, -0.10f, 0.63f, 0.92f, 0.57f, Iron);
-        m.Box(-0.08f, 4.25f, -0.10f, 0.69f, 0.25f, 0.63f, Roof);
-        for (var pane = -2; pane <= 2; pane++)
-            m.Box(-0.08f + pane * 0.122f, 3.76f, 0.187f, 0.112f, 0.61f, 0.012f, Glass);
-        for (var pane = -1; pane <= 1; pane++)
-            m.Box(0.237f, 3.76f, -0.10f + pane * 0.166f, 0.014f, 0.61f, 0.15f, Glass);
-        m.Box(-0.08f, 3.40f, 0.192f, 0.61f, 0.10f, 0.014f, Frame);
+        // The entry is recessed between wings, facing the canonical production apron.
+        m.Box(0, 1.48f, -0.08f, 0.88f, 2.60f, 0.64f, Concrete);
+        m.Box(0, 2.81f, -0.095f, 0.94f, 0.22f, 0.72f, Steel);
+        m.Box(-0.17f, 3.42f, -0.13f, 0.51f, 1.09f, 0.49f, Iron);
+        m.Box(-0.17f, 4.05f, -0.13f, 0.58f, 0.22f, 0.56f, Roof);
+        m.Box(-0.17f, 3.49f, 0.123f, 0.49f, 0.47f, 0.015f, Glass);
+        m.Box(0.104f, 3.49f, -0.12f, 0.015f, 0.47f, 0.44f, Glass);
+        m.Box(0.28f, 3.07f, -0.21f, 0.21f, 0.32f, 0.21f, Steel);
         foreach (var side in new[] { -1, 1 })
         {
-            m.Box(side * 0.32f, 1.65f, 0.376f, 0.045f, 2.94f, 0.051f, Frame);
-            m.Box(side * 0.25f, 2.47f, 0.377f, 0.11f, 0.38f, 0.018f, Glass);
+            m.Box(side * 0.325f, 1.29f, 0.265f, 0.23f, 2.20f, 0.26f, Concrete);
+            m.Box(side * 0.325f, 2.42f, 0.265f, 0.26f, 0.20f, 0.29f, Roof);
+            m.Box(side * 0.325f, 1.90f, 0.397f, 0.164f, 0.22f, 0.018f, Glass);
+            m.Box(side * 0.194f, 1.20f, 0.324f, 0.039f, 2.00f, 0.11f, Frame);
         }
-        Entrance(m, 0, 0.378f, 0.23f, 2.22f);
-        m.Box(0, 2.59f, 0.402f, 0.38f, 0.20f, 0.17f, Roof);
-        m.Box(0, 2.61f, 0.489f, 0.24f, 0.10f, 0.012f, team);
-        m.Box(-0.24f, 4.45f, -0.23f, 0.11f, 0.19f, 0.14f, Frame);
-        m.Box(-0.24f, 5.17f, -0.23f, 0.018f, 1.50f, 0.020f, Iron);
-        m.Box(-0.24f, 5.60f, -0.23f, 0.23f, 0.065f, 0.026f, Frame);
-        m.Box(-0.24f, 5.34f, -0.23f, 0.15f, 0.063f, 0.024f, Frame);
-        m.Box(0.28f, 3.71f, -0.19f, 0.028f, 0.82f, 0.034f, Iron);
-        m.Mesh.Ellipsoid(m.At(0.28f, 4.22f, -0.19f), new(1.42f, 0.32f, 1.30f), Frame,
-            new Basis(Vector3.Right, -0.52f));
+        Entrance(m, 0, 0.249f, 0.32f, 1.96f);
+        m.Box(0, 2.28f, 0.338f, 0.39f, 0.19f, 0.23f, Iron);
+        m.Box(0, 2.285f, 0.454f, 0.26f, 0.096f, 0.012f, team.Darkened(0.15f));
+        m.Box(0, 0.216f, 0.365f, 0.40f, 0.072f, 0.22f, Frame);
+        m.Box(-0.30f, 4.90f, -0.26f, 0.018f, 1.55f, 0.022f, Iron);
+        m.Box(-0.30f, 5.37f, -0.26f, 0.19f, 0.05f, 0.023f, Frame);
+        m.Box(0.24f, 3.12f, -0.09f, 0.026f, 0.69f, 0.036f, Iron);
+        m.Mesh.Ellipsoid(m.At(0.24f, 3.58f, -0.09f), new(1.23f, 0.24f, 1.18f), Frame,
+            new Basis(Vector3.Right, -0.55f));
+
+        if (reduced)
+            return;
+        for (var pane = -2; pane <= 2; pane++)
+        {
+            m.Box(-0.17f + pane * 0.096f, 3.49f, 0.134f, 0.011f, 0.51f, 0.017f, Frame);
+            m.Box(0.114f, 3.49f, -0.12f + pane * 0.087f, 0.019f, 0.51f, 0.012f, Frame);
+            m.Box(0.29f + pane * 0.018f, 3.08f, -0.103f, 0.009f, 0.17f, 0.008f, Iron);
+        }
+        foreach (var side in new[] { -1, 1 })
+        {
+            m.Box(side * 0.416f, 1.46f, 0.08f, 0.055f, 2.50f, 0.62f, Steel);
+            m.Box(side * 0.442f, 0.32f, -0.19f, 0.057f, 0.60f, 0.20f, Iron);
+            m.Box(side * 0.376f, 0.38f, -0.38f, 0.14f, 0.41f, 0.10f, Roof);
+            for (var seam = 1; seam <= 3; seam++)
+                m.Box(side * 0.447f, seam * 0.56f, -0.095f, 0.011f, 0.014f, 0.59f, Footing);
+            m.Box(side * 0.145f, 2.18f, 0.449f, 0.026f, 0.063f, 0.027f, Paint);
+            m.Box(side * 0.177f, 0.43f, 0.453f, 0.022f, 0.46f, 0.028f, Iron);
+        }
+        // Three separated bars form the original command-service marker.
+        for (var i = 0; i < 3; i++)
+            m.Box(-0.06f + i * 0.060f, 2.285f, 0.462f, 0.025f, 0.064f, 0.011f, Frame);
+        m.Box(-0.30f, 5.13f, -0.26f, 0.11f, 0.05f, 0.022f, Frame);
+        m.Box(-0.30f, 4.89f, -0.26f, 0.08f, 0.05f, 0.022f, Frame);
+    }
+
+    private static void SupplyCenter(ModelBuilder m, Color team)
+    {
+        m.Box(0, 1.31f, -0.16f, 0.86f, 2.62f, 0.56f, Steel);
+        m.Box(0, 2.69f, -0.14f, 0.94f, 0.20f, 0.65f, Roof);
+        m.Box(0, 0.28f, 0.27f, 0.76f, 0.30f, 0.34f, Footing);
+        m.Box(0, 1.16f, 0.126f, 0.54f, 1.82f, 0.018f, Iron);
+        m.Box(0, 2.14f, 0.21f, 0.69f, 0.13f, 0.24f, Frame);
+        m.Box(0, 2.27f, 0.335f, 0.31f, 0.12f, 0.017f, team.Darkened(0.20f));
+        for (var slat = 0; slat < 8; slat++)
+            m.Box(0, 0.52f + slat * 0.18f, 0.143f, 0.51f, 0.043f, 0.019f, Steel);
+        foreach (var side in new[] { -1, 1 })
+        {
+            m.Box(side * 0.31f, 1.48f, 0.259f, 0.024f, 1.23f, 0.26f, Iron);
+            m.Box(side * 0.32f, 0.61f, 0.40f, 0.04f, 0.58f, 0.04f, Paint);
+            m.Box(side * 0.24f, 2.93f, -0.21f, 0.15f, 0.33f, 0.20f, Frame);
+        }
+    }
+
+    private static void PowerPlant(ModelBuilder m, Color team)
+    {
+        m.Box(0, 1.20f, 0, 0.86f, 2.05f, 0.83f, Concrete);
+        m.Box(0, 2.29f, 0, 0.92f, 0.17f, 0.89f, Steel);
+        foreach (var side in new[] { -1, 1 })
+        {
+            m.Box(side * 0.25f, 1.23f, 0.424f, 0.26f, 1.08f, 0.023f, Iron);
+            for (var slat = 0; slat < 6; slat++)
+                m.Box(side * 0.25f, 0.82f + slat * 0.16f, 0.446f, 0.25f, 0.04f, 0.022f, Frame);
+            var at = m.At(side * 0.24f, 3.47f, -0.21f);
+            m.Mesh.Cylinder(at, new(0.90f, 2.34f, 0.90f), Steel);
+            m.Mesh.Cylinder(at + Vector3.Up * 1.15f, new(1.04f, 0.16f, 1.04f), Iron);
+            m.Mesh.Cylinder(at + Vector3.Up * 0.88f, new(0.93f, 0.12f, 0.93f), team.Darkened(0.22f));
+        }
+        Entrance(m, 0, 0.424f, 0.13f, 1.75f);
     }
 
     private static void Barracks(ModelBuilder m, Color team)

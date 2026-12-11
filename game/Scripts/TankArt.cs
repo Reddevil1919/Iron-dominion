@@ -6,14 +6,9 @@ internal sealed class TankArt
 {
     public const float TrackGauge = 1.42f;
     public const float TrackPitch = 0.20f;
-    private const string AssetRoot = "res://Assets/ReferenceTank/";
-    private static readonly Texture2D Albedo = GD.Load<Texture2D>(AssetRoot + "armor-albedo.svg");
-    private static readonly Texture2D Normal = GD.Load<Texture2D>(AssetRoot + "armor-normal.svg");
-    private static readonly Texture2D Orm = GD.Load<Texture2D>(AssetRoot + "armor-orm.svg");
+    private static TankVisualAssets Assets => VisualAssetRegistry.Tank;
+    public Mesh Part(int tier, int part) => Assets.Part(tier, part);
 
-    public Mesh Hull { get; } = GD.Load<Mesh>(AssetRoot + "tank-hull.obj");
-    public Mesh Turret { get; } = GD.Load<Mesh>(AssetRoot + "tank-turret.obj");
-    public Mesh Gun { get; } = GD.Load<Mesh>(AssetRoot + "tank-gun.obj");
     public Mesh Tracks { get; } = BuildTracks();
     public ShaderMaterial Intact { get; }
     public ShaderMaterial Scuffed { get; }
@@ -21,7 +16,7 @@ internal sealed class TankArt
 
     public TankArt(Color identification, bool local)
     {
-        var paint = new Color(local ? "6a765e" : "9a8065");
+        var paint = new Color(local ? "63716a" : "867257");
         Intact = Finish(paint, identification, 0f);
         Scuffed = Finish(paint, identification, 1f);
         Scorched = Finish(paint, identification, 2f);
@@ -39,9 +34,9 @@ internal sealed class TankArt
 
     public static void BindAtlas(ShaderMaterial material)
     {
-        material.SetShaderParameter("armor_albedo", Albedo);
-        material.SetShaderParameter("armor_normal", Normal);
-        material.SetShaderParameter("armor_orm", Orm);
+        material.SetShaderParameter("armor_albedo", Assets.Albedo);
+        material.SetShaderParameter("armor_normal", Assets.Normal);
+        material.SetShaderParameter("armor_orm", Assets.Orm);
     }
 
     private static Mesh BuildTracks()

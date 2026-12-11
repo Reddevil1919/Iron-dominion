@@ -15,17 +15,53 @@ internal sealed class UnitArt(Color identification, bool local)
         if ((builder ? _bulldozer : _truck) is { } cached)
             return cached;
         var model = new ArtMesh();
-        model.Box(new(0, 0.65f, 0), new(2.3f, 0.75f, 4.2f), "3b403b");
-        model.Box(new(0, 1.48f, -0.85f), new(1.9f, 1.15f, 1.55f), Identification);
+        var paint = local ? "67736c" : "897458";
+        var market = Identification.Lerp(new Color("a3a398"), 0.23f);
+        model.Box(new(0, 0.67f, 0), new(2.12f, 0.50f, 4.19f), "3c4541");
+        model.Box(new(0, 1.32f, -0.78f), new(1.80f, 0.86f, 1.53f), paint);
+        model.Box(new(0, 1.81f, -0.73f), new(1.92f, 0.13f, 1.60f), "4b554e");
+        model.Box(new(0, 1.51f, -1.56f), new(1.54f, 0.38f, 0.028f), "42555a");
+        model.Box(new(0, 1.48f, -1.585f), new(0.084f, 0.36f, 0.036f), "5c6357");
+        model.Box(new(0, 0.92f, -1.90f), new(1.89f, 0.36f, 0.55f), paint);
+        model.Box(new(0, 0.92f, -2.19f), new(1.32f, 0.23f, 0.055f), "393d38");
+        foreach (var side in new[] { -1, 1 })
+        {
+            model.Box(new(side * 0.919f, 1.53f, -0.82f), new(0.023f, 0.40f, 0.92f), "42555a");
+            model.Box(new(side * 0.924f, 1.20f, -0.82f), new(0.024f, 0.22f, 1.01f), paint);
+            model.Box(new(side * 0.939f, 1.22f, -0.93f), new(0.018f, 0.11f, 0.33f), market);
+            model.Box(new(side * 0.71f, 0.95f, -2.226f), new(0.18f, 0.11f, 0.022f), "d1c5a4");
+            if (builder)
+            {
+                model.Box(new(side * 1.14f, 0.46f, 0), new(0.53f, 0.78f, 3.57f), "343a35");
+                for (var i = -2; i <= 2; i++)
+                    model.Cylinder(new(side * 1.41f, 0.46f, i * 0.65f), new(0.54f, 0.10f, 0.54f),
+                        new Color("555950"), new Basis(Vector3.Forward, Mathf.Pi / 2));
+                model.Box(new Vector3(side * 0.91f, 0.76f, -1.7f), new Vector3(0.20f, 0.18f, 1.38f),
+                    new Color("716653"), new Basis(Vector3.Right, 0.18f));
+            }
+            else
+            {
+                for (var i = 0; i < 3; i++)
+                    model.Cylinder(new(side * 1.12f, 0.40f, i == 0 ? -1.48f : 1.57f - (i - 1) * 0.78f),
+                        new(0.81f, 0.34f, 0.81f), new Color("353632"), new Basis(Vector3.Forward, Mathf.Pi / 2));
+                model.Box(new(side * 0.995f, 1.25f, 0.94f), new(0.07f, 0.41f, 2.14f), "59665b");
+            }
+        }
         if (builder)
         {
-            model.Box(new(0, 0.64f, -2.1f), new(3, 0.85f, 0.34f), "c08249");
-            model.Box(new(0, 1.05f, 0.8f), new(1.74f, 0.65f, 1.4f), "9b7454");
+            model.Box(new Vector3(0, 0.53f, -2.22f), new Vector3(2.80f, 0.72f, 0.18f),
+                new Color("938063"), new Basis(Vector3.Right, -0.12f));
+            model.Box(new(0, 0.22f, -2.29f), new(2.8f, 0.09f, 0.095f), "5d5b50");
+            model.Box(new(0, 1.07f, 0.80f), new(1.74f, 0.67f, 1.65f), paint);
+            model.Box(new(0, 1.429f, 1.21f), new(1.40f, 0.062f, 0.53f), "424b42");
         }
         else
-            model.Box(new(0, 1.13f, 0.85f), new(2, 0.45f, 2.3f), "647463");
-        foreach (var side in new[] { -1, 1 })
-            model.Box(new(side * 1.12f, 0.4f, 0), new(0.5f, 0.7f, 3.4f), "282a28");
+        {
+            model.Box(new(0, 0.98f, 0.93f), new(2.01f, 0.17f, 2.22f), "655e50");
+            model.Box(new(0, 1.20f, 1.994f), new(1.97f, 0.44f, 0.09f), "59665b");
+            for (var plank = -3; plank <= 3; plank++)
+                model.Box(new(plank * 0.25f, 1.068f, 0.93f), new(0.014f, 0.014f, 2.02f), "797264");
+        }
         var result = model.Build();
         if (builder) _bulldozer = result;
         else _truck = result;

@@ -1,5 +1,54 @@
 # Implementation status
 
+## V2 Sprint 7.2 — graphics foundation
+
+Started from main at `5ea1d1c`. Desert Supply uses a dedicated
+sun and atmosphere, world-space compacted roads, stratified rock,
+instanced small props and improved stockpiles and utility assets.
+The playable economy profile uses the reference tank, rifle and HQ
+through the existing actor, selection, visibility and construction
+paths. This pass changes presentation only. Stock scenario and
+content hashes and checkpoint formats 7–12 are retained.
+[Graphics audit](docs/v2/23-GRAPHICS-AUDIT.md) ·
+[Art direction](docs/v2/24-ART-DIRECTION-BIBLE.md) ·
+[Asset pipeline](docs/v2/25-ASSET-PRODUCTION-PIPELINE.md) ·
+[Manifest](assets/ASSET_MANIFEST.md)
+
+The Low, Medium and High presets manage LOD, shadows, effects,
+scenery density and anti-aliasing. The pause menu also saves
+fullscreen and VSync independently of match saves. The Windows
+Compatibility launcher is the verified default. High can be paired
+with the separate Forward+ launcher on a supported Vulkan system.
+The local Forward+ probe fell back to Compatibility because
+`VK_KHR_surface` was unavailable.
+[ADR-014](docs/03-ARCHITECTURE.md#adr-014-renderer-profiles-and-reusable-reference-art)
+
+| Check | Result |
+| --- | --- |
+| Release build | Godot 4.6.3 .NET and .NET SDK 10.0.404. Zero warnings and errors. |
+| xUnit | All 308 cases passed. The legacy result retains tick `855` and digest `9E9B435E33DA9A41E2506F26CD8D0325A135B2BF0771F849B13E916BD95092C4`. |
+| Godot headless | All 33 scenarios passed, including the fresh Desert Supply duel at tick `8219`, the original opposing infantry and truck routes, construction orientation, fog-gated effects and save/load. Godot still reports its intermittent ObjectDB warning on shutdown in some headless scenarios. |
+| Economy replay matrix | All ten fresh matches completed across five openings. Their outcome, telemetry and save/load reports matched the Sprint 7.1 JSON files byte for byte. |
+| Blender and glTF | Blender 4.3.2 regenerated the checked-in OBJ and SVG files byte for byte. Godot imported and instantiated the GLB review asset with named mounts and a picking-reference node. |
+| Graphics smoke | Verified positive asset fallback, rig binds, visual tiers, footprint and graphics settings after restart. The existing cover test caught a planted-foot regression during development. Cadence reduction now applies only to far, stationary squads without active pose transitions. |
+| Before and after | Real 1280×720 Compatibility screenshots on Mesa llvmpipe. Base, HQ, infantry and wide capture use Desert Supply. Tank, mixed movement and live firing use the depot. |
+| Windows x64 ZIP | Exported from `dcab32361cb02a19b9e1661cef2a56af50d1ec69`. Complete extraction, PE32+ x86-64 executable, Godot 4.6.3, .NET 10.0.15, packed art, attribution and both launchers verified. Full and split transfer hashes matched `7d1de703cbfc4ba4c82484099983c5a811cc994536b794643f01ef0ce4ce00c3`. |
+| GitHub Actions | A billing lock prevented [build](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48854873776), [Godot](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48854873687), and [Windows](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48854873663) jobs from starting. |
+
+All 15 headless benchmark runs matched Sprint 7.1 path, shot, damage
+and spatial-candidate counts. At 400 actors over 80 measured ticks,
+the median simulation p95 was 7.374 ms and p99 was 16.957 ms. These
+are shared-host CPU measurements. [CPU comparison](docs/09-PERFORMANCE.md#sprint-72-headless-cpu-comparison)
+
+This is a reference art pass. Full faction and map production remain
+scheduled for later sprints. Rifle animation remains procedural, road
+wheels remain baked and track belts are animated. The HQ uses the
+existing ruined-state treatment and new damage smoke. The terrain work
+covers the existing playable landscape and keeps a visibly bounded map.
+Human visual review, native Windows execution, physical GPU targets and
+G1 acceptance remain pending. [Benchmark procedure](docs/09-PERFORMANCE.md#sprint-72-graphical-measurement-on-windows) ·
+[G1 playtest form](docs/v2/21-G1-CORE-GAMEPLAY-PLAYTEST.md)
+
 ## V2 Sprint 7.1 — core gameplay stabilization
 
 Started from main at `d5544096520e6f6f672a465a51a8e76f9b9ceee1`.

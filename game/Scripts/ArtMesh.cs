@@ -2,7 +2,7 @@ using Godot;
 
 namespace IronDominion.Game;
 
-internal sealed class ArtMesh
+internal sealed class ArtMesh(bool reduced = false)
 {
     private static readonly StandardMaterial3D Surface = new()
     {
@@ -14,6 +14,8 @@ internal sealed class ArtMesh
     private static readonly Geometry Cube = Geometry.From(new BoxMesh());
     private static readonly Geometry Round = Geometry.From(new CylinderMesh { Height = 1f, RadialSegments = 12, Rings = 1 });
     private static readonly Geometry Sphere = Geometry.From(new SphereMesh { RadialSegments = 10, Rings = 5 });
+    private static readonly Geometry RoundLow = Geometry.From(new CylinderMesh { Height = 1f, RadialSegments = 6, Rings = 0 });
+    private static readonly Geometry SphereLow = Geometry.From(new SphereMesh { RadialSegments = 6, Rings = 2 });
     private static readonly Geometry Cone = Geometry.From(new CylinderMesh
     {
         Height = 1f, TopRadius = 0f, RadialSegments = 7, Rings = 1
@@ -45,19 +47,19 @@ internal sealed class ArtMesh
         Add(Cube, center, size, color, rotation ?? Basis.Identity);
 
     public void Cylinder(Vector3 center, Vector3 size, Color color, Basis? rotation = null) =>
-        Add(Round, center, size, color, rotation ?? Basis.Identity);
+        Add(reduced ? RoundLow : Round, center, size, color, rotation ?? Basis.Identity);
 
     public void Ellipsoid(Vector3 center, Vector3 size, string color, Basis? rotation = null) =>
-        Add(Sphere, center, size, new Color(color), rotation ?? Basis.Identity);
+        Add(reduced ? SphereLow : Sphere, center, size, new Color(color), rotation ?? Basis.Identity);
 
     public void Ellipsoid(Vector3 center, Vector3 size, Color color, Basis? rotation = null) =>
-        Add(Sphere, center, size, color, rotation ?? Basis.Identity);
+        Add(reduced ? SphereLow : Sphere, center, size, color, rotation ?? Basis.Identity);
 
     // Rings are ordered from top to bottom. Blends follow the cloth across a joint.
     public void SkinnedShell(Color color, int bone, int nextBone, params Contour[] rings)
     {
-        const int sides = 10;
-        const int ringWidth = sides + 1;
+        var sides = reduced ? 6 : 10;
+        var ringWidth = sides + 1;
         var first = _vertices.Count;
         foreach (var ring in rings)
         {
@@ -79,6 +81,40 @@ internal sealed class ArtMesh
             var b = a + 1;
             _indices.AddRange([a, b, a + ringWidth, b, b + ringWidth, a + ringWidth]);
         }
+    }
+
+    public void FacetedRock(Vector3 center, Vector3 size, Color color, float phase)
+    {
+        const int sides = 8;
+        var vertices = new Vector3[2 * sides];
+        for (var side = 0; side < sides; side++)
+        {
+            var a = (side + 0.5f) * Mathf.Tau / sides;
+            var irregular = 0.95f + Mathf.Sin(a * 3 + phase) * 0.05f;
+            var radial = new Vector3(Mathf.Cos(a) * size.X, 0, Mathf.Sin(a) * size.Z) * irregular * 0.5f;
+            vertices[side] = center + radial - Vector3.Up * size.Y * 0.5f;
+            vertices[side + sides] = center + radial * (0.61f + 0.09f * Mathf.Cos(a + phase))
+                + new Vector3(size.X * 0.10f, size.Y * (0.36f + 0.14f * Mathf.Sin(a * 2 + phase)), -size.Z * 0.06f);
+        }
+        var top = center + Vector3.Up * size.Y * 0.48f;
+        for (var side = 0; side < sides; side++)
+        {
+            var next = (side + 1) % sides;
+            var face = color.Lerp(color.Darkened(0.18f), (1 + Mathf.Sin(side * 2 + phase)) * 0.5f);
+            Triangle(vertices[side], vertices[next], vertices[side + sides], face);
+            Triangle(vertices[next], vertices[next + sides], vertices[side + sides], face);
+            Triangle(vertices[side + sides], vertices[next + sides], top, color.Lightened(0.065f));
+        }
+    }
+
+    private void Triangle(Vector3 first, Vector3 second, Vector3 third, Color color)
+    {
+        var normal = (third - first).Cross(second - first).Normalized();
+        var start = _vertices.Count;
+        AddVertex(first, normal, color, _bone, _bone, 0);
+        AddVertex(second, normal, color, _bone, _bone, 0);
+        AddVertex(third, normal, color, _bone, _bone, 0);
+        _indices.AddRange([start, start + 1, start + 2]);
     }
 
     public readonly record struct Contour(Vector3 Center, Vector2 Radius, float Blend);

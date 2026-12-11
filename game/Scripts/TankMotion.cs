@@ -34,16 +34,16 @@ internal sealed class TankMotion : IDisposable
         _chassis = new Node3D { Name = "Suspension", Position = Vector3.Up * 0.80f };
         Hull = new MeshInstance3D
         {
-            Name = "ArmoredHull", Mesh = art.Hull, Position = Vector3.Down * 0.80f
+            Name = "ArmoredHull", Mesh = art.Part(0, 0), Position = Vector3.Down * 0.80f
         };
         Hull.SetSurfaceOverrideMaterial(0, art.Intact);
         _chassis.AddChild(Hull);
         _turret = new MeshInstance3D
         {
-            Name = "Turret", Mesh = art.Turret, Position = Vector3.Up * 0.63f
+            Name = "Turret", Mesh = art.Part(0, 1), Position = Vector3.Up * 0.63f
         };
         _turret.SetSurfaceOverrideMaterial(0, art.Intact);
-        _gun = new MeshInstance3D { Name = "Gun", Mesh = art.Gun, Position = new Vector3(0f, 0.38f, RestGunZ) };
+        _gun = new MeshInstance3D { Name = "Gun", Mesh = art.Part(0, 2), Position = new Vector3(0f, 0.38f, RestGunZ) };
         _gun.SetSurfaceOverrideMaterial(0, art.Intact);
         _turret.AddChild(_gun);
         _chassis.AddChild(_turret);
@@ -51,6 +51,21 @@ internal sealed class TankMotion : IDisposable
     }
 
     public Vector3 Muzzle => _gun.ToGlobal(new Vector3(0f, 0f, -2.70f));
+    public Vector3 SecondaryMuzzle => _turret.ToGlobal(new Vector3(-0.54f, 1.11f, -1.09f));
+
+    public void SetLod(int level)
+    {
+        ApplyLod(Hull, 0);
+        ApplyLod(_turret, 1);
+        ApplyLod(_gun, 2);
+
+        void ApplyLod(MeshInstance3D view, int part)
+        {
+            view.Mesh = _art.Part(level, part);
+            view.SetSurfaceOverrideMaterial(0, _art.Intact);
+        }
+    }
+
     public Mesh TurretMesh => _turret.Mesh;
     public Vector3? EngineSmokeOrigin => _damageStage == DamageStage.Critical
         ? Hull.ToGlobal(new Vector3(0.47f, 1.55f, 1.96f))
@@ -91,7 +106,7 @@ internal sealed class TankMotion : IDisposable
         SetRecoil(1f);
     }
 
-    public void Update(float delta, float speed, float previousHeading, float heading, float? aimHeading, float recoil)
+    public void Update(float delta, float speed, float previousHeading, float heading, float? aimHeading, float? elevation, float recoil)
     {
         var turn = Mathf.AngleDifference(previousHeading, heading);
         if (speed > 0.001f || Mathf.Abs(turn) > 0.00001f)
@@ -117,6 +132,8 @@ internal sealed class TankMotion : IDisposable
         var targetAngle = aimHeading is { } angle ? angle - heading : 0f;
         var traverse = 1f - Mathf.Exp(-delta * 8f);
         _turret.Rotation = new Vector3(0f, Mathf.LerpAngle(_turret.Rotation.Y, targetAngle, traverse), 0f);
+        var pitch = Mathf.LerpAngle(_gun.Rotation.X, elevation ?? 0f, 1f - Mathf.Exp(-delta * 9f));
+        _gun.Rotation = new Vector3(pitch, 0, 0);
         SetRecoil(recoil);
     }
 

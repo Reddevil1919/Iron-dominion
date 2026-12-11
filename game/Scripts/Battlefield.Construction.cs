@@ -76,10 +76,11 @@ public partial class Battlefield
             Name = name ?? $"Building{id.Value}", Position = ConstructionPosition(placement),
             Rotation = new Vector3(0, placement.QuarterTurns * Mathf.Pi / 2, 0), CollisionLayer = 6
         };
-        body.AddChild(new MeshInstance3D
-        {
-            Name = "Base", Mesh = _buildingArt.Model(placement.Kind, plan, _teamMaterials[placement.Owner].AlbedoColor)
-        });
+        var team = _teamMaterials[placement.Owner].AlbedoColor;
+        var facade = new MeshInstance3D { Name = "Base", Mesh = _buildingArt.Model(placement.Kind, plan, team) };
+        body.AddChild(facade);
+        if (placement.Kind == BuildingKind.Headquarters)
+            TrackCommandPost(id, facade, plan, team);
         body.AddChild(_buildingArt.Foundation(plan));
         var hasPad = placement.Kind == BuildingKind.Airport;
         if (placement.Kind is BuildingKind.TankFactory or BuildingKind.Airport)
@@ -117,6 +118,7 @@ public partial class Battlefield
             return false;
         var body = _buildings[id];
         _buildings.Remove(id);
+        _commandPosts.Remove(id);
         _productionViews.Remove(id);
         _enemyBuildings.Remove(body);
         _healthBars.Remove(id);

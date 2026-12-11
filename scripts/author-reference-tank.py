@@ -123,6 +123,20 @@ def hull():
     for x in (-0.50, -0.16, 0.18):
         box(group, "Driver periscope", (x, 1.514, -1.90), (0.18, 0.12, 0.17), 3, 0.016)
 
+    for side in (-1, 1):
+        for x_offset in (0.0, 0.12):
+            box(group, "Tow eye", (side * (0.67 + x_offset), 0.93, -2.49),
+                (0.055, 0.17, 0.26), 4, 0.009)
+        for station in range(5):
+            z = (station - 2) * 0.93
+            box(group, "Skirt hinge", (side * 1.76, 1.135, z),
+                (0.045, 0.075, 0.26), 1, 0.012)
+        for brace in range(4):
+            z = (brace - 1.5) * 0.84
+            box(group, "Suspension link", (side * 1.25, 0.56, z),
+                (0.15, 0.12, 0.36), 1, 0.01)
+    box(group, "Glacis reinforcing seam", (0, 1.246, -2.41), (1.46, 0.053, 0.068), 1, 0.011)
+
 
 def turret():
     group = "turret"
@@ -149,6 +163,19 @@ def turret():
     box(group, "Optical sight lens", (0.59, 0.835, -0.748), (0.25, 0.121, 0.04), 3, 0.010)
     disc(group, "Antenna mounting", (-0.81, 0.76, 0.92), 0.084, 0.13, 1, sides=12)
     disc(group, "Antenna", (-0.81, 1.15, 0.92), 0.023, 0.77, 1, sides=8)
+
+    box(group, "Remote weapon cradle", (-0.54, 0.99, -0.36), (0.32, 0.17, 0.24), 1, 0.019)
+    box(group, "Secondary weapon receiver", (-0.54, 1.10, -0.44), (0.155, 0.16, 0.52), 1, 0.015)
+    disc(group, "Secondary weapon tube", (-0.54, 1.11, -0.88), 0.036, 0.42, 4, "z", 10)
+    box(group, "Feed box", (-0.66, 1.077, -0.40), (0.12, 0.13, 0.24), 6, 0.014)
+    box(group, "Roof serial field", (0.015, 0.775, 0.81), (0.41, 0.023, 0.105), 1, 0.005)
+    for i in range(3):
+        box(group, "Original service insignia", (-0.132 + i * 0.12, 0.792, 0.81),
+            (0.045, 0.016, 0.075), 5, 0)
+    for side in (-1, 1):
+        for x in (0.83, 0.92):
+            box(group, "Stowage retaining frame", (side * x, 0.59, 1.69),
+                (0.058, 0.28, 0.060), 1, 0.008)
 
 
 def gun():
@@ -221,10 +248,78 @@ def atlas(output, kind):
     (output / f"{name}.svg").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def export_parts(output, section, objects, suffix=""):
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        uv_atlas(obj)
+        obj.select_set(True)
+    path = output / f"tank-{section}{suffix}.obj"
+    bpy.ops.wm.obj_export(filepath=str(path), export_selected_objects=True,
+                          forward_axis="NEGATIVE_Z", up_axis="Y", export_triangulated_mesh=True,
+                          export_materials=False, export_normals=True, export_uv=True)
+    geometry = [line for line in path.read_text().splitlines() if not line.startswith(("o ", "g "))]
+    path.write_text(f"o {section}{suffix}\n" + "\n".join(geometry) + "\n")
+    print(f"{path.name} triangles={sum(line.startswith('f ') for line in geometry)}")
+
+
+def tactical_parts(section, objects):
+    omit = ("Wheel rim", "Wheel hub", "Lower skirt strip", "Tow eye", "Skirt hinge",
+            "Suspension link", "Hatch hinge", "Retaining frame", "Stowage retaining",
+            "Driver periscope", "Roof serial", "Original service", "Feed box")
+    if section == "hull":
+        return [obj for obj in objects if not obj.name.startswith(omit)]
+    return [obj for obj in objects if not obj.name.startswith(omit + ("Antenna mounting", "Sleeve collar"))]
+
+
+def overview_parts():
+    shell("hull", "Overview hull", [
+        (0.30, outline(1.28, -2.18, 2.2, 0.21)),
+        (0.91, outline(1.75, -2.62, 2.49, 0.23)),
+        (1.42, outline(1.48, -1.9, 2.27, 0.26)),
+    ], 0, 0.025)
+    for side in (-1, 1):
+        box("hull", "Overview running gear", (side * 1.41, 0.47, 0), (0.74, 0.72, 4.45), 2, 0.08)
+    box("hull", "Overview deck panel", (0, 1.43, 1.59), (1.61, 0.068, 0.62), 1, 0.026)
+    shell("turret", "Overview turret", [
+        (0.10, outline(1.22, -1.48, 1.55, 0.29)),
+        (0.72, outline(1.05, -1.06, 1.28, 0.30)),
+    ], 0, 0.028)
+    box("turret", "Overview identification", (0, 0.751, 0.90), (1.46, 0.06, 0.30), 5, 0.0)
+    box("turret", "Overview optic", (0.59, 0.813, -0.53), (0.31, 0.215, 0.27), 3, 0.018)
+    box("turret", "Overview weapon", (-0.54, 1.02, -0.62), (0.14, 0.14, 0.90), 1, 0.02)
+    disc("gun", "Overview gun", (0, 0, -1.38), 0.126, 2.66, 1, "z", 8)
+    box("gun", "Overview mantlet", (0, 0, -0.12), (0.48, 0.31, 0.42), 0, 0.035)
+
+
+def preview_references():
+    root = bpy.data.objects.new("TankReference", None)
+    bpy.context.collection.objects.link(root)
+    for section, location in (("Hull", (0, 0, 0)), ("Turret", (0, 1.43, 0)),
+                              ("CannonMuzzle", (0, 1.81, -3.82)), ("SecondaryMuzzle", (-0.54, 2.54, -1.09))):
+        socket = bpy.data.objects.new("Socket_" + section, None)
+        bpy.context.collection.objects.link(socket)
+        socket.empty_display_type = "ARROWS"
+        socket.empty_display_size = 0.18
+        socket.location = point(*location)
+        socket.parent = root
+    bounds = bpy.data.objects.new("Reference_PickingBounds", None)
+    bpy.context.collection.objects.link(bounds)
+    bounds.empty_display_type = "CUBE"
+    bounds.empty_display_size = 0.5
+    bounds.scale = (7, 6, 3)
+    bounds.location = point(0, 1.5, 0)
+    bounds.parent = root
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH":
+            # Preview model stays in chassis coordinates. Gameplay owns the proxy.
+            obj.parent = root
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--blend", type=Path)
+    parser.add_argument("--glb", type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     args.output.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -242,26 +337,26 @@ def main():
     turret()
     gun()
     bpy.context.view_layer.update()
+    detailed = {section: list(objects) for section, objects in parts.items()}
+    for section, objects in detailed.items():
+        export_parts(args.output, section, objects)
+        export_parts(args.output, section, tactical_parts(section, objects), "-lod1")
+        parts[section] = []
+    overview_parts()
     for section, objects in parts.items():
-        bpy.ops.object.select_all(action="DESELECT")
+        export_parts(args.output, section, objects, "-lod2")
         for obj in objects:
-            uv_atlas(obj)
-            obj.select_set(True)
-        path = args.output / f"tank-{section}.obj"
-        bpy.ops.wm.obj_export(filepath=str(path), export_selected_objects=True,
-                             forward_axis="NEGATIVE_Z", up_axis="Y", export_triangulated_mesh=True,
-                             export_materials=False, export_normals=True, export_uv=True)
-        # The game draws one surface per articulated part. OBJ indices stay global across object records.
-        geometry = (line for line in path.read_text().splitlines() if not line.startswith(("o ", "g ")))
-        path.write_text(f"o {section}\n" + "\n".join(geometry) + "\n")
+            bpy.data.objects.remove(obj, do_unlink=True)
+    parts.update(detailed)
     for kind in ("albedo", "normal", "orm"):
         atlas(args.output, kind)
-    if args.blend:
+    if args.blend or args.glb:
         # Assemble the editable parts at their Godot mounting positions in the source preview.
         for section, offset in (("turret", (0, 1.43, 0)), ("gun", (0, 1.81, -1.12))):
             for obj in parts[section]:
                 obj.location += Vector(point(*offset))
         preview_tracks()
+        preview_references()
         bpy.ops.object.select_all(action="DESELECT")
         materials[0].diffuse_color = (0.26, 0.31, 0.22, 1)
         materials[5].diffuse_color = (0.04, 0.38, 0.78, 1)
@@ -274,7 +369,10 @@ def main():
                     view.region_3d.view_distance = 8
                     view.region_3d.view_rotation = Vector((8, -10, 7)).to_track_quat("Z", "Y")
         bpy.context.preferences.filepaths.save_version = 0
-        bpy.ops.wm.save_as_mainfile(filepath=str(args.blend))
+        if args.blend:
+            bpy.ops.wm.save_as_mainfile(filepath=str(args.blend))
+        if args.glb:
+            bpy.ops.export_scene.gltf(filepath=str(args.glb), export_format="GLB", export_animations=False)
 
 
 if __name__ == "__main__":

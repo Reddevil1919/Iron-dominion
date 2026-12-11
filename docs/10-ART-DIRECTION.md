@@ -276,3 +276,13 @@ The same depot palette drives the terrain, cover and building pads.
 The finish is visual geometry beneath the fog plane. It adds no obstacle
 or saved state. A producer's associated marks follow the existing actor
 visibility and are removed with the building view.
+
+## Sprint 7.2 Desert Supply slice
+
+The desert uses a dedicated reusable environment, layered sand and
+gravel, soft-edged logistics roads, rock shelves and instanced small
+props. Reference command posts use a recessed entry, contrasting
+protective glass and restrained identification. Supply, power and
+utility equipment use distinct bay, stack, blade and cargo silhouettes.
+Meshes stay presentation-only. See the [art direction
+bible](v2/24-ART-DIRECTION-BIBLE.md) for palette and scale standards.

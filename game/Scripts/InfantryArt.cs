@@ -19,36 +19,52 @@ internal sealed class InfantryArt
 
     public ArrayMesh Mesh { get; }
     public Skin Skin { get; }
+    private ArrayMesh? _reduced;
+    public Mesh MeshFor(int level) => level == 0 ? Mesh : _reduced ??= Build(true);
+    private readonly bool _local;
+    private readonly ShaderMaterial _material;
 
     public InfantryArt(Color identification, bool local, bool engineer = false, bool antiTank = false)
     {
+        _local = local;
         _engineer = engineer;
         _antiTank = antiTank;
-        _fabric = Finish(local ? "647264" : "887054", 0.20f);
-        _gear = Finish(local ? "535a48" : "705e45", 0.48f);
+        _fabric = Finish(local ? "748277" : "927659", 0.20f);
+        _gear = Finish(local ? "414b42" : "5a4b39", 0.48f);
         _trim = Finish(local ? "353c35" : "504638", 0.48f);
         _boot = Finish(local ? "3c4039" : "554938", 0.48f);
         _binding = Finish(local ? "727660" : "958067", 0.48f);
         _hardware = Finish(local ? "626c68" : "776c60", 0.77f);
-        _identification = new Color(identification, 1f);
+        _identification = identification.Lerp(new Color("aab4a5"), 0.12f);
 
-        using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/infantry_material.gdshader") };
-        material.SetShaderParameter("canvas_shade", local ? new Vector3(0.73f, 0.80f, 0.78f)
+        _material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/infantry_material.gdshader") };
+        _material.SetShaderParameter("canvas_shade", local ? new Vector3(0.73f, 0.80f, 0.78f)
             : new Vector3(0.80f, 0.66f, 0.53f));
-        var mesh = new ArtMesh();
+        Mesh = Build(false);
+        Skin = CreateSkin();
+    }
+
+    private ArrayMesh Build(bool reduced)
+    {
+        var mesh = new ArtMesh(reduced);
         for (var soldier = 0; soldier < Formation.Length; soldier++)
         {
             mesh.BeginSkinCopy(Offset(soldier), soldier * BonesPerSoldier);
-            AddBody(mesh, soldier, local);
+            AddBody(mesh, soldier, _local);
             AddSleeve(mesh, LeftShoulder);
             AddSleeve(mesh, RightShoulder);
             AddLeg(mesh, LeftHip);
             AddLeg(mesh, RightHip);
             AddEquipment(mesh);
+            if (!reduced && !_engineer)
+            {
+                mesh.BindTo(Chest);
+                mesh.Box(new Vector3(-0.172f, 1.31f, -0.151f), new Vector3(0.071f, 0.119f, 0.046f), _gear);
+                mesh.Box(new Vector3(-0.172f, 1.41f, -0.154f), new Vector3(0.014f, 0.108f, 0.016f), _trim);
+                mesh.Box(new Vector3(0.116f, 1.366f, -0.185f), new Vector3(0.062f, 0.018f, 0.014f), _binding);
+            }
         }
-
-        Mesh = mesh.Build(material);
-        Skin = CreateSkin();
+        return mesh.Build(_material);
     }
 
     private static Color Finish(string color, float material) => new(new Color(color), material);
