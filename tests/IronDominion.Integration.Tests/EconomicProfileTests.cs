@@ -371,6 +371,63 @@ public sealed class EconomicProfileTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void NewConstructionKeepsAssignedBuilderAccessClear()
+    {
+        var scenario = ScenarioLoader.LoadBuiltIn(Content).Get(ScenarioLoader.EconomicId);
+        var world = WorldFactory.Create(scenario, Content);
+        var match = Make(world);
+        var hq = new EntityId(7);
+        match.Schedule(new BuildCommand(Blue, 1, 1, hq, BuildingKind.TankFactory, new(-99, 37), 2));
+        Assert.True(Assert.Single(match.Tick().OfType<CommandProcessed>()).Result.Accepted);
+        Advance(match, 9);
+        Assert.Equal(new SimVector(-85, 37), Assert.Single(match.World.ConstructionSites).WorkPosition);
+
+        var credits = match.World.Credits(Blue);
+        match.Schedule(new BuildCommand(Blue, 11, 2, hq, BuildingKind.SupplyCenter, new(-87, 37), 1));
+        Assert.Equal("construction_access_in_use", Assert.Single(match.Tick().OfType<CommandProcessed>()).Result.RejectionCode);
+        Assert.Equal(credits, match.World.Credits(Blue));
+        Assert.Single(match.World.ConstructionSites);
+    }
+
+    [Fact]
+    public void RestoredBuilderFindsAnotherWorkPositionWhenPriorAccessIsBlocked()
+    {
+        var scenario = ScenarioLoader.LoadBuiltIn(Content).Get(ScenarioLoader.EconomicId);
+        var world = WorldFactory.Create(scenario, Content);
+        var original = Make(world);
+        original.Schedule(new BuildCommand(Blue, 1, 1, new(7), BuildingKind.TankFactory, new(-99, 37), 2));
+        Advance(original, 10);
+        var captured = original.Capture();
+        var site = Assert.Single(captured.ConstructionSites!.Value);
+        var builder = site.Builder!.Value;
+        var stuck = captured with
+        {
+            Tick = 90,
+            Units = captured.Units.Select(unit => unit.Id == builder ? unit with
+            {
+                Position = new SimVector(site.WorkPosition!.Value.X + 1, site.WorkPosition.Value.Z)
+            } : unit).ToImmutableArray(),
+            Movement = captured.Movement! with { Traveling = captured.Movement.Traveling
+                .Select(route => route.Actor == builder ? route with { BlockedTicks = 60 } : route).ToImmutableArray() }
+        };
+        var resumed = GameSimulation.Restore(world, Config, new BlockBuilderSite(site.WorkPosition!.Value), Visibility, stuck);
+        Advance(resumed, 10);
+        Assert.NotEqual(site.WorkPosition, Assert.Single(resumed.World.ConstructionSites).WorkPosition);
+        for (var i = 0; i < 700 && !resumed.World.ConstructionSites.IsEmpty; i++)
+            resumed.Tick();
+        Assert.Empty(resumed.World.ConstructionSites);
+        Assert.Contains(resumed.Observe(Blue).Buildings, building => building.Kind == BuildingKind.TankFactory);
+    }
+
+    private sealed class BlockBuilderSite(SimVector blocked) : ILocalMovementNavigation
+    {
+        public bool CanTraverse(SimVector start, SimVector end) =>
+            !(start.Z == blocked.Z && end.Z == blocked.Z && end.X < start.X);
+        public IReadOnlyList<SimVector> FindPath(SimVector start, SimVector destination, int movementMask) =>
+            destination == blocked ? [] : [destination];
+    }
+
+    [Fact]
     public void FailedBudgetedFiringSearchResumesAndReportsOnce()
     {
         var world = World([

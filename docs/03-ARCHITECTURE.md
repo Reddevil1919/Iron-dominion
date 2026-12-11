@@ -279,6 +279,13 @@ rally removal and destruction invalidate affected pending requests.
 A moving unit that already received its route keeps that route after
 its producer is lost.
 
+Economic construction also reserves active builder work positions.
+A placement that would cover one is rejected before spending
+credits. If an older layout or congestion blocks an assigned work
+route, the builder tries another interaction face after 60 blocked
+ticks or when a stopped builder cannot route back to its assignment.
+The original site keeps its paid cost and completed work.
+
 Format 12 writes this state for formation and economy matches. It
 uses the existing movement or economy fingerprint as appropriate.
 Formats 8–11 resume with empty passage and route-retry state.

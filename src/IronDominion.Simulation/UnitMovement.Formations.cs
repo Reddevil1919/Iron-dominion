@@ -16,6 +16,9 @@ internal sealed partial class UnitMovement
     public IReadOnlyList<SimVector>? RequestApproachRoute(SimVector origin, SimVector destination) =>
         _formations?.Request(origin, destination, FindRoute);
 
+    internal bool IsStalled(EntityId unit, int ticks) =>
+        _formations?.Traveling.TryGetValue(unit, out var travel) == true && travel.BlockedTicks >= ticks;
+
     internal bool CanClaimApproach(Unit unit, SimVector point) =>
         CanOccupy(unit, point) && _formations?.CanReserve(unit.Id, point, Positions, IsMoving) == true;
 
