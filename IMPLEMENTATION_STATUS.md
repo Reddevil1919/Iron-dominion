@@ -1,5 +1,60 @@
 # Implementation status
 
+## V2 Sprint 7.1 — core gameplay stabilization
+
+Started from main at `d5544096520e6f6f672a465a51a8e76f9b9ceee1`.
+A directional reservation admits bounded batches, stages opposing
+traffic outside narrow passages, and keeps clearance and unit
+separation active. Format 12 preserves reservations, queued actors,
+firing search cursors, and deferred rallies. Formats 7–11 still load.
+The legacy profile continues to write format 7.
+[ADR-013](docs/03-ARCHITECTURE.md#adr-013-directional-passages-and-bounded-route-retries)
+
+Both 20-actor narrow-corridor fixtures completed. Four trucks delivered
+all 600 credits through the opposing supply routes with no loss.
+Restored positions and transactions matched. The same diagnostic
+verified Stop, route replacement and destruction during an admission.
+[Traffic and G1 validation](docs/v2/22-G1-STABILIZATION-REPORT.md)
+
+Focused attack orders try alternate firing bands under the shared
+path budget. The economic commander avoids reissuing the same
+stationary focus. Rally dispatch survives a busy budget or a temporary
+route failure and yields to a newer order. Builder work positions
+stay clear of new sites, and older blocked assignments can use a
+different construction face. Patrol and queued waypoints remain
+deferred.
+
+| Verification | Observed result |
+| --- | --- |
+| `dotnet build IronDominion.sln -c Release --no-restore` | Passed with zero warnings and errors on Debian 13 x64 with .NET SDK 10.0.404. |
+| `dotnet test IronDominion.sln -c Release --no-build` | All 308 tests passed, including format compatibility, deferred searches and rallies, builder access protection and recovery. |
+| `scripts/validate-godot.sh` | All 32 headless scenarios passed on Godot 4.6.3 .NET. The standard fresh Desert Supply duel ended at tick 8219 with zero immediate command rejections. |
+| Legacy Golden Match | Tick `855`, digest `9E9B435E33DA9A41E2506F26CD8D0325A135B2BF0771F849B13E916BD95092C4`. |
+| GitHub Actions | Account billing lock prevented the [.NET](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48802395178), [Godot](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48802395141) and [Windows](https://github.com/Reddevil1919/Iron-dominion/actions/runs/48802395121) jobs from starting. |
+
+Ten fresh Desert Supply matches across five openings completed in
+4:28–12:38 of simulation time. All ten retained identical authoritative
+state across save/load. The matrix recorded zero immediate command
+rejections and 195 accepted attack searches that later reported no
+reachable firing position. Up to two individual routes remained
+blocked when a match ended. [Match data](docs/v2/22-G1-STABILIZATION-REPORT.md#measured-godot-matches)
+
+Three benchmark samples per workload reproduced the Sprint 7 path,
+combat and delivery counts. Shared-cloud 400-actor median p95 was
+7.987 ms over the same 80-tick window, with a 14.353 ms median p99.
+[Benchmark comparison](docs/09-PERFORMANCE.md#sprint-71-measured-stabilization-workloads)
+
+The verified Windows x64 archive came from
+`4a868213b7700ad69f5f9653e6debd739b625179`. The executable is
+PE32+ x86-64. The archive includes Godot 4.6.3 .NET, the .NET 10.0.15
+win-x64 runtime, and the Desert Supply launcher. The archive, full HTTP
+download and joined split files matched SHA-256
+`f1f7d790d06f577d8b55bf2d4b70466a57bbfe357648ddc19702c1b36e1e44ed`.
+
+G1 remains pending a human match and scored feedback. Native Windows
+execution and physical GPU measurements remain unverified.
+[Playtest checklist and evaluation form](docs/v2/21-G1-CORE-GAMEPLAY-PLAYTEST.md)
+
 ## V2 Sprint 7 — tactical HUD and core gameplay gate
 
 Sprint 7 targets main at `8540829654ff9e0e6b3b1d6792af36db58d42bca`.
