@@ -772,3 +772,64 @@ Its p99 samples were 17.941, 16.216, 16.957 ms, with a median of 16.957 ms
 against 14.353 ms in Sprint 7.1. Timing on the shared host varies.
 Paths, shots, damage and spatial candidates matched Sprint 7.1 for all
 15 runs. These headless results measure simulation CPU time.
+
+## Sprint 7.3 matched render counters
+
+The graphical fixture in the [visual transformation report](v2/26-VISUAL-TRANSFORMATION.md)
+was captured at 1920×1080 in Compatibility and Medium on Debian 13
+using Godot 4.6.3 .NET and Mesa 25.0.7 llvmpipe. Each pair uses the
+same camera and scenario state. These are observed single-frame
+renderer counters, including the HUD and fog passes.
+
+| Frame | Sprint 7.2 draws / primitives | Sprint 7.3 draws / primitives |
+| --- | ---: | ---: |
+| Desert Supply starting base | 67 / 74,060 | 85 / 84,972 |
+| Developed base at 60 m | 229 / 62,684 | 201 / 91,436 |
+| Multi-building view at 39 m | 208 / 102,480 | 177 / 127,400 |
+| Western map boundary | 285 / 73,518 | 294 / 108,308 |
+| Tactical HUD and mixed selection | 242 / 67,012 | 219 / 95,474 |
+| Depot live cannon burst | 124 / 291,324 | 127 / 291,746 |
+
+The continuous landscape and new silhouettes increase primitive
+counts. The developed-base and tactical examples have fewer draw
+calls. These counters alone cannot establish frame times or GPU
+cost. The Forward+ launch probe reported missing `VK_KHR_surface`
+and switched to OpenGL. This host exposed no physical GPU.
+
+For native validation on the i5-11400, RTX 4060 and 16 GB reference
+machine, follow the [1080p Windows workload matrix](#sprint-72-graphical-measurement-on-windows)
+with the 7.3 executable and record the commit from `BUILD.txt`.
+Compare 50, 100, 200 and 400 actors, checking the reported renderer
+after each run. Use the real Desert Supply launcher in addition to
+the standardized depot benchmarks. Record a repeatable developed-base
+tour while logistics and production are active, including a view
+toward the western boundary. Use the same save, camera views, preset
+and run time for comparison. A native 60 FPS result at 200 actors and
+Forward+ appearance both remain to be measured.
+
+### Headless 400-actor regression sample
+
+Three sequential Godot 4.6.3 .NET Debug runs used the legacy roster
+and ticks 101–180 on the Debian 13 shared host. The reported simulation
+percentiles exclude presentation and rendering. A headless process
+can take longer than 50 ms per whole tick at this scale.
+
+```bash
+for run in 1 2 3; do
+  "$GODOT_BIN" --headless --fixed-fps 20 --path game -- \
+    --benchmark 400 4 "/tmp/sprint73-legacy-400-$run.json" --v2-baseline --graphics medium
+done
+```
+
+| Sample | Tick p50 / p95 / p99 (ms) | Peak working set (MiB) |
+| --- | --- | ---: |
+| Sprint 7.2 median | 4.638 / 7.374 / 16.957 | 549.7 |
+| Sprint 7.3 run 1 | 4.304 / 6.334 / 14.584 | 542.3 |
+| Sprint 7.3 run 2 | 4.461 / 7.673 / 15.024 | 545.1 |
+| Sprint 7.3 run 3 | 4.397 / 6.539 / 19.692 | 534.0 |
+| Sprint 7.3 median | 4.397 / 6.539 / 15.024 | 542.3 |
+
+Every run reproduced 1,138 path requests, 368 shots, 366 damage events
+and 1,140,538 spatial candidates. Shared-host timing varies. This
+isolated simulation sample does not establish rendered frame rates or
+a native real-time 400-actor result.

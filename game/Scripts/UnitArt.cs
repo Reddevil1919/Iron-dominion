@@ -2,7 +2,7 @@ using Godot;
 
 namespace IronDominion.Game;
 
-internal sealed class UnitArt(Color identification, bool local)
+internal sealed class UnitArt(Color identification, bool local, bool desert = false)
 {
     private InfantryArt? _engineers;
     private InfantryArt? _antiTank;
@@ -10,8 +10,13 @@ internal sealed class UnitArt(Color identification, bool local)
     private Mesh? _truck;
     private Mesh? _bulldozer;
 
+    public bool Desert { get; } = desert;
+    public Material? SupportFinish => Desert ? DesertKit.Finish(Identification) : null;
+
     public Mesh UtilityModel(bool builder)
     {
+        if (Desert && DesertKit.Load(builder ? "support_builder" : "support_truck") is { } authored)
+            return authored;
         if ((builder ? _bulldozer : _truck) is { } cached)
             return cached;
         var model = new ArtMesh();
@@ -72,7 +77,7 @@ internal sealed class UnitArt(Color identification, bool local)
     public InfantryArt Infantry { get; } = new(identification, local);
     public TankArt Tank { get; } = new(identification, local);
     public InfantryArt AntiTank => _antiTank ??= new InfantryArt(Identification, local, antiTank: true);
-    public Mesh AirDefense => _airDefense ??= BuildAirDefense();
+    public Mesh AirDefense => _airDefense ??= (Desert ? DesertKit.Load("support_defense") : null) ?? BuildAirDefense();
 
     private Mesh BuildAirDefense()
     {

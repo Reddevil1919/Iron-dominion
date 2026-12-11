@@ -10,6 +10,7 @@ func _run() -> void:
 	var field := current_scene
 	var stats: Dictionary = field.call("ValidateGraphicsAssets")
 	assert(stats.fallback)
+	assert(field.call("ValidateDesertKit"), "The seven meshes fit the original footprints, and scenery adds no colliders")
 	assert(stats.tank_close >= 8000 and stats.tank_close <= 15000)
 	assert(stats.tank_mid < stats.tank_close and stats.tank_far < stats.tank_mid)
 	assert(stats.rifle_far < stats.rifle_close and stats.hq_far < stats.hq_close)

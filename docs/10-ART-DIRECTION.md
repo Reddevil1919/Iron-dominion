@@ -286,3 +286,15 @@ protective glass and restrained identification. Supply, power and
 utility equipment use distinct bay, stack, blade and cargo silhouettes.
 Meshes stay presentation-only. See the [art direction
 bible](v2/24-ART-DIRECTION-BIBLE.md) for palette and scale standards.
+
+## Sprint 7.3 Desert Supply transformation
+
+Desert Supply uses continuous landscape silhouettes beyond the
+playable area, a primary asphalt route and compacted supply tracks.
+Composed material zones give field structures readable silhouettes
+against warm sand. Seven installations share one material palette
+while separating command, accommodation, fabrication, aviation,
+research, logistics and power through their profiles and entrances.
+The economy command interface uses graphite surfaces, subdued team
+accents and role silhouettes. See the [visual transformation report](v2/26-VISUAL-TRANSFORMATION.md)
+for the matched fixture, milestone review and remaining limits.

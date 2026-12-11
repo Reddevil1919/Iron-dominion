@@ -127,6 +127,14 @@ internal sealed partial class BattlefieldEffects
             _shells.Emit(new Particle(visibility, tick + 0.22, flight, muzzle,
                 path * (Engine.PhysicsTicksPerSecond / flight), 0.22f, new Color("8c8571"), 1f, Shape.Shell));
 
+        if (_detail() >= 0.70f && travel > 3f)
+        {
+            // A short, cool exhaust trace stays visually separate from the hot muzzle and compact shell.
+            var trail = muzzle + path * 0.24f;
+            _cannons.Emit(new Particle(visibility, tick + 0.70, 7f, trail,
+                direction * 0.58f + Vector3.Up * 0.83f, 0.48f, PaleSmoke, 0.29f, Shape.Cloud));
+        }
+
         EmitSurfaceImpact(visibility, tick + 0.22 + flight, hit, direction, heavy: true);
     }
 
@@ -147,6 +155,9 @@ internal sealed partial class BattlefieldEffects
             1.9f, CannonFlash, 1f, Shape.Blast));
         _explosions.Emit(new Particle(default, tick + 0.6, 26f, site + Vector3.Up * 0.1f, Vector3.Zero,
             4.35f, Dust, 0.68f, Shape.GroundDust));
+
+        _explosions.Emit(new Particle(default, tick + 4.0, 24f, origin - Vector3.Up * 0.72f,
+            Vector3.Up * 0.24f, 1.13f, new Color("da6c31"), 0.62f, Shape.Blast));
 
         for (var lobe = 0; lobe < Mathf.RoundToInt(5 * _detail()); lobe++)
         {

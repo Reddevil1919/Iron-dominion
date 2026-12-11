@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bl2eyt8wfng7e"
+path="res://.godot/imported/support_truck.obj-99f6fdc9df0f7a5e7c4ad9af7efd7129.mesh"
+
+[deps]
+
+files=["res://.godot/imported/support_truck.obj-99f6fdc9df0f7a5e7c4ad9af7efd7129.mesh"]
+
+source_file="res://Assets/DesertKit/support_truck.obj"
+dest_files=["res://.godot/imported/support_truck.obj-99f6fdc9df0f7a5e7c4ad9af7efd7129.mesh", "res://.godot/imported/support_truck.obj-99f6fdc9df0f7a5e7c4ad9af7efd7129.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -12,6 +12,7 @@ public partial class Battlefield
     private TacticalAlerts? _tacticalAlerts;
     private Button[] _alertButtons = [];
     private Label? _topInformation;
+    private Label? _topPower;
     private UnitSelection? _tacticalSelection;
     private EntityId? _rallyProducer;
     private PlayerObservation? _lastTacticalObservation;
@@ -29,18 +30,19 @@ public partial class Battlefield
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
         var withAlerts = economic || _uiMetrics is not null;
         panel.OffsetLeft = economic ? 12 : 346;
-        panel.OffsetRight = panel.OffsetLeft + 204;
+        panel.OffsetRight = panel.OffsetLeft + (economic ? 224 : 204);
         panel.OffsetBottom = -12;
-        panel.OffsetTop = withAlerts ? -280 : -198;
+        panel.OffsetTop = economic ? -273 : withAlerts ? -280 : -198;
         var column = new VBoxContainer();
         panel.AddChild(column);
         var title = HudStyle.Label("MapHeading", 13, HudStyle.Text);
-        title.Text = "Tactical map";
+        title.Text = economic ? "TACTICAL MAP" : "Tactical map";
         column.AddChild(title);
 
         var minimap = new TacticalMinimap { Name = "Minimap" };
         minimap.Initialize(scenario, camera, OrderFromMinimap, () => _unitSelection.AttackMoveArmed,
             () => (_rallyProducer.HasValue || _unitSelection.ArmedOrder.HasValue) && _constructionMenu?.IsPlacing != true);
+        if (economic) minimap.CustomMinimumSize = new Vector2(204, 170);
         column.AddChild(minimap);
         _minimap = minimap;
         minimap.GuiInput += @event =>
@@ -79,9 +81,26 @@ public partial class Battlefield
             return;
 
         var top = HudStyle.Panel("TopInformationBar");
-        top.Position = new Vector2(12, 9);
-        var line = HudStyle.Label("MatchInformation", 13, HudStyle.Text);
-        top.AddChild(line);
+        top.Position = new Vector2(12, 8);
+        var status = new HBoxContainer();
+        status.AddThemeConstantOverride("separation", 12);
+        var badge = HudStyle.Label("Operation", 13, HudStyle.Amber);
+        badge.Text = "DESERT SUPPLY";
+        status.AddChild(badge);
+        status.AddChild(new VSeparator());
+        var creditIcon = new TextureRect { Texture = CommandHud.Icon("credits"),
+            CustomMinimumSize = new Vector2(22, 22), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore };
+        status.AddChild(creditIcon);
+        var line = HudStyle.Label("MatchInformation", 14, HudStyle.Text);
+        status.AddChild(line);
+        status.AddChild(new VSeparator());
+        status.AddChild(new TextureRect { Texture = CommandHud.Icon("power_stat"),
+            CustomMinimumSize = new Vector2(18, 22), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore });
+        _topPower = HudStyle.Label("PowerInformation", 14, HudStyle.Green);
+        status.AddChild(_topPower);
+        top.AddChild(status);
         canvas.AddChild(top);
         _topInformation = line;
     }
@@ -174,8 +193,9 @@ public partial class Battlefield
             var elapsed = TimeSpan.FromSeconds(observation.Tick / GameConfiguration.FixedTickRate);
             var logistics = observation.Tick - _latestDeliveryTick < 100 ? $"  +{_latestDelivery} supply" : "";
             var power = economy.Power;
-            HudStyle.SetText(top, $"{observation.Credits:N0} cr  +{_session.World.IncomePerSecond(LocalPlayer)}/s{logistics}    " +
-                $"Power {power.Supply}/{power.Demand}{(power.Deficit ? " LOW" : "")}    {elapsed:mm\\:ss}");
+            HudStyle.SetText(top, $"{observation.Credits:N0} cr  +{_session.World.IncomePerSecond(LocalPlayer)}/s{logistics}");
+            HudStyle.SetText(_topPower!, $"{power.Supply}/{power.Demand}{(power.Deficit ? " LOW" : "")}   {elapsed:mm\\:ss}");
+            HudStyle.SetTextColor(_topPower!, power.Deficit ? HudStyle.Amber : HudStyle.Green);
         }
         var selected = _tacticalSelection!.Selected.ToHashSet();
         if (_productionPanel?.Selection is { } producer)

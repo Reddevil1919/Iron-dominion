@@ -19,6 +19,7 @@ internal sealed class SelectionPanel
     private readonly Label _composition = HudStyle.Label("Composition", 14, HudStyle.Muted);
     private readonly Label _health = HudStyle.Label("SelectionHealth", 16, HudStyle.Green);
     private readonly ProgressBar _healthBar = HudStyle.Progress("SelectionHealthBar", HudStyle.Green);
+    private readonly TextureRect? _portrait;
     private readonly Label _cover = HudStyle.Label("SelectionCover", 14, HudStyle.Amber);
     private readonly Label _engineering = HudStyle.Label("EngineeringStatus", 13, HudStyle.Muted);
 
@@ -33,13 +34,34 @@ internal sealed class SelectionPanel
         _panel.OffsetRight = -24;
         _panel.OffsetTop = configuration.Economic is null ? -198 : -248;
         _panel.OffsetBottom = -24;
+        if (configuration.Economic is not null)
+        {
+            _panel.AnchorLeft = 0.5f;
+            _panel.AnchorRight = 0.5f;
+            _panel.OffsetLeft = -214;
+            _panel.OffsetRight = 136;
+            _panel.OffsetTop = -201;
+            _panel.OffsetBottom = -17;
+        }
         _panel.Visible = false;
         canvas.AddChild(_panel);
 
         var rows = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         rows.AddThemeConstantOverride("separation", 7);
         _panel.AddChild(rows);
-        rows.AddChild(_title);
+        if (configuration.Economic is not null)
+        {
+            var identity = new HBoxContainer();
+            identity.AddThemeConstantOverride("separation", 12);
+            _portrait = new TextureRect { Name = "UnitPortrait", Texture = CommandHud.Icon("rifle"),
+                CustomMinimumSize = new Vector2(49, 43), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore };
+            identity.AddChild(_portrait);
+            identity.AddChild(_title);
+            rows.AddChild(identity);
+        }
+        else
+            rows.AddChild(_title);
         rows.AddChild(_composition);
         rows.AddChild(_health);
         _healthBar.CustomMinimumSize = new Vector2(154, 3);
@@ -84,6 +106,7 @@ internal sealed class SelectionPanel
         var selectedIds = selected.Length < 8 ? null : selected.ToHashSet();
         var engineers = 0;
         var aircraft = 0;
+        var portraitKind = UnitKind.InfantrySquad;
         var antiTank = 0;
         var airDefense = 0;
         var trucks = 0;
@@ -97,6 +120,7 @@ internal sealed class SelectionPanel
             if (!(selectedIds?.Contains(view.Id) ?? selected.Contains(view.Id)) || !world.TryGetHitPoints(view.Id, out var current) || current <= 0)
                 continue;
 
+            portraitKind = view.Kind;
             if (view.Kind == UnitKind.InfantrySquad)
                 infantry++;
             else if (view.Kind == UnitKind.Tank)
@@ -127,6 +151,8 @@ internal sealed class SelectionPanel
         _panel.Visible = count > 0;
         if (count == 0)
             return;
+
+        if (_portrait is not null) _portrait.Texture = CommandHud.Icon(CommandHud.Unit(portraitKind));
 
         var attackMoveLabel = _orders.AttackMoveArmed ? "Click ground" : "Attack move";
         if (_attackMove.Text != attackMoveLabel)
@@ -198,6 +224,10 @@ internal sealed class SelectionPanel
             CustomMinimumSize = new Vector2(0, 28)
         };
         HudStyle.StyleButton(button);
+        CommandHud.Arm(button, name switch
+        {
+            "HoldPositionButton" => "hold", "RepairOrder" => "repair", "MoveOrder" => "move", _ => "attack"
+        }, 15);
         button.AddThemeFontSizeOverride("font_size", 13);
         button.Pressed += pressed;
         row.AddChild(button);

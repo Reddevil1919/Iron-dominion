@@ -29,7 +29,11 @@ public partial class Battlefield
             : new ShaderMaterial { Shader = GD.Load<Shader>(scenario.TerrainAsset) };
         ground.Mesh = new BoxMesh { Size = new Vector3(size.X, 0.5f, size.Y), Material = material };
         collision.Shape = new BoxShape3D { Size = new Vector3(size.X, 0.5f, size.Y) };
-        GetNode<RtsCamera>("CameraRig").Configure(scenario.Camera, BattlefieldNavigation.BoxBounds(collision));
+        var camera = GetNode<RtsCamera>("CameraRig");
+        camera.Configure(scenario.Camera, BattlefieldNavigation.BoxBounds(collision));
+        // The headless fixture and capture harnesses can still use the scenario's reference camera.
+        if (scenario.Id == ScenarioLoader.EconomicId && DisplayServer.GetName() != "headless")
+            camera.FrameOpening(new SimVector(-81, 52), 76);
 
         foreach (var sector in scenario.Sectors)
             GetNode<Node3D>("Sectors").AddChild(new Marker3D { Name = sector.NodeName, Position = Point(sector.Position) });

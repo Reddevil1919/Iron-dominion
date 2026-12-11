@@ -16,6 +16,7 @@ internal sealed partial class DepotBuildingArt
     private static readonly Color Paint = new("e9ce80");
 
     private readonly Dictionary<(BuildingKind Kind, float Width, float Depth, Color Team, bool Relay, bool Reduced), ArrayMesh> _models = new();
+    internal bool DesertKitEnabled { get; set; }
     private ShaderMaterial? _surface;
     private readonly DepotGroundArt _ground = new();
 
@@ -38,6 +39,12 @@ internal sealed partial class DepotBuildingArt
         var key = (kind, plan.Width, plan.Depth, team, relay, reduced);
         if (_models.TryGetValue(key, out var cached))
             return cached;
+
+        if (DesertKitEnabled && DesertKit.Building(kind, plan, team, reduced) is { } studioModel)
+        {
+            _models.Add(key, studioModel);
+            return studioModel;
+        }
 
         var model = new ModelBuilder(plan.Width, plan.Depth);
         model.Box(0, 0.09f, 0, 0.98f, 0.18f, 0.98f, Footing);
