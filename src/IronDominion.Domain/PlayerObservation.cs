@@ -12,7 +12,9 @@ public sealed record PlayerObservation(long Tick, PlayerId Player, int Credits,
     ConstructionBounds? BattlefieldBounds = null);
 
 public readonly record struct FriendlyUnit(EntityId Id, UnitKind Kind, SimVector Position, bool IsMoving,
-    float Altitude = 0, float? VisionRangeMeters = null, SimVector? Destination = null);
+    float Altitude = 0, float? VisionRangeMeters = null, SimVector? Destination = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    EntityId? FocusedTarget = null);
 public sealed record FriendlyBuilding(EntityId Id, BuildingKind Kind, SimVector Position,
     UnitKind? Trains, SimVector? Exit, bool IsTraining, SimVector? Rally = null);
 public enum EnemyContactKind { Unit, Headquarters, Barracks, Structure, Aircraft }

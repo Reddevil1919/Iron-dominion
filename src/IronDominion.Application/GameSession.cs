@@ -77,6 +77,10 @@ public sealed class GameSession
 
     public MovementMetrics MovementMetrics => _simulation.MovementMetrics;
 
+    public PassageMetrics PassageMetrics => _simulation.PassageMetrics;
+
+    public AttackApproachMetrics AttackApproachMetrics => _simulation.AttackApproachMetrics;
+
     public CombatMetrics CombatMetrics => _simulation.CombatMetrics;
 
     public IReadOnlyList<IGameEvent> AdvanceOneTick() => IsPaused ? [] : _simulation.Tick();

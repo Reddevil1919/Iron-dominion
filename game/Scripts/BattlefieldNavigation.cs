@@ -3,7 +3,7 @@ using IronDominion.Domain;
 
 namespace IronDominion.Game;
 
-internal sealed class BattlefieldNavigation : IConstructionNavigation, ILocalMovementNavigation
+internal sealed class BattlefieldNavigation : IConstructionNavigation, ILocalMovementNavigation, IPassageNavigation
 {
     private readonly float _unitClearance;
     private const float EndpointTolerance = 0.05f;
@@ -27,8 +27,11 @@ internal sealed class BattlefieldNavigation : IConstructionNavigation, ILocalMov
         _staticHoles = blockers.Select(blocker => Footprint(BoxBounds(blocker)).Grow(_unitClearance).Intersection(_floor))
             .Where(rect => rect.HasArea())
             .ToArray();
+        Passages = ConstructionRoutes.FindPassages(_staticHoles);
         _region.NavigationMesh = CreateMesh(_floor, _staticHoles);
     }
+
+    public IReadOnlyList<PassageGeometry> Passages { get; private set; } = [];
 
     public void SetConstructionObstacles(IReadOnlyList<ConstructionBounds> footprints)
     {
@@ -41,6 +44,7 @@ internal sealed class BattlefieldNavigation : IConstructionNavigation, ILocalMov
         // Runtime placement must affect the same simulation tick. The scene navmesh updates asynchronously.
         _routes = footprints.Count == 0 ? null : new ConstructionRoutes(_floor, holes);
         _construction = footprints.ToArray();
+        Passages = ConstructionRoutes.FindPassages(holes);
     }
 
     public bool CanTraverse(SimVector from, SimVector to) =>

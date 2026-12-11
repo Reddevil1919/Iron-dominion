@@ -9,7 +9,9 @@ public readonly record struct PendingFormationMove(EntityId Actor, PlayerId Play
     SimVector Slot, bool AttackMove, int NextCandidate = 0);
 public readonly record struct FormationTravel(EntityId Actor, SimVector Destination, long StartTick,
     int BlockedTicks = 0, long NextReplan = 0, bool RouteInvalidated = false);
-public sealed record FormationCheckpoint(ImmutableArray<PendingFormationMove> Pending, ImmutableArray<FormationTravel> Traveling);
+public sealed record FormationCheckpoint(ImmutableArray<PendingFormationMove> Pending, ImmutableArray<FormationTravel> Traveling,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    ImmutableArray<PassageCheckpoint>? Passages = null);
 public readonly record struct MovementMetrics(long Paths, long Deferred, long Replans, long Candidates,
     long Congestion, long Recoveries, long Accepted, long Completed, long TravelTicks);
 

@@ -94,6 +94,9 @@ internal sealed partial class UnitCombat(
                 !configuration.Combat!.CanTarget(((Unit)world.Find(id)!).Kind, CombatProfile.DomainOf(target))))
             return new(false, "incompatible_target_domain");
 
+        if (configuration.Formations is not null)
+            return OrderAdvancedApproach(command, target, movement, tick);
+
         var approaches = command.Units.Distinct().OrderBy(id => id.Value)
             .Select(id => (Id: id, Path: FindApproach((Unit)world.Find(id)!, target, movement, tick)))
             .ToArray();
@@ -110,20 +113,23 @@ internal sealed partial class UnitCombat(
         return Accepted;
     }
 
-    public void UpdateApproaches(UnitMovement movement, long tick)
+    public void UpdateApproaches(UnitMovement movement, long tick, List<IGameEvent> events)
     {
         if (OrderedTargets.Count == 0)
             return;
 
         var positions = movement.Positions;
-        foreach (var unit in _units)
+        var start = configuration.Formations is not null && _units.Count > 0 ? (int)(tick % _units.Count) : 0;
+        for (var offset = 0; offset < _units.Count; offset++)
         {
+            var unit = _units[(offset + start) % _units.Count];
             if (!OrderedTargets.TryGetValue(unit.Id, out var id))
                 continue;
 
             var target = world.Find(id)!;
             if (CanApproachShot(unit, target, positions[unit.Id], positions, tick, requireVisibility: true))
             {
+                _attackRecovery.Remove(unit.Id);
                 movement.Stop(unit.Id);
                 continue;
             }
@@ -131,7 +137,14 @@ internal sealed partial class UnitCombat(
             if (!Alive(id) || !CanSeeTarget(unit.Owner!.Value, target, positions, tick))
             {
                 OrderedTargets = OrderedTargets.Remove(unit.Id);
+                _attackRecovery.Remove(unit.Id);
                 movement.Stop(unit.Id);
+                continue;
+            }
+
+            if (configuration.Formations is not null)
+            {
+                UpdateAdvancedApproach(unit, target, movement, tick, events);
                 continue;
             }
 
@@ -236,7 +249,10 @@ internal sealed partial class UnitCombat(
     public void CancelOrders(IEnumerable<EntityId> units)
     {
         foreach (var id in units)
+        {
             OrderedTargets = OrderedTargets.Remove(id);
+            _attackRecovery.Remove(id);
+        }
     }
 
     public int RestoreTankHealth(Unit tank, int amount)
@@ -302,6 +318,7 @@ internal sealed partial class UnitCombat(
             {
                 events.Add(new EntityDestroyed(tick, id));
                 OrderedTargets = OrderedTargets.Remove(id);
+                _attackRecovery.Remove(id);
                 _nextShot.Remove(id);
                 if (_weapons is not null && world.Find(id) is Unit casualty)
                     _weapons.Remove(casualty);

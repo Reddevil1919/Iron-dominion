@@ -146,7 +146,7 @@ public sealed class GoldenMatchTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("{", "invalid data")]
-    [InlineData("""{"schemaVersion":12}""", "format 12")]
+    [InlineData("""{"schemaVersion":13}""", "format 13")]
     [InlineData("""{"schemaVersion":1}""", "invalid data")]
     public void InvalidSaveFilesFailWithAControlledError(string contents, string reason)
     {

@@ -91,7 +91,7 @@ func _run() -> void:
 	(menu.find_child("SaveButton", true, false) as Button).pressed.emit()
 	var checkpoint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://match-desert_supply-economy.json"))
 	var saved: Dictionary = checkpoint.state.session.simulation.buildings[0]
-	assert(checkpoint.schemaVersion == 11 and saved.queue.size() == 1 and saved.has("rally"))
+	assert(checkpoint.schemaVersion == 12 and saved.queue.size() == 1 and saved.has("rally"))
 	(menu.find_child("LoadButton", true, false) as Button).pressed.emit()
 	assert(paused)
 	var scale := menu.find_child("InterfaceScale", true, false) as OptionButton

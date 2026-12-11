@@ -80,6 +80,7 @@ internal sealed class UnitProduction(
         if (command.Clear)
         {
             Rallies = Rallies.Remove(command.Producer);
+            movement.CancelRalliesFrom(command.Producer);
             return Accepted;
         }
         if (world.Construction?.Bounds.Contains(command.Destination) != true)
@@ -104,8 +105,10 @@ internal sealed class UnitProduction(
         {
             FactorySpawnTicks = FactorySpawnTicks.Remove(loss.Entity);
             Rallies = Rallies.Remove(loss.Entity);
+            movement.CancelRalliesFrom(loss.Entity);
         }
 
+        movement.AdvanceRallies(tick, events);
         foreach (var id in Queues.Keys.OrderBy(id => id.Value).ToArray())
         {
             var producer = (Building)world.Find(id)!;
@@ -138,8 +141,8 @@ internal sealed class UnitProduction(
             movement.Register(unit);
             combat.Register(unit);
             events.Add(new UnitSpawned(tick, unit));
-            if (Rallies.TryGetValue(producer.Id, out var rally) && !movement.TryDispatchRally(unit, exit, rally))
-                events.Add(new RallyDispatchFailed(tick, producer.Owner.Value, producer.Id, unit.Id));
+            if (Rallies.TryGetValue(producer.Id, out var rally))
+                movement.DispatchRally(unit, producer, exit, rally, tick);
             if (producer.Kind == BuildingKind.TankFactory)
                 FactorySpawnTicks = FactorySpawnTicks.SetItem(producer.Id, tick);
             Queues = queue.Count == 1
