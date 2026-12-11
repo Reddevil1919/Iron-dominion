@@ -12,6 +12,7 @@ public partial class Battlefield
     private TacticalAlerts? _tacticalAlerts;
     private Button[] _alertButtons = [];
     private Label? _topInformation;
+    private Label? _topPower;
     private UnitSelection? _tacticalSelection;
     private EntityId? _rallyProducer;
     private PlayerObservation? _lastTacticalObservation;
@@ -93,6 +94,12 @@ public partial class Battlefield
         status.AddChild(creditIcon);
         var line = HudStyle.Label("MatchInformation", 14, HudStyle.Text);
         status.AddChild(line);
+        status.AddChild(new VSeparator());
+        status.AddChild(new TextureRect { Texture = CommandHud.Icon("power_stat"),
+            CustomMinimumSize = new Vector2(18, 22), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore });
+        _topPower = HudStyle.Label("PowerInformation", 14, HudStyle.Green);
+        status.AddChild(_topPower);
         top.AddChild(status);
         canvas.AddChild(top);
         _topInformation = line;
@@ -186,8 +193,9 @@ public partial class Battlefield
             var elapsed = TimeSpan.FromSeconds(observation.Tick / GameConfiguration.FixedTickRate);
             var logistics = observation.Tick - _latestDeliveryTick < 100 ? $"  +{_latestDelivery} supply" : "";
             var power = economy.Power;
-            HudStyle.SetText(top, $"{observation.Credits:N0} cr  +{_session.World.IncomePerSecond(LocalPlayer)}/s{logistics}    " +
-                $"Power {power.Supply}/{power.Demand}{(power.Deficit ? " LOW" : "")}    {elapsed:mm\\:ss}");
+            HudStyle.SetText(top, $"{observation.Credits:N0} cr  +{_session.World.IncomePerSecond(LocalPlayer)}/s{logistics}");
+            HudStyle.SetText(_topPower!, $"{power.Supply}/{power.Demand}{(power.Deficit ? " LOW" : "")}   {elapsed:mm\\:ss}");
+            HudStyle.SetTextColor(_topPower!, power.Deficit ? HudStyle.Amber : HudStyle.Green);
         }
         var selected = _tacticalSelection!.Selected.ToHashSet();
         if (_productionPanel?.Selection is { } producer)
