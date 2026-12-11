@@ -26,9 +26,12 @@ void fragment() {
 
     if (finish < 0.5) {
         base *= paint_tint.rgb * 1.30;
-        base *= 1.0 + patch * 0.09;
+        base *= 1.0 + patch * 0.11;
+        float edge_wear = smoothstep(0.66, 0.96, wear * 0.66 + patch * 0.34);
+        base = mix(base, vec3(0.37, 0.344, 0.285), edge_wear * 0.31);
+        orm.b += edge_wear * 0.14;
         float dust = 1.0 - smoothstep(0.35, 1.28, p.y + patch * 0.16);
-        base = mix(base, vec3(0.43, 0.36, 0.27), dust * 0.20);
+        base = mix(base, vec3(0.43, 0.36, 0.27), dust * 0.30);
         orm.g = mix(orm.g, 0.8, dust * 0.45);
     } else if (abs(finish - 5.0) < 0.5) {
         base *= team_tint.rgb * 1.16;

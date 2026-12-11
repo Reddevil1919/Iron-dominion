@@ -4,19 +4,19 @@ namespace IronDominion.Game;
 
 internal static class HudStyle
 {
-    public static readonly Color Text = new("edf5fa");
-    public static readonly Color Muted = new("9eafbf");
-    public static readonly Color Blue = new("72cdf6");
-    public static readonly Color Green = new("9cdeab");
+    public static readonly Color Text = new("edf0dc");
+    public static readonly Color Muted = new("a9b09d");
+    public static readonly Color Blue = new("9eb6ba");
+    public static readonly Color Green = new("a4c296");
     public static readonly Color Amber = new("f0cb7d");
     public static readonly Color Red = new("f18c80");
 
     public static PanelContainer Panel(string name, Control.MouseFilterEnum mouseFilter = Control.MouseFilterEnum.Ignore)
     {
         var panel = new PanelContainer { Name = name, MouseFilter = mouseFilter };
-        var style = Box(new Color("111d2bf2"), new Color("3d5369"), 8);
-        style.ContentMarginLeft = style.ContentMarginRight = 14;
-        style.ContentMarginTop = style.ContentMarginBottom = 12;
+        var style = Box(new Color("1a1e1af5"), new Color("6b624c"), 2);
+        style.ContentMarginLeft = style.ContentMarginRight = 10;
+        style.ContentMarginTop = style.ContentMarginBottom = 8;
         panel.AddThemeStyleboxOverride("panel", style);
         return panel;
     }
@@ -39,17 +39,17 @@ internal static class HudStyle
             CustomMinimumSize = new Vector2(0, 4),
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        progress.AddThemeStyleboxOverride("background", Box(new Color("26394b"), Colors.Transparent, 2));
+        progress.AddThemeStyleboxOverride("background", Box(new Color("31362c"), Colors.Transparent, 2));
         progress.AddThemeStyleboxOverride("fill", Box(color, Colors.Transparent, 2));
         return progress;
     }
 
     public static void StyleButton(Button button)
     {
-        button.AddThemeStyleboxOverride("normal", Box(new Color("1e3a53"), new Color("466780"), 5));
-        button.AddThemeStyleboxOverride("hover", Box(new Color("2a4e6c"), new Color("6595b1"), 5));
-        button.AddThemeStyleboxOverride("pressed", Box(new Color("346582"), new Color("7db6d3"), 5));
-        button.AddThemeStyleboxOverride("disabled", Box(new Color("202d3b"), new Color("324250"), 5));
+        button.AddThemeStyleboxOverride("normal", Box(new Color("30372d"), new Color("695f49"), 5));
+        button.AddThemeStyleboxOverride("hover", Box(new Color("424b39"), new Color("aaa07d"), 5));
+        button.AddThemeStyleboxOverride("pressed", Box(new Color("555c47"), new Color("c4a16e"), 5));
+        button.AddThemeStyleboxOverride("disabled", Box(new Color("242920"), new Color("444236"), 5));
         button.AddThemeColorOverride("font_color", Text);
         button.AddThemeColorOverride("font_disabled_color", Muted);
     }

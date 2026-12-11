@@ -21,7 +21,7 @@ internal sealed class BattlefieldFog : IDisposable
     private Observer[] _lastObservers = [];
     private long _lastMaskTick = -MaskIntervalTicks;
 
-    public BattlefieldFog(Node3D battlefield, Aabb floor, BattlefieldSight sight)
+    public BattlefieldFog(Node3D battlefield, Aabb floor, BattlefieldSight sight, bool feather = false)
     {
         _sight = sight;
         _origin = new Vector2(floor.Position.X, floor.Position.Z);
@@ -37,11 +37,14 @@ internal sealed class BattlefieldFog : IDisposable
             RenderPriority = -1
         };
         _overlay.SetShaderParameter("visibility_mask", mask);
+        var margin = feather ? 46f : 0;
+        var planeSize = _size + Vector2.One * (2 * margin);
+        _overlay.SetShaderParameter("playable_fraction", _size / planeSize);
         battlefield.AddChild(new MeshInstance3D
         {
             Name = "FogOfWar",
             Position = new Vector3(center.X, floor.End.Y + 0.08f, center.Z),
-            Mesh = new PlaneMesh { Size = _size },
+            Mesh = new PlaneMesh { Size = planeSize },
             MaterialOverride = _overlay,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });

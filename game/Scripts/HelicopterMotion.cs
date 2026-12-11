@@ -8,7 +8,7 @@ internal sealed class HelicopterMotion
     private readonly Node3D _rotor = new() { Name = "MainRotor", Position = new Vector3(0, 2.8f, 0) };
     private readonly Node3D _tailRotor = new() { Name = "TailRotor", Position = new Vector3(0.24f, 2.25f, 3.55f) };
 
-    public HelicopterMotion(Node3D model, Color identification)
+    public HelicopterMotion(Node3D model, Color identification, bool desert)
     {
         model.AddChild(_airframe);
         _airframe.AddChild(_rotor);
@@ -19,22 +19,13 @@ internal sealed class HelicopterMotion
         var glazing = Surface("294153", 0.3f, roughness: 0.26f);
         var marking = new StandardMaterial3D { AlbedoColor = identification, Roughness = 0.75f };
 
-        Oval(_airframe, new Vector3(0, 1.27f, -0.32f), new Vector3(1.23f, 0.71f, 1.93f), shell);
-        Oval(_airframe, new Vector3(0, 1.56f, -1.31f), new Vector3(0.98f, 0.57f, 0.99f), glazing);
-        Oval(_airframe, new Vector3(0, 1.01f, -1.98f), new Vector3(0.26f, 0.26f, 0.28f), frame);
-        Box(_airframe, new Vector3(0, 1.45f, 2.44f), new Vector3(0.42f, 0.41f, 2.9f), shell, new Vector3(-0.13f, 0, 0));
-        Box(_airframe, new Vector3(0, 2.04f, 3.56f), new Vector3(0.17f, 1.18f, 0.45f), shell, new Vector3(-0.35f, 0, 0));
-        Box(_airframe, new Vector3(0, 1.64f, 2.98f), new Vector3(1.62f, 0.12f, 0.42f), shell);
-        Box(_airframe, new Vector3(0, 2.09f, 0.34f), new Vector3(1.22f, 0.57f, 1.67f), shell);
-        Box(_airframe, new Vector3(0, 2.53f, 0), new Vector3(0.17f, 0.55f, 0.17f), frame);
-        foreach (var side in new[] { -1f, 1f })
+        if (desert && DesertKit.Load("support_helicopter") is { } fuselage)
+            _airframe.AddChild(new MeshInstance3D { Name = "Fuselage", Mesh = fuselage, MaterialOverride = DesertKit.Finish(identification) });
+        else
         {
-            Box(_airframe, new Vector3(side * 1.04f, 1.3f, 0.34f), new Vector3(0.22f, 0.23f, 1.06f), marking);
-            Box(_airframe, new Vector3(side * 1.05f, 0.39f, -0.15f), new Vector3(0.13f, 0.13f, 3.22f), frame);
-            foreach (var z in new[] { -0.94f, 0.96f })
-                Box(_airframe, new Vector3(side * 0.91f, 0.63f, z), new Vector3(0.13f, 0.74f, 0.13f), frame,
-                    new Vector3(0, 0, side * 0.29f));
+            AddFallbackFuselage();
         }
+
         for (var blade = 0; blade < 4; blade++)
         {
             var pivot = new Node3D { Rotation = Vector3.Up * (blade * Mathf.Pi / 2f) };
@@ -44,6 +35,26 @@ internal sealed class HelicopterMotion
         }
         Box(_tailRotor, Vector3.Zero, new Vector3(0.09f, 1.34f, 0.14f), frame);
         Box(_tailRotor, Vector3.Zero, new Vector3(0.09f, 0.14f, 1.34f), frame);
+
+        void AddFallbackFuselage()
+        {
+            Oval(_airframe, new Vector3(0, 1.27f, -0.32f), new Vector3(1.23f, 0.71f, 1.93f), shell);
+            Oval(_airframe, new Vector3(0, 1.56f, -1.31f), new Vector3(0.98f, 0.57f, 0.99f), glazing);
+            Oval(_airframe, new Vector3(0, 1.01f, -1.98f), new Vector3(0.26f, 0.26f, 0.28f), frame);
+            Box(_airframe, new Vector3(0, 1.45f, 2.44f), new Vector3(0.42f, 0.41f, 2.9f), shell, new Vector3(-0.13f, 0, 0));
+            Box(_airframe, new Vector3(0, 2.04f, 3.56f), new Vector3(0.17f, 1.18f, 0.45f), shell, new Vector3(-0.35f, 0, 0));
+            Box(_airframe, new Vector3(0, 1.64f, 2.98f), new Vector3(1.62f, 0.12f, 0.42f), shell);
+            Box(_airframe, new Vector3(0, 2.09f, 0.34f), new Vector3(1.22f, 0.57f, 1.67f), shell);
+            Box(_airframe, new Vector3(0, 2.53f, 0), new Vector3(0.17f, 0.55f, 0.17f), frame);
+            foreach (var side in new[] { -1f, 1f })
+            {
+                Box(_airframe, new Vector3(side * 1.04f, 1.3f, 0.34f), new Vector3(0.22f, 0.23f, 1.06f), marking);
+                Box(_airframe, new Vector3(side * 1.05f, 0.39f, -0.15f), new Vector3(0.13f, 0.13f, 3.22f), frame);
+                foreach (var z in new[] { -0.94f, 0.96f })
+                    Box(_airframe, new Vector3(side * 0.91f, 0.63f, z), new Vector3(0.13f, 0.74f, 0.13f), frame,
+                        new Vector3(0, 0, side * 0.29f));
+            }
+        }
     }
 
     public void UpdateRotors(double seconds)

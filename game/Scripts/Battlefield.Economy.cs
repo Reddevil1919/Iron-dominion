@@ -10,6 +10,7 @@ public partial class Battlefield
     private readonly Dictionary<StaticBody3D, ScenarioResource> _resources = [];
     private UnitSelection? _economicSelection;
     private Label? _economyReadout;
+    private PanelContainer? _logisticsPanel;
     private Button? _resumeCollection;
     private Button? _cancelSite;
     private ScenarioResource? _selectedResource;
@@ -21,7 +22,13 @@ public partial class Battlefield
     {
         _economicSelection = selection;
         var panel = HudStyle.Panel("LogisticsPanel", Control.MouseFilterEnum.Stop);
-        panel.Position = new(12, 122);
+        _logisticsPanel = panel;
+        panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
+        panel.OffsetLeft = -282;
+        panel.OffsetRight = -14;
+        panel.OffsetTop = -205;
+        panel.OffsetBottom = -76;
+        panel.Hide();
         var column = new VBoxContainer();
         panel.AddChild(column);
         _economyReadout = HudStyle.Label("EconomicReadout", 14, HudStyle.Text);
@@ -115,6 +122,8 @@ public partial class Battlefield
         var site = _session!.World.ConstructionSites.FirstOrDefault(site => site.Placement == _selectedSite);
         if (site is not null)
             text += $"\n{(site.Builder.HasValue ? "Builder assigned" : "Awaiting builder")} · {site.RemainingTicks / 20f:0.0}s work";
+        _logisticsPanel!.Visible = trucks.Length > 0 || site is not null || _selectedResource is not null
+            || OS.GetCmdlineUserArgs().Contains("--hud-diagnostics");
         HudStyle.SetText(_economyReadout, text);
         _resumeCollection!.Visible = trucks.Length > 0;
         _cancelSite!.Visible = site is not null;

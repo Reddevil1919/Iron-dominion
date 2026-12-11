@@ -18,3 +18,26 @@ The Windows package includes this manifest and the Godot and .NET
 runtime license and attribution files. Blender, Godot's text import
 cache and generated comparison images are build tools or artifacts
 outside the tracked project source.
+
+## Sprint 7.3 Desert Supply
+
+The seven base profiles, four support vehicles and command glyphs are
+original Iron Dominion work. The source is
+`scripts/author-desert-structures.py` and the text files under
+`game/Assets/DesertKit` and `game/Assets/Command`.
+The terrain, road grading, landscape elevations and surface normals
+are authored in the game renderer.
+
+| Asset | Author | Source | License | Attribution | Modification |
+| --- | --- | --- | --- | --- | --- |
+| Namaqualand Rocks 01 | Greg Zaal (photography), Jenelle van Heerden (modeling) | [Poly Haven](https://polyhaven.com/a/namaqualand_rocks_01), acquired 2026-12-11 UTC | [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) under the [Poly Haven asset license](https://polyhaven.com/license) | None required. Credit retained here. | Imported the published glTF by verified hash, combined the scan, centered and scaled it, decimated the source, removed its textures and exported text OBJ. Applied Iron Dominion's dry-stone finish and instanced it as decorative rock. |
+
+The [Poly Haven model catalog](https://polyhaven.com/models) also
+provided military crate and compressor references. The
+[Quaternius modular characters](https://quaternius.com/packs/ultimatemodularcharacters.html)
+offer CC0 character assets and animation. Their stylized proportions
+would require replacing or substantially retargeting our squad rig, so
+the infantry keeps the original game mesh and animation with an updated
+equipment finish. The Kenney vehicle-kit page returned HTTP 403 from
+the build host. No model from those character or vehicle candidates
+was imported.

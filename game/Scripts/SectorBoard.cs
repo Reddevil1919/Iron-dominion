@@ -24,12 +24,13 @@ internal sealed class SectorBoard
         var ring = radius > 0f ? CaptureOutline(radius) : null;
 
         var panel = HudStyle.Panel("SectorPanel");
-        panel.OffsetLeft = configuration.Economic is null ? 24 : 226;
-        panel.OffsetTop = configuration.Economic is null ? 24 : 74;
+        panel.OffsetLeft = configuration.Economic is null ? 24 : 12;
+        panel.OffsetTop = configuration.Economic is null ? 24 : 68;
         panel.OffsetRight = configuration.Economic is null ? 284 : 460;
         canvas.AddChild(panel);
 
-        var rows = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        Container rows = configuration.Economic is null ? new VBoxContainer() : new HBoxContainer();
+        rows.MouseFilter = Control.MouseFilterEnum.Ignore;
         rows.AddThemeConstantOverride("separation", 7);
         panel.AddChild(rows);
         var heading = HudStyle.Label("SectorHeading", 14, HudStyle.Muted);
@@ -65,6 +66,8 @@ internal sealed class SectorBoard
             row.AddThemeConstantOverride("separation", 3);
             var status = HudStyle.Label(markerName, 15, HudStyle.Text);
             var progress = HudStyle.Progress($"{markerName}Progress", HudStyle.Blue, Math.Max(1, _captureTicks));
+            if (configuration.Economic is not null)
+                status.AddThemeFontSizeOverride("font_size", 11);
             row.AddChild(status);
             row.AddChild(progress);
             rows.AddChild(row);
