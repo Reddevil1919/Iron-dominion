@@ -28,6 +28,7 @@ public partial class Battlefield
             environment.FogEnabled = profile.FogEnabled;
             environment.FogLightColor = profile.FogLightColor;
             environment.FogDensity = profile.FogDensity;
+            environment.FogSkyAffect = profile.FogSkyAffect;
             var sun = GetNode<DirectionalLight3D>("Sun");
             sun.Rotation = new Vector3(-0.77f, -0.98f, 0);
             sun.LightColor = new Color("ffecd6");
