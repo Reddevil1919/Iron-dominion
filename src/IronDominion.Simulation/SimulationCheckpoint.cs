@@ -12,7 +12,9 @@ public sealed record SimulationCheckpoint(long Tick, MatchResult Result,
     ImmutableArray<WorkshopResearchState>? WorkshopResearch = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CombatCheckpoint? Combat = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FormationCheckpoint? Movement = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LogisticsCheckpoint? Logistics = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LogisticsCheckpoint? Logistics = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<AttackRecovery>? AttackRecovery = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<PendingRally>? PendingRallies = null);
 
 public readonly record struct UnitCheckpoint(EntityId Id, PlayerId Owner, UnitKind Kind,
     SimVector SpawnPosition, int StartingHitPoints, int HitPoints, SimVector? Position, RouteCheckpoint? Route,

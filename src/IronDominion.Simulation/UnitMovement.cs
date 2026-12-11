@@ -38,7 +38,11 @@ internal sealed partial class UnitMovement(
     public CommandResult Plan(MoveCommand command)
     {
         if (_formations is not null)
+        {
+            foreach (var id in command.Units)
+                CancelRally(id);
             return PlanFormation(command);
+        }
 
         var ids = command.Units.Distinct().OrderBy(id => id.Value).ToArray();
         var width = (int)MathF.Ceiling(MathF.Sqrt(ids.Length));
@@ -100,6 +104,7 @@ internal sealed partial class UnitMovement(
 
     public void SetApproach(EntityId id, IReadOnlyList<SimVector>? path)
     {
+        CancelRally(id);
         _formations?.Release(id);
         if (path is { Count: > 0 })
             _routes[id] = new Route(new Queue<SimVector>(path), AttackMove: false);
@@ -139,6 +144,7 @@ internal sealed partial class UnitMovement(
 
     public void Stop(EntityId id)
     {
+        CancelRally(id);
         _routes.Remove(id);
         _formations?.Release(id);
     }
@@ -149,6 +155,7 @@ internal sealed partial class UnitMovement(
         _tanks.Remove(id);
         _formations?.CancelPending(id);
         _formations?.Occupancy.Remove(id);
+        _passages?.Forget(id);
         Positions = Positions.Remove(id);
     }
 
@@ -191,7 +198,7 @@ internal sealed partial class UnitMovement(
 
     public void Advance(UnitCombat? combat, long tick)
     {
-        if (_routes.Count == 0)
+        if (Positions.IsEmpty || _routes.Count == 0 && _passages?.HasAdmissions != true)
             return;
 
         if (_formations is not null)

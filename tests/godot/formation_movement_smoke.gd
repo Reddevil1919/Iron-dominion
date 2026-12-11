@@ -17,7 +17,7 @@ func _run() -> void:
 	NavigationServer3D.map_set_use_async_iterations(region.get_navigation_map(), false)
 	await _ticks(12)
 	var base := _save()
-	assert(base.schemaVersion == 9)
+	assert(base.schemaVersion == 12)
 	var selector := current_scene.get_node("SelectionLayer/FormationChoice") as OptionButton
 	assert(selector.item_count == 5)
 

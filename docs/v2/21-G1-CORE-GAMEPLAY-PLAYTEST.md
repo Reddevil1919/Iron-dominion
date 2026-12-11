@@ -2,15 +2,19 @@
 
 Human review is pending. Automated matches and archive checks cannot
 supply human ratings. G1 requires at least **75/100**, no critical defects
-and no unresolved gameplay blockers. [Issue #60](https://github.com/Reddevil1919/Iron-dominion/issues/60)
-remains open. The target standard duration of 15–35 minutes is a
+and no unresolved gameplay blockers. Sprint 7.1 adds passing opposing
+traffic and save/load fixtures. The scripted results and residual
+limitations are in the [stabilization report](22-G1-STABILIZATION-REPORT.md).
+The target standard duration of 15–35 minutes is a
 playtest hypothesis.
 
 ## Launch on Windows
 
 Extract the complete Windows x64 archive, leaving the executable, its
-PCK and the companion .NET files together. Run `IronDominion.exe`.
-Choose **Match setup → Desert Supply → Active economy → Start match**.
+PCK and the companion .NET files together. Run
+`Play-Desert-Supply.cmd` to enter the economy profile directly. You can
+also run `IronDominion.exe` and choose **Match setup → Desert Supply →
+Active economy → Start match**.
 Double-clicking the executable opens the original Logistics Depot.
 The equivalent command from the package directory in PowerShell is below.
 
@@ -54,8 +58,8 @@ combat and formations. Each map and profile has its own save slot.
    and record actual match duration, openings, rejected commands and
    any deadlock. Try 960×540, 1280×720, 1920×1080 and 2560×1440.
 8. Reproduce opposing movement through a narrow passage separately.
-   Record any stall and do not treat open-route truck success as a
-   single-lane pass.
+   Record any stall, direction changes and whether both groups
+   resume after saving and loading.
 
 ## Human evaluation form
 

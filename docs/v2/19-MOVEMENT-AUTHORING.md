@@ -95,3 +95,16 @@ waypoints and combat checkpoint. The game rebuilds the spatial index
 and reservations on load. Format 8 keeps its existing routes and
 begins with empty formation state. Format 7 continues to open in the
 legacy profile. See [ADR-010](../03-ARCHITECTURE.md#adr-010-formation-routing-and-format-9).
+
+
+## Sprint 7.1 narrow routes
+
+Author a straight walkable opening between parallel obstacle faces and
+keep a wider approach at each end. The adapter recognizes face gaps
+from 1.5 through 7 m with at least 2 m of longitudinal overlap.
+Coordination starts when opposite routes cross the opening and the
+gap cannot accommodate two actors of the relevant width. Off-axis
+staging queues require room outside the passage. Ground
+actors retain separation and route clearance; aircraft are unaffected.
+A permanently occupied passage or blocked staging area can still need
+manual traffic management. See [ADR-013](../03-ARCHITECTURE.md#adr-013-directional-passages-and-bounded-route-retries).

@@ -204,7 +204,15 @@ public partial class Battlefield : Node3D
         }
 #if DEBUG
         if (economic && OS.GetCmdlineUserArgs().Contains("--validation-duel"))
+        {
             _testLocalCommander = new EnemyCommander(configuration);
+            var args = OS.GetCmdlineUserArgs();
+            var opening = Array.IndexOf(args, "--g1-opening");
+            var seed = Array.IndexOf(args, "--g1-seed");
+            if (opening >= 0 && opening + 1 < args.Length && seed >= 0 && seed + 1 < args.Length
+                && int.TryParse(args[seed + 1], out var value) && value > 0)
+                _gateProbe = new GateProbe(args[opening + 1], value, configuration.Workshop.Cost);
+        }
 #endif
         var selection = new UnitSelection(LocalPlayer, id => _session!.World.LivingUnitOwner(id));
         if (benchmark is { Ui: true })
@@ -325,7 +333,12 @@ public partial class Battlefield : Node3D
 
 #if DEBUG
         if (_testLocalCommander is not null && EnemyCommander.IsDecisionTick(session.World.Tick))
-            _testLocalCommander.Plan(session.Observe(LocalPlayer), session.Commands.ForPlayer(LocalPlayer));
+        {
+            var local = session.Observe(LocalPlayer);
+            if (!TryGateOpening(session, local))
+                _testLocalCommander.Plan(local, session.Commands.ForPlayer(LocalPlayer));
+        }
+        RunGateProbe(session, events);
         if (_testLocalCommander is not null)
             foreach (var order in events.OfType<CommandProcessed>().Where(order => !order.Result.Accepted))
             {
@@ -370,6 +383,8 @@ public partial class Battlefield : Node3D
                 else if (resolved.Player == LocalPlayer)
                     _feedback?.Reject(resolved.Result.Reason, resolved.Tick);
             }
+            if (gameEvent is FiringPositionUnavailable failed && failed.Player == LocalPlayer)
+                _feedback?.Reject("no_firing_position", failed.Tick);
             if (gameEvent is PowerChanged power && power.Player == LocalPlayer)
                 _feedback?.ShowNotice(power.Power.Deficit ? "Low power · training and research at half speed" : "Power restored", power.Tick);
             if (gameEvent is ResourceTransaction transaction)

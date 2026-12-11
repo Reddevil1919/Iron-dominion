@@ -69,12 +69,16 @@ curl --fail --location --silent --show-error --retry 3 "$dotnet_source/LICENSE.T
 curl --fail --location --silent --show-error --retry 3 "$dotnet_source/THIRD-PARTY-NOTICES.TXT" \
     --output "$package/LICENCES/dotnet-THIRD-PARTY-NOTICES.txt"
 
+printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "" "IronDominion.exe" -- --profile economy\r\n'     > "$package/Play-Desert-Supply.cmd"
+
 cat > "$package/README.txt" <<'INSTRUCTIONS'
 Iron Dominion for Windows x64
 
 Extract the entire archive, then open IronDominion.exe. Keep the PCK and
 data_IronDominion.Game_windows_x86_64 folder together with the executable.
-The archive includes the .NET runtime.
+The archive includes the .NET runtime. To start directly in the G1
+economy profile, open Play-Desert-Supply.cmd. The equivalent in-game
+choice is Match setup → Desert Supply → Active economy.
 
 To preview Forward+ on a Vulkan-capable Windows GPU, run this command
 from the extracted directory:

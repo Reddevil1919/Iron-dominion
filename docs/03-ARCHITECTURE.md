@@ -240,3 +240,56 @@ add state and duplication. Global queue indexes would become invalid
 when a previous order completes. A separate deferred rally queue would
 need ownership, replacement and save/load rules. The first version uses
 the existing bounded formation search and explicit failure feedback.
+
+## ADR-013 Directional passages and bounded route retries
+
+The navigation adapter derives candidate passages from opposing,
+axis-aligned walkable faces. It publishes their overlap and width to
+the simulation, including changes caused by construction. The existing
+adapter still supplies routes and exact traversal checks. At an
+opposing crossing that is too narrow for two actor diameters, the
+movement coordinator reserves a direction, admits up to four actors
+and stages the other actors in lateral queues outside the mouths. A
+batch drains before the other queued direction is admitted. The same
+swept-radius collision tests apply to passage steering as to ordinary
+movement. Actors already inside finish clearing before a stop or a new
+route can take effect there. A destroyed actor is removed immediately.
+The active leases and waiter destinations persist. Authored mouths
+need unobstructed space to form a queue and let traffic clear. The
+policy has no special lane semantics on non-rectangular passages.
+
+Focused attacks in the formation profiles scan a stable angular fan
+on three bands per compatible weapon. The simulation keeps the
+existing domain, min/max range, line-of-sight and visibility tests.
+Each search probes at most five routes per actor per tick under the
+shared formation budget. A saved cursor continues a deferred search.
+The cursor restarts after the visible aim moves at least 1.5 m. A
+search ends when candidates are exhausted or after 80 ticks. Failed
+deferred searches emit an explicit event. An economic commander
+remembers a focus attempt until the target changes or either actor
+moves far enough to justify trying again.
+
+After a successful spawn, a rally that cannot obtain a path enters a
+bounded dispatch queue. Budget exhaustion retries on the next tick.
+A temporarily unavailable route retries at ten-tick intervals. The
+request expires after 100 ticks and tries to clear the exit once using
+the same planner, with up to ten more ticks for budget deferral.
+Expiry reports the missed rally. Hold, replacement orders, explicit
+rally removal and destruction invalidate affected pending requests.
+A moving unit that already received its route keeps that route after
+its producer is lost.
+
+Economic construction also reserves active builder work positions.
+A placement that would cover one is rejected before spending
+credits. If an older layout or congestion blocks an assigned work
+route, the builder tries another interaction face after 60 blocked
+ticks or when a stopped builder cannot route back to its assignment.
+The original site keeps its paid cost and completed work.
+
+Format 12 writes this state for formation and economy matches. It
+uses the existing movement or economy fingerprint as appropriate.
+Formats 8–11 resume with empty passage and route-retry state.
+The legacy profile retains format 7 and its original combat and
+movement rules. Patrol and shift-queued waypoints remain deferred
+because their order and replacement semantics would extend the same
+checkpoint and movement paths under stabilization.

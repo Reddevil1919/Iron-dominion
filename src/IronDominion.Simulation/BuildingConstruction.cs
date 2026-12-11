@@ -54,6 +54,9 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
         if (newExit is { } egress && !layout.Bounds.Contains(egress))
             return new(false, "invalid_building_location");
 
+        if (configuration.Economic is not null && Sites.Any(site => site.WorkPosition is { } work && area.Contains(work, margin)))
+            return new(false, "construction_access_in_use");
+
         bool Blocks(ConstructionBounds occupied) => area.Overlaps(occupied)
             || newExit is { } exit && occupied.Contains(exit);
         if (layout.Obstacles.Any(Blocks)
@@ -160,9 +163,11 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
                 continue;
             if (site.Builder is { } existing)
             {
-                if (site.WorkPosition is { } position && !movement.IsMoving(existing)
-                    && DistanceSquared(movement.Positions[existing], position) > 0.04f)
-                    movement.TryServiceRoute(existing, position);
+                if (site.WorkPosition is not { } position || DistanceSquared(movement.Positions[existing], position) <= 0.04f)
+                    continue;
+                if (movement.IsStalled(existing, 60)
+                    || !movement.IsMoving(existing) && !movement.TryServiceRoute(existing, position))
+                    TryAssign(index, (Unit)world.Find(existing)!, avoid: position);
                 continue;
             }
             var candidates = world.Units.Where(unit => Eligible(site, unit))
@@ -204,7 +209,7 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
         unit.Kind == UnitKind.ConstructionBulldozer && unit.Owner == site.Placement.Owner
         && combat.Health[unit.Id] > 0 && !movement.IsMoving(unit.Id) && !Sites.Any(other => other.Builder == unit.Id);
 
-    private bool TryAssign(int index, Unit builder)
+    private bool TryAssign(int index, Unit builder, SimVector? avoid = null)
     {
         var site = Sites[index];
         var spec = _definitions[site.Placement.Kind].Construction!;
@@ -215,7 +220,7 @@ internal sealed class BuildingConstruction(WorldEntities world, GameConfiguratio
             new(center.X, area.Minimum.Z - margin), new(center.X, area.Maximum.Z + margin)];
         foreach (var point in points.OrderBy(point => DistanceSquared(point, movement.Positions[builder.Id])))
         {
-            if (!movement.TryServiceRoute(builder.Id, point))
+            if (point == avoid || !movement.TryServiceRoute(builder.Id, point))
                 continue;
             Sites = Sites.SetItem(index, site with { Builder = builder.Id, WorkPosition = point });
             return true;

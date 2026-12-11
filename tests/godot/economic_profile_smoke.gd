@@ -28,7 +28,7 @@ func _run() -> void:
 	await _build("SupplyCenter", DEPOT)
 	await _ticks(135)
 	var building_work := _save()
-	assert(building_work.schemaVersion == 11)
+	assert(building_work.schemaVersion == 12)
 	var site: Dictionary = building_work.state.session.simulation.constructionSites[0]
 	assert(int(site.builder) == 2 and site.remainingTicks > 0)
 	_menu("ResumeButton")

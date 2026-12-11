@@ -224,8 +224,17 @@ public sealed partial class EnemyCommander(GameConfiguration configuration)
             var domain = target.Kind == EnemyContactKind.Aircraft ? TargetDomain.Air : TargetDomain.Ground;
             if (!profile.CanTarget(unit.Kind, domain))
                 return;
-            // The simulation chooses a reachable position within the compatible weapon's full range band.
-            _approaches.Remove(unit.Id);
+            // In economy matches an accepted focus order tracks the target itself.
+            if (configuration.Economic is not null)
+            {
+                if (unit.FocusedTarget == target.Id || _approaches.TryGetValue(unit.Id, out var attempt)
+                    && attempt.Target == target.Id && DistanceSquared(attempt.Position, target.Position) < 4
+                    && DistanceSquared(attempt.Destination, unit.Position) < 16)
+                    return;
+                _approaches[unit.Id] = new(target.Id, target.Position, unit.Position);
+            }
+            else
+                _approaches.Remove(unit.Id);
             commands.Attack(unit.Id, target.Id);
             return;
         }

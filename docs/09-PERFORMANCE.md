@@ -595,3 +595,81 @@ are excluded from this table. The corrected workload kept a valid site
 active for the entire measurement window and reports the count so a
 missing site can be detected. There are no native Windows timings or
 rendered FPS measurements from this run.
+
+## Sprint 7.1 physical GPU benchmark procedure on Windows
+
+Use the unpacked x64 Release playtest package on a native Windows
+machine, with the display set to 1920×1080. Record the CPU, GPU, driver,
+Windows build, renderer, resolution and source commit from `BUILD.txt`.
+Keep the window in the foreground and close unrelated intensive tasks.
+The comparison uses 600 measured ticks for 200 actors and 80 ticks
+for 400. Run each size three times. A 30-second measured 400-actor
+workload can also be collected separately to check sustained load.
+
+```powershell
+foreach ($repeat in 1..3) {
+    foreach ($count in 200, 400) {
+        $seconds = if ($count -eq 400) { '4' } else { '30' }
+        Start-Process -FilePath .\IronDominion.exe -Wait -ArgumentList @(
+            '--resolution', '1920x1080', '--disable-vsync', '--',
+            '--benchmark', "$count", $seconds,
+            "windows-1080p-$count-$repeat.json", '--v2-baseline'
+        )
+    }
+}
+```
+
+The JSON records rendered FPS, frame p95/p99, simulation p50/p95/p99,
+and memory. Use the graphical Compatibility path above for a direct
+comparison. Record Forward+ as a separate workload if it is tested.
+The Linux headless results provide simulation and HUD CPU timing only.
+
+## Sprint 7.1 measured stabilization workloads
+
+Three runs per profile used the Sprint 7 scenario, workload and
+measurement window. The Godot 4.6.3 .NET Debug runs used headless
+Compatibility on Debian 13 x64. The shared Intel Xeon Platinum 8573C
+host provided a two-CPU quota. The logistics fixture used the .NET
+10.0.404 SDK and Release assemblies. No heavy validation ran alongside
+these measurements. The results describe this shared host only.
+
+| Workload | Measured ticks | Sprint 7 median p95 (ms) | Sprint 7.1 median p50 / p95 / p99 (ms) | Sprint 7.1 p95 samples (ms) | Peak working set median (MiB) | Paths / shots / damage / spatial candidates |
+| --- | ---: | ---: | --- | --- | ---: | --- |
+| Legacy 50 | 600 | 0.579 | 0.200 / 0.741 / 1.606 | 0.741, 0.707, 0.747 | 485.2 | 350 / 200 / 200 / 107142 |
+| Legacy 100 | 600 | 0.809 | 0.474 / 0.997 / 1.886 | 0.997, 1.103, 0.922 | 501.1 | 700 / 472 / 472 / 570367 |
+| Legacy 200 | 600 | 1.839 | 1.408 / 2.624 / 4.436 | 2.398, 2.624, 3.206 | 515.5 | 1616 / 840 / 838 / 2262442 |
+| Legacy 400 | 80 | 7.308 | 4.748 / 7.987 / 14.353 | 7.097, 7.987, 8.106 | 539.9 | 1138 / 368 / 366 / 1140538 |
+| Advanced combat 100 | 600 | 0.963 | 0.620 / 1.232 / 2.326 | 1.232, 1.128, 1.621 | 503.3 | 645 / 562 / 690 / 501094 |
+
+The 400-actor p99 samples were 14.353, 14.245, 15.461 ms.
+The 400-actor comparison uses the same 80-tick window as Sprint 7.
+The path and combat counters matched Sprint 7. Median p95 was higher
+in every compatibility workload on this host. The 400-actor median
+p99 was 14.353 ms, compared with 15.512 ms in Sprint 7. A controlled
+hardware comparison is pending.
+
+### Logistics
+
+| Trucks | Sprint 7 median p95 (ms) | Sprint 7.1 median p50 / p95 / p99 (ms) | Sprint 7.1 p95 samples (ms) | Transactions / deliveries | Cycle (s) | Idle truck ticks / failures | Paths / replans / congestion | Credits | Peak working set median (MiB) |
+| ---: | ---: | --- | --- | --- | ---: | --- | --- | ---: | ---: |
+| 10 | 0.078 | 0.055 / 0.168 / 0.715 | 0.137, 0.168, 1.249 | 51 / 8 | 21.28 | 7251 / 0 | 25 / 0 / 21 | 800 | 118.7 |
+| 20 | 0.173 | 0.064 / 0.319 / 0.651 | 0.177, 0.319, 0.324 | 88 / 15 | 24.54 | 14589 / 0 | 45 / 1 / 91 | 1500 | 111.0 |
+| 50 | 0.392 | 0.261 / 0.495 / 1.448 | 0.451, 0.495, 2.590 | 148 / 27 | 26.99 | 38286 / 0 | 111 / 22 / 334 | 2700 | 137.7 |
+
+All truck workloads matched Sprint 7 delivery counts and path counts.
+
+### Tactical HUD and navigation diagnostics
+
+| Repeat | Tick p50 / p95 / p99 (ms) | Minimap / info and alerts / selection p95 (ms) | Active actors / construction ticks | HUD samples / alert samples | Peak working set (MiB) |
+| ---: | --- | --- | --- | --- | ---: |
+| 1 | 1.670 / 3.410 / 9.047 | 0.447 / 0.126 / 0.179 | 201 / 120 | 40 / 12 | 520.2 |
+| 2 | 1.545 / 3.478 / 11.206 | 0.707 / 0.240 / 0.298 | 201 / 120 | 40 / 12 | 515.2 |
+| 3 | 1.982 / 4.404 / 12.376 | 1.714 / 0.123 / 0.306 | 201 / 120 | 40 / 12 | 517.0 |
+
+Each HUD run made 587 path requests, with 119 ticks of simultaneous
+production and 120 ticks each of airborne scouting and active repair.
+The HUD figures cover CPU preparation and updates. Native rendered FPS
+and frame latency remain pending. The [stabilization
+report](v2/22-G1-STABILIZATION-REPORT.md) records passage clearance,
+waiting, minimum separation, path counts and combat approach probes
+from real Godot navigation fixtures and matches.

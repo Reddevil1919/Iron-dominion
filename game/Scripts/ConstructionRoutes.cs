@@ -31,6 +31,38 @@ internal sealed class ConstructionRoutes
         }
     }
 
+    internal static IReadOnlyList<PassageGeometry> FindPassages(IReadOnlyList<Rect2> holes)
+    {
+        var passages = new HashSet<PassageGeometry>();
+        for (var i = 0; i < holes.Count; i++)
+        for (var j = i + 1; j < holes.Count; j++)
+        {
+            Add(holes[i], holes[j], alongX: true);
+            Add(holes[i], holes[j], alongX: false);
+        }
+        return passages.OrderBy(passage => passage.Bounds.Minimum.X).ThenBy(passage => passage.Bounds.Minimum.Z)
+            .ThenBy(passage => passage.Bounds.Maximum.X).ThenBy(passage => passage.Bounds.Maximum.Z)
+            .ThenBy(passage => passage.AlongX).ToArray();
+
+        void Add(Rect2 first, Rect2 second, bool alongX)
+        {
+            var a = alongX ? first : Transpose(first);
+            var b = alongX ? second : Transpose(second);
+            var start = MathF.Max(a.Position.X, b.Position.X);
+            var end = MathF.Min(a.End.X, b.End.X);
+            var low = MathF.Min(a.End.Y, b.End.Y);
+            var high = MathF.Max(a.Position.Y, b.Position.Y);
+            if (end - start < 2 || high - low is < 1.5f or > 7f)
+                return;
+            var bounds = alongX
+                ? new ConstructionBounds(new(start, low), new(end, high))
+                : new ConstructionBounds(new(low, start), new(high, end));
+            passages.Add(new(bounds, alongX));
+        }
+
+        static Rect2 Transpose(Rect2 box) => new(box.Position.Y, box.Position.X, box.Size.Y, box.Size.X);
+    }
+
     public bool CanTraverse(SimVector from, SimVector to)
     {
         var start = new Vector2(from.X, from.Z);

@@ -236,6 +236,7 @@ internal partial class ConstructionMenu : Node
         "outside_construction_zone" => "Outside your construction zone",
         "invalid_building_location" => "Footprint or exit outside the map",
         "production_exit_unreachable" => "No walkable production exit",
+        "construction_access_in_use" => "A builder needs this space to reach its site",
         "building_location_occupied" => "Space or access is occupied",
         "reserve_headquarters_limit" => "Reserve HQ already built or planned",
         "invalid_actor" or "actor_destroyed" => "Requires an operational HQ",

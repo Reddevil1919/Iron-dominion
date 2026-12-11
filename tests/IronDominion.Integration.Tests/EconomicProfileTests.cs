@@ -88,7 +88,7 @@ public sealed class EconomicProfileTests(ITestOutputHelper output)
             var slot = new MatchSaveFile(path, "economy", Config);
             slot.Write(sim.Capture());
             using var document = JsonDocument.Parse(File.ReadAllText(path));
-            Assert.Equal(11, document.RootElement.GetProperty("schemaVersion").GetInt32());
+            Assert.Equal(12, document.RootElement.GetProperty("schemaVersion").GetInt32());
             var resumed = GameSimulation.Restore(world, Config, new Navigation(), Visibility, slot.Read<SimulationCheckpoint>());
             for (var t = 0; t < 220; t++)
                 Assert.Equal(sim.Tick().ToArray(), resumed.Tick().ToArray());
@@ -371,7 +371,152 @@ public sealed class EconomicProfileTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void FormatTenQueuesMigrateWithStableNoncollidingIds()
+    public void NewConstructionKeepsAssignedBuilderAccessClear()
+    {
+        var scenario = ScenarioLoader.LoadBuiltIn(Content).Get(ScenarioLoader.EconomicId);
+        var world = WorldFactory.Create(scenario, Content);
+        var match = Make(world);
+        var hq = new EntityId(7);
+        match.Schedule(new BuildCommand(Blue, 1, 1, hq, BuildingKind.TankFactory, new(-99, 37), 2));
+        Assert.True(Assert.Single(match.Tick().OfType<CommandProcessed>()).Result.Accepted);
+        Advance(match, 9);
+        Assert.Equal(new SimVector(-85, 37), Assert.Single(match.World.ConstructionSites).WorkPosition);
+
+        var credits = match.World.Credits(Blue);
+        match.Schedule(new BuildCommand(Blue, 11, 2, hq, BuildingKind.SupplyCenter, new(-87, 37), 1));
+        Assert.Equal("construction_access_in_use", Assert.Single(match.Tick().OfType<CommandProcessed>()).Result.RejectionCode);
+        Assert.Equal(credits, match.World.Credits(Blue));
+        Assert.Single(match.World.ConstructionSites);
+    }
+
+    [Fact]
+    public void RestoredBuilderFindsAnotherWorkPositionWhenPriorAccessIsBlocked()
+    {
+        var scenario = ScenarioLoader.LoadBuiltIn(Content).Get(ScenarioLoader.EconomicId);
+        var world = WorldFactory.Create(scenario, Content);
+        var original = Make(world);
+        original.Schedule(new BuildCommand(Blue, 1, 1, new(7), BuildingKind.TankFactory, new(-99, 37), 2));
+        Advance(original, 10);
+        var captured = original.Capture();
+        var site = Assert.Single(captured.ConstructionSites!.Value);
+        var builder = site.Builder!.Value;
+        var stuck = captured with
+        {
+            Tick = 90,
+            Units = captured.Units.Select(unit => unit.Id == builder ? unit with
+            {
+                Position = new SimVector(site.WorkPosition!.Value.X + 1, site.WorkPosition.Value.Z)
+            } : unit).ToImmutableArray(),
+            Movement = captured.Movement! with { Traveling = captured.Movement.Traveling
+                .Select(route => route.Actor == builder ? route with { BlockedTicks = 60 } : route).ToImmutableArray() }
+        };
+        var resumed = GameSimulation.Restore(world, Config, new BlockBuilderSite(site.WorkPosition!.Value), Visibility, stuck);
+        Advance(resumed, 10);
+        Assert.NotEqual(site.WorkPosition, Assert.Single(resumed.World.ConstructionSites).WorkPosition);
+        for (var i = 0; i < 700 && !resumed.World.ConstructionSites.IsEmpty; i++)
+            resumed.Tick();
+        Assert.Empty(resumed.World.ConstructionSites);
+        Assert.Contains(resumed.Observe(Blue).Buildings, building => building.Kind == BuildingKind.TankFactory);
+    }
+
+    private sealed class BlockBuilderSite(SimVector blocked) : ILocalMovementNavigation
+    {
+        public bool CanTraverse(SimVector start, SimVector end) =>
+            !(start.Z == blocked.Z && end.Z == blocked.Z && end.X < start.X);
+        public IReadOnlyList<SimVector> FindPath(SimVector start, SimVector destination, int movementMask) =>
+            destination == blocked ? [] : [destination];
+    }
+
+    [Fact]
+    public void FailedBudgetedFiringSearchResumesAndReportsOnce()
+    {
+        var world = World([
+            Actor(1, Blue, UnitKind.Tank, -30, 0), Actor(2, Blue, UnitKind.ReconHelicopter, 0, 7),
+            new Building(new(3), Orange, new(0, 0), BuildingKind.Headquarters, 1500)
+        ], []);
+        var match = new GameSimulation(world, Config, new RallyNavigation(false), Visibility);
+        match.Schedule(new AttackCommand(Blue, 1, 1, [new EntityId(1)], new EntityId(3)));
+        Assert.True(Assert.Single(match.Tick().OfType<CommandProcessed>()).Result.Accepted);
+        Assert.Single(match.Capture().AttackRecovery!.Value);
+        Assert.True(match.AttackApproachMetrics.Deferred > 0);
+        var resumed = GameSimulation.Restore(world, Config, new RallyNavigation(false), Visibility, match.Capture());
+        var failures = 0;
+        for (var tick = 0; tick < 100; tick++)
+        {
+            var lhs = match.Tick().OfType<FiringPositionUnavailable>().ToArray();
+            var rhs = resumed.Tick().OfType<FiringPositionUnavailable>().ToArray();
+            Assert.Equal(lhs, rhs);
+            failures += rhs.Length;
+        }
+        Assert.Equal(1, failures);
+        Assert.Null(resumed.World.FocusedTarget(new(1)));
+        Assert.Null(resumed.Capture().AttackRecovery);
+    }
+
+    [Theory]
+    [InlineData("resume")]
+    [InlineData("hold")]
+    [InlineData("clear")]
+    [InlineData("destroy")]
+    public void PendingRallySurvivesRestoreOrYieldsToNewerOrders(string action)
+    {
+        var world = BaseWorld(threat: true);
+        var original = Make(world).Capture();
+        var producer = new EntityId(4);
+        var rally = new SimVector(-91, 46);
+        var saved = original with
+        {
+            Buildings = original.Buildings.Select(building => building.Id == producer
+                ? building with { Rally = rally, Queue = [new(UnitKind.ConstructionBulldozer, 1)] }
+                : building).ToImmutableArray()
+        };
+        var match = GameSimulation.Restore(world, Config, new RallyNavigation(false), Visibility, saved);
+        var spawned = Assert.Single(match.Tick().OfType<UnitSpawned>()).Unit;
+        var queued = match.Capture();
+        Assert.Equal(spawned.Id, Assert.Single(queued.PendingRallies!.Value).Unit);
+        var adapter = new RallyNavigation(true);
+        if (action == "destroy")
+            queued = queued with
+            {
+                Buildings = queued.Buildings.Select(building => building.Id == producer
+                    ? building with { HitPoints = 1 } : building).ToImmutableArray(),
+                Units = queued.Units.Select(unit => unit.Owner == Orange
+                    ? unit with { Position = new SimVector(-60, 16) } : unit).ToImmutableArray()
+            };
+        var resumed = GameSimulation.Restore(world, Config, adapter, Visibility, queued);
+        switch (action)
+        {
+            case "hold":
+                resumed.Schedule(new HoldPositionCommand(Blue, 2, 1, [spawned.Id]));
+                break;
+            case "clear":
+                resumed.Schedule(new SetRallyPointCommand(Blue, 2, 1, producer, default, Clear: true));
+                break;
+        }
+        var events = resumed.Tick();
+        if (action == "destroy")
+        {
+            Assert.Contains(events.OfType<EntityDestroyed>(), item => item.Entity == producer);
+            Assert.Null(resumed.Capture().PendingRallies);
+            return;
+        }
+        for (var i = 0; i < 330; i++)
+            resumed.Tick();
+        Assert.Null(resumed.Capture().PendingRallies);
+        Assert.True(resumed.World.TryGetUnitPosition(spawned.Id, out var actual));
+        Assert.Equal(action == "resume" ? rally : spawned.Position, actual);
+    }
+
+    private sealed class RallyNavigation(bool open) : INavigationService
+    {
+        public IReadOnlyList<SimVector> FindPath(SimVector from, SimVector to, int movementMask) =>
+            open || from == to ? [to] : [];
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(11)]
+    public void PriorEconomyQueuesMigrateWithStableNoncollidingIds(int format)
     {
         var world = BaseWorld();
         var setup = Make(world);
@@ -387,7 +532,7 @@ public sealed class EconomicProfileTests(ITestOutputHelper output)
             var slot = new MatchSaveFile(path, "economy", Config);
             slot.Write(old);
             var saved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
-            saved["schemaVersion"] = 10;
+            saved["schemaVersion"] = format;
             File.WriteAllText(path, saved.ToJsonString());
             var restored = GameSimulation.Restore(world, Config, new Navigation(), Visibility, slot.Read<SimulationCheckpoint>());
             Assert.Equal(new long[] { -1, -2 }, restored.World.TrainingQueue(headquarters.Id).Select(order => order.Id));

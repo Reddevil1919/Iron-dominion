@@ -46,3 +46,14 @@ Volume, UI scale and the Hold shortcut persist in a separate user
 configuration file. Camera, build and Attack Move bindings remain fixed.
 UI scaling is capped when the window is small. Patrol, shift-queued
 waypoints and rebinding every command are deferred.
+
+
+## Sprint 7.1 feedback
+
+A focused attack can wait briefly for the shared path budget. If the
+simulation cannot find a valid firing position, it reports the
+failure. A newly trained unit can wait briefly at the production exit
+for a rally route. The HUD reports expiry if the rally cannot be
+reached. Stop and manual replacement orders cancel an outstanding
+rally. An actor stopped inside a reserved passage first clears its
+mouth so that opposing traffic can proceed.

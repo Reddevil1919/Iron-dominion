@@ -81,6 +81,9 @@ public sealed partial class GameSimulation : IGameSimulation
         World = Snapshot(0);
     }
 
+    public AttackApproachMetrics AttackApproachMetrics => _combat?.ApproachMetrics ?? default;
+    public PassageMetrics PassageMetrics => _movement?.PassageMetrics ?? default;
+
     public IReadOnlyWorld World { get; private set; }
 
     public Building? LivingFriendlyBuilding(PlayerId player, EntityId id) =>
@@ -119,7 +122,7 @@ public sealed partial class GameSimulation : IGameSimulation
                 World.TryGetUnitPosition(unit.Id, out var position);
                 return new FriendlyUnit(unit.Id, unit.Kind, position, _movement?.IsMoving(unit.Id) == true,
                     unit.AltitudeAt(World.Tick), _unitDefinitions.GetValueOrDefault(unit.Kind)?.VisionRangeMeters,
-                    _movement?.RouteDestination(unit.Id));
+                    _movement?.RouteDestination(unit.Id), _logistics is null ? null : World.FocusedTarget(unit.Id));
             }).ToImmutableArray();
         var buildings = _entities.Buildings.Where(building => building.Owner == player
                 && World.TryGetHitPoints(building.Id, out var hp) && hp > 0)
@@ -185,6 +188,8 @@ public sealed partial class GameSimulation : IGameSimulation
             };
             if (result.Accepted && _movement is not null)
             {
+                if (command is LogisticsOrder logistics)
+                    _movement.CancelRally(logistics.Truck);
                 if (command is BuildCommand or SiteOrder)
                     SyncConstructionNavigation();
                 else if (command is MoveCommand move)
@@ -252,7 +257,7 @@ public sealed partial class GameSimulation : IGameSimulation
             });
         }
         if (_combat is not null && _movement is not null)
-            _combat.UpdateApproaches(_movement, tick);
+            _combat.UpdateApproaches(_movement, tick, events ??= []);
         _repairs?.UpdateApproaches(tick);
         _movement?.Advance(_combat, tick);
         if (_combat is not null && _movement is not null)

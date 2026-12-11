@@ -4,6 +4,7 @@ namespace IronDominion.Domain;
 
 public readonly record struct ConstructionBounds
 {
+    [System.Text.Json.Serialization.JsonConstructor]
     public ConstructionBounds(SimVector minimum, SimVector maximum)
     {
         if (!float.IsFinite(minimum.X) || !float.IsFinite(minimum.Z) || !float.IsFinite(maximum.X)

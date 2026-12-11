@@ -202,7 +202,7 @@ public sealed class FormationMovementTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void FormatsSevenAndEightLoadAndNewAdvancedSavesWriteNine()
+    public void FormatsSevenThroughNineLoadAndNewAdvancedSavesWriteTwelve()
     {
         var map = World([Actor(1, -20, 0)]);
         var oldConfig = LegacyContentAdapter.ToGameConfiguration(Catalog);
@@ -220,8 +220,13 @@ public sealed class FormationMovementTests(ITestOutputHelper output)
             Assert.Equal(Route(old, 1).ToArray(), Route(migrated, 1).ToArray());
             newFile.Write(migrated.Capture());
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
-            Assert.Equal(9, doc.RootElement.GetProperty("schemaVersion").GetInt32());
+            Assert.Equal(12, doc.RootElement.GetProperty("schemaVersion").GetInt32());
             Assert.NotNull(newFile.Read<SimulationCheckpoint>().Movement);
+            var v9 = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+            v9["schemaVersion"] = 9;
+            File.WriteAllText(path, v9.ToJsonString());
+            var priorFormation = GameSimulation.Restore(map, Config, new Navigation(), new Sight(), newFile.Read<SimulationCheckpoint>());
+            Assert.Equal(Route(migrated, 1).ToArray(), Route(priorFormation, 1).ToArray());
             var legacyFile = new MatchSaveFile(path, "arena", legacy);
             legacyFile.Write(new GameSimulation(map, legacy, new Navigation(), new Sight()).Capture());
             Assert.Null(legacyFile.Read<SimulationCheckpoint>().Movement);

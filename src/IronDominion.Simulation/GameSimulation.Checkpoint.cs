@@ -25,7 +25,7 @@ public sealed partial class GameSimulation
         var used = _scheduledSequences.OrderBy(item => item.Player.Value).ThenBy(item => item.Sequence)
             .Select(item => new CommandSequence(item.Player, item.Sequence)).ToImmutableArray();
         return new SimulationCheckpoint(World.Tick, World.Result, units, buildings, World.Sectors.ToImmutableArray(),
-            economy.Capture(), pending, used, World.ConstructionSites, _research!.Capture(), combat.CaptureWeapons(), movement.CaptureFormation(), _logistics?.Capture());
+            economy.Capture(), pending, used, World.ConstructionSites, _research!.Capture(), combat.CaptureWeapons(), movement.CaptureFormation(), _logistics?.Capture(), combat.CaptureAttackRecovery(), movement.CaptureRallies());
     }
 
     public static GameSimulation Restore(WorldEntities map, GameConfiguration configuration,
@@ -47,6 +47,8 @@ public sealed partial class GameSimulation
         simulation._movement!.Restore(saved.Units);
         simulation._movement.RestoreFormation(saved.Movement, saved.Tick);
         simulation._combat!.Restore(saved.Units, saved.Buildings, saved.Combat, saved.Tick);
+        simulation._combat.RestoreAttackRecovery(saved.AttackRecovery, saved.Tick);
+        simulation._movement.RestoreRallies(saved.PendingRallies, simulation._combat.Health, saved.Tick);
         simulation._construction!.Restore(saved.ConstructionSites ?? []);
         simulation._repairs!.Restore(saved.Units);
         var sectors = saved.Sectors.OrderBy(sector => sector.Id.Value).ToImmutableArray();
