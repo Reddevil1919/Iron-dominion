@@ -10,7 +10,7 @@ internal sealed class FormationFeedback
     public OptionButton Selector { get; } = new() { Name = "FormationChoice", FocusMode = Control.FocusModeEnum.None };
     public FormationKind Choice => (FormationKind)Selector.GetSelectedId();
 
-    public FormationFeedback(Node3D battlefield, Node canvas)
+    public FormationFeedback(Node3D battlefield, Node canvas, bool commandDock = false)
     {
         foreach (var kind in Enum.GetValues<FormationKind>())
             Selector.AddItem(kind.ToString(), (int)kind);
@@ -18,6 +18,15 @@ internal sealed class FormationFeedback
         Selector.TooltipText = "Formation applied to your next move or attack-move";
         Selector.Position = new Vector2(24, 42);
         canvas.AddChild(Selector);
+        if (commandDock)
+        {
+            HudStyle.StyleButton(Selector);
+            Selector.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
+            Selector.OffsetLeft = -331;
+            Selector.OffsetRight = -209;
+            Selector.OffsetTop = -46;
+            Selector.OffsetBottom = -12;
+        }
         battlefield.AddChild(new MeshInstance3D
         {
             Name = "FormationPreview",

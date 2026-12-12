@@ -23,6 +23,8 @@ internal sealed class DesertPresentation
 
         var decorations = new Node3D { Name = "DesertDressing" };
         battlefield.AddChild(decorations);
+        DesertBackdrop.Add(decorations, scenario.Bounds, terrain.Mesh.SurfaceGetMaterial(0));
+        terrain.Hide();
         var random = new Random(72104);
         var stone = new ArtMesh();
         stone.FacetedRock(new(0, 0.16f, 0), new(0.72f, 0.35f, 0.55f),
@@ -37,6 +39,8 @@ internal sealed class DesertPresentation
         }
         var stoneMesh = stone.Build();
         var shrubMesh = shrub.Build();
+        var scan = DesertKit.Load("namaqualand_rock");
+        var scanFinish = new StandardMaterial3D { AlbedoColor = new Color("786649"), Roughness = 0.91f };
         var bounds = scenario.Bounds;
         var cellX = (bounds.MaxX - bounds.MinX) / 4f;
         var cellZ = (bounds.MaxZ - bounds.MinZ) / 4f;
@@ -54,10 +58,16 @@ internal sealed class DesertPresentation
                 if (edge > 27 && !scenario.Obstacles.Any(o => px > o.Bounds.MinX - 3 && px < o.Bounds.MaxX + 3
                     && pz > o.Bounds.MinZ - 3 && pz < o.Bounds.MaxZ + 3))
                     continue;
-                var size = 0.33f + random.NextSingle() * 0.91f;
+                var size = 0.66f + random.NextSingle() * (edge < 3 ? 1.70f : 0.62f);
                 var pose = new Transform3D(new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau)
                     .ScaledLocal(Vector3.One * size), new Vector3(px, 0, pz));
                 (index % 3 == 0 ? bushes : rocks).Add(pose);
+            }
+            if (scan is not null && rocks.Count >= 4)
+            {
+                var accents = rocks.Where((_, index) => index % 7 == 0).ToList();
+                rocks.RemoveAll(accents.Contains);
+                art.AddBatch(decorations, scan, accents, extended: false, finish: scanFinish);
             }
             art.AddBatch(decorations, stoneMesh, rocks, extended: false);
             art.AddBatch(decorations, shrubMesh, bushes, extended: true);
@@ -74,7 +84,31 @@ internal sealed class DesertPresentation
         }
         decorations.AddChild(new MeshInstance3D { Name = "RoadStakes", Mesh = stakes.Build(),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        AddRoadFurniture(decorations, scenario.Id == ScenarioLoader.EconomicId);
         return art;
+    }
+
+    private static void AddRoadFurniture(Node3D root, bool supply)
+    {
+        if (!supply)
+            return;
+        var mesh = new ArtMesh();
+        foreach (var side in new[] { -1f, 1f })
+        foreach (var location in new[] { new Vector2(101, -37), new Vector2(63, -34), new Vector2(31, -20) })
+        {
+            var x = side * location.X;
+            var z = side * location.Y;
+            for (var post = 0; post < 3; post++)
+            {
+                mesh.Box(new Vector3(x + post * 0.48f, 0.23f, z), new Vector3(0.08f, 0.46f, 0.10f), "52554b");
+                mesh.Box(new Vector3(x + post * 0.48f, 0.42f, z), new Vector3(0.089f, 0.08f, 0.11f), "a58050");
+            }
+            mesh.Box(new Vector3(x + 0.48f, 0.31f, z), new Vector3(1.19f, 0.09f, 0.06f), "85776a");
+            for (var item = 0; item < 3; item++)
+                mesh.FacetedRock(new(x + item * 0.49f, 0.05f, z - 0.4f + item * 0.11f),
+                    new(0.52f, 0.14f, 0.36f), new Color("6e5e49"), item * 0.69f);
+        }
+        root.AddChild(new MeshInstance3D { Name = "RoadsideDebris", Mesh = mesh.Build() });
     }
 
     public void SetDetail(int detail)
@@ -85,7 +119,7 @@ internal sealed class DesertPresentation
                 : detail switch { 2 => count, 1 => Math.Max(1, count * 2 / 3), _ => count / 4 };
     }
 
-    private void AddBatch(Node3D root, Mesh mesh, List<Transform3D> transforms, bool extended)
+    private void AddBatch(Node3D root, Mesh mesh, List<Transform3D> transforms, bool extended, Material? finish = null)
     {
         if (transforms.Count == 0)
             return;
@@ -95,7 +129,7 @@ internal sealed class DesertPresentation
         };
         for (var i = 0; i < transforms.Count; i++)
             instances.SetInstanceTransform(i, transforms[i]);
-        root.AddChild(new MultiMeshInstance3D { Multimesh = instances,
+        root.AddChild(new MultiMeshInstance3D { Multimesh = instances, MaterialOverride = finish,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         _batches.Add((instances, transforms.Count, extended));
     }

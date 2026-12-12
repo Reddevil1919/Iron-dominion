@@ -14,6 +14,7 @@ internal sealed class ProductionPanel
     private readonly Label _income = HudStyle.Label("Income", 14, HudStyle.Green);
     private readonly PanelContainer _panel = HudStyle.Panel("ProductionPanel", Control.MouseFilterEnum.Stop);
     private readonly Label _title = HudStyle.Label("BuildingTitle", 20, HudStyle.Text);
+    private readonly TextureRect? _thumbnail;
     private readonly Label _health = HudStyle.Label("BuildingHealth", 15, HudStyle.Green);
     private readonly Label _empty = HudStyle.Label("ProductionAvailability", 14, HudStyle.Muted);
     private readonly Label _queue = HudStyle.Label("TrainingQueue", 14, HudStyle.Text);
@@ -77,6 +78,13 @@ internal sealed class ProductionPanel
         var heading = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _health.VerticalAlignment = VerticalAlignment.Center;
+        if (configuration.Economic is not null)
+        {
+            _thumbnail = new TextureRect { Name = "BuildingThumbnail", Texture = CommandHud.Icon("hq"),
+                CustomMinimumSize = new Vector2(39, 36), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore };
+            heading.AddChild(_thumbnail);
+        }
         heading.AddChild(_title);
         heading.AddChild(_health);
         content.AddChild(heading);
@@ -108,6 +116,7 @@ internal sealed class ProductionPanel
                 CustomMinimumSize = new Vector2(0, 32)
             };
             HudStyle.StyleButton(button);
+            CommandHud.Arm(button, CommandHud.Unit(unit.Kind));
             button.AddThemeFontSizeOverride("font_size", 14);
             button.Pressed += () =>
             {
@@ -190,6 +199,7 @@ internal sealed class ProductionPanel
             return;
 
         _title.Text = ConstructionMenu.DisplayName(building.Kind);
+        if (_thumbnail is not null) _thumbnail.Texture = CommandHud.Icon(CommandHud.Building(building.Kind));
         var hasProduction = false;
         foreach (var (unit, button) in _options)
         {
@@ -322,7 +332,7 @@ internal sealed class ProductionPanel
         void Reposition()
         {
             if (panel.IsInsideTree())
-                panel.Position = new Vector2(left, Math.Max(8, panel.GetViewportRect().End.Y - bottom - panel.Size.Y));
+                panel.Position = new Vector2(tacticalLayout ? Math.Max(246, panel.GetViewportRect().End.X * 0.5f - PanelWidth * 0.5f) : left, Math.Max(8, panel.GetViewportRect().End.Y - bottom - panel.Size.Y));
         }
     }
 

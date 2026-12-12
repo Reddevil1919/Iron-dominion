@@ -28,6 +28,12 @@ public partial class RtsCamera : Node3D
         _maxZoomSize = camera.MaximumZoom;
     }
 
+    internal void FrameOpening(IronDominion.Domain.SimVector focus, float metres)
+    {
+        FocusOn(focus);
+        _view.Size = Mathf.Clamp(metres, _minZoomSize, _maxZoomSize);
+    }
+
     public override void _Process(double delta)
     {
         if (RightButtonHeld)

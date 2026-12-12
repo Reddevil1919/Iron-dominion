@@ -108,6 +108,7 @@ public partial class Battlefield : Node3D
     {
         var economic = configuration.Economic is not null;
         var isDepot = scenario.Id == ScenarioLoader.DepotId;
+        _buildingArt.DesertKitEnabled = economic;
         var advanced = configuration.Combat is not null;
         var benchmarkUnits = benchmark is null ? null : BattlefieldBenchmark.CreateRoster(benchmark, LocalPlayer, Opponent, advanced);
         var legacyMap = isDepot ? WorldFactory.Create(scenario, content, legacyDepot: true, benchmarkUnits) : null;
@@ -117,7 +118,7 @@ public partial class Battlefield : Node3D
         _teamMaterials.Add(LocalPlayer, new StandardMaterial3D { AlbedoColor = new Color("3da9fc") });
         _teamMaterials.Add(Opponent, new StandardMaterial3D { AlbedoColor = new Color("f7793c") });
         foreach (var (player, material) in _teamMaterials)
-            _unitArt.Add(player, new UnitArt(material.AlbedoColor, player == LocalPlayer));
+            _unitArt.Add(player, new UnitArt(material.AlbedoColor, player == LocalPlayer, economic));
         foreach (var unit in world.Units)
             AddUnitView(unit);
 
@@ -135,6 +136,8 @@ public partial class Battlefield : Node3D
         }
 
         var canvas = GetNode("SelectionLayer");
+        if (economic)
+            canvas.AddChild(new CommandHud { Name = "CommandChrome" });
         var sectorBoard = new SectorBoard(GetNode<Node3D>("Sectors"), scenario.Sectors, canvas, configuration, _teamMaterials);
         _sectorBoard = sectorBoard;
         var parcels = GetNode<Node3D>("CoverZones").GetChildren().OfType<MeshInstance3D>().ToArray();
@@ -152,7 +155,7 @@ public partial class Battlefield : Node3D
         foreach (var building in completed)
             AddConstructedBuilding(building.Id, building.Placement!, building.HitPoints);
         var sight = new BattlefieldSight(GetWorld3D(), _buildings);
-        var fog = new BattlefieldFog(this, BattlefieldNavigation.BoxBounds(groundCollision), sight);
+        var fog = new BattlefieldFog(this, BattlefieldNavigation.BoxBounds(groundCollision), sight, feather: !isDepot);
         _fog = fog;
         if (isDepot)
             BattlefieldArt.Decorate(this, fog.SceneryMaterial);
@@ -233,7 +236,7 @@ public partial class Battlefield : Node3D
         var feedback = new BattlefieldFeedback(this, canvas, surfaces, _audio, () => _graphics.Quality.Effects);
         _feedback = feedback;
         if (configuration.Formations is not null)
-            _formationFeedback = new FormationFeedback(this, canvas);
+            _formationFeedback = new FormationFeedback(this, canvas, economic);
         _selectionPanel = new SelectionPanel(canvas, selection, configuration, _unitSelection);
         _unitSelection.Initialize(selection, _views, ground, GetNode<RtsCamera>("CameraRig"),
             (selected, destination, attackMove) =>
@@ -267,7 +270,7 @@ public partial class Battlefield : Node3D
                 _productionPanel?.Select(building, _session!.World);
                 return building is not null;
             }, configuration.Combat, configuration.Formations is not null, economic ? OrderEconomicTarget : null);
-        if (advanced)
+        if (advanced && !economic)
         {
             var modeLabel = HudStyle.Label("CombatProfile", 12, HudStyle.Amber);
             modeLabel.Text = economic ? "DESERT SUPPLY" : "ADVANCED COMBAT";

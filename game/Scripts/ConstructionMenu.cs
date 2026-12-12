@@ -33,11 +33,20 @@ internal partial class ConstructionMenu : Node
 
         _toggle = new Button { Name = "ConstructionButton", Text = "Construction  [B]" };
         HudStyle.StyleButton(_toggle);
+        CommandHud.Arm(_toggle, "build");
         _toggle.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
         _toggle.OffsetLeft = -280;
         _toggle.OffsetRight = -132;
         _toggle.OffsetTop = 24;
         _toggle.OffsetBottom = 58;
+        if (configuration.Economic is not null)
+        {
+            _toggle.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
+            _toggle.OffsetLeft = -196;
+            _toggle.OffsetRight = -12;
+            _toggle.OffsetTop = -46;
+            _toggle.OffsetBottom = -12;
+        }
         _toggle.Pressed += Toggle;
         canvas.AddChild(_toggle);
 
@@ -45,6 +54,14 @@ internal partial class ConstructionMenu : Node
         _panel.OffsetLeft = -307;
         _panel.OffsetRight = -24;
         _panel.OffsetTop = 70;
+        if (configuration.Economic is not null)
+        {
+            _panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
+            _panel.OffsetLeft = -416;
+            _panel.OffsetRight = -12;
+            _panel.OffsetTop = -397;
+            _panel.OffsetBottom = -59;
+        }
         canvas.AddChild(_panel);
         var rows = new VBoxContainer();
         rows.AddThemeConstantOverride("separation", 7);
@@ -52,6 +69,10 @@ internal partial class ConstructionMenu : Node
         var title = HudStyle.Label("ConstructionTitle", 20, HudStyle.Text);
         title.Text = "Construction";
         rows.AddChild(title);
+        var grid = new GridContainer { Columns = 2 };
+        grid.AddThemeConstantOverride("h_separation", 6);
+        grid.AddThemeConstantOverride("v_separation", 5);
+        if (configuration.Economic is not null) rows.AddChild(grid);
         foreach (var definition in configuration.Buildings)
         {
             if (definition.Construction is not { } construction)
@@ -65,12 +86,22 @@ internal partial class ConstructionMenu : Node
                 CustomMinimumSize = new Vector2(252, 30)
             };
             HudStyle.StyleButton(button);
+            CommandHud.Arm(button, CommandHud.Building(definition.Kind), 19);
+            if (configuration.Economic is not null)
+            {
+                button.Text = $"{name}\n{construction.Cost} cr · {(double)construction.BuildTicks / configuration.TickRate:0.#} s";
+                button.CustomMinimumSize = new Vector2(183, 41);
+                button.AddThemeFontSizeOverride("font_size", 12);
+            }
             button.Pressed += () => Select(definition);
-            rows.AddChild(button);
+            var cell = configuration.Economic is null ? rows : new VBoxContainer();
+            if (cell != rows) grid.AddChild(cell);
+            cell.AddChild(button);
             var reason = HudStyle.Label($"Availability{definition.Kind}", 12, HudStyle.Muted);
-            rows.AddChild(reason);
+            cell.AddChild(reason);
             _entries.Add(new Entry(definition, button, reason));
         }
+        if (configuration.Economic is null) grid.Free();
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         rows.AddChild(_status);
         _panel.Hide();

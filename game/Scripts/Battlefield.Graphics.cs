@@ -30,9 +30,9 @@ public partial class Battlefield
             environment.FogDensity = profile.FogDensity;
             environment.FogSkyAffect = profile.FogSkyAffect;
             var sun = GetNode<DirectionalLight3D>("Sun");
-            sun.Rotation = new Vector3(-0.77f, -0.98f, 0);
-            sun.LightColor = new Color("ffecd6");
-            sun.LightEnergy = 0.94f;
+            sun.Rotation = new Vector3(-0.61f, -1.14f, 0);
+            sun.LightColor = new Color("ffdfb9");
+            sun.LightEnergy = 1.06f;
             _desertArt = DesertPresentation.Create(this, scenario);
         }
         else if (_graphics.Preset == GraphicsPreset.High)
@@ -118,6 +118,30 @@ public partial class Battlefield
 
 #if DEBUG
     public void RefreshGraphicsFixture() => RefreshGraphics(0, force: true);
+
+    public bool ValidateDesertKit()
+    {
+        if (!_buildingArt.DesertKitEnabled)
+            return false;
+        foreach (var (kind, definition) in _buildingDefinitions)
+        {
+            if (definition.Construction is not { } plan
+                || DesertKit.Building(kind, plan, _teamMaterials[LocalPlayer].AlbedoColor, reduced: false) is not { } mesh)
+                return false;
+            using (mesh)
+            {
+                var bounds = mesh.GetAabb();
+                if (bounds.Position.X < -plan.Width * 0.5f || bounds.End.X > plan.Width * 0.5f
+                    || bounds.Position.Z < -plan.Depth * 0.5f || bounds.End.Z > plan.Depth * 0.5f
+                    || mesh.GetSurfaceCount() != 1)
+                    return false;
+            }
+        }
+        var scenery = GetNode<Node3D>("DesertDressing");
+        return scenery.GetChildCount() > 80 && scenery.GetChildren().All(child => child is not CollisionObject3D)
+            && new[] { "support_truck", "support_builder", "support_defense", "support_helicopter", "namaqualand_rock" }
+                .All(key => DesertKit.Load(key) is not null);
+    }
 
     public Godot.Collections.Dictionary ValidateGraphicsAssets()
     {

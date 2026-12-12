@@ -35,9 +35,10 @@ internal sealed class BattlefieldContactShadows
                 continue;
 
             var pose = view.ContactPose;
-            if (view.Kind == UnitKind.Tank)
+            if (!view.Kind.UsesCover())
             {
-                _tracks.Add(Stamp(pose.Basis, pose.Origin with { Y = _height }, 4.03f, 5.15f));
+                var (width, length) = view.Kind == UnitKind.Tank ? (4.10f, 5.28f) : (3.30f, 4.85f);
+                _tracks.Add(Stamp(pose.Basis, pose.Origin with { Y = _height }, width, length));
                 continue;
             }
 

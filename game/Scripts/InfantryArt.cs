@@ -29,8 +29,8 @@ internal sealed class InfantryArt
         _local = local;
         _engineer = engineer;
         _antiTank = antiTank;
-        _fabric = Finish(local ? "748277" : "927659", 0.20f);
-        _gear = Finish(local ? "414b42" : "5a4b39", 0.48f);
+        _fabric = Finish(local ? "5d695a" : "866d51", 0.20f);
+        _gear = Finish(local ? "454f3d" : "56503f", 0.48f);
         _trim = Finish(local ? "353c35" : "504638", 0.48f);
         _boot = Finish(local ? "3c4039" : "554938", 0.48f);
         _binding = Finish(local ? "727660" : "958067", 0.48f);
@@ -59,6 +59,8 @@ internal sealed class InfantryArt
             if (!reduced && !_engineer)
             {
                 mesh.BindTo(Chest);
+                mesh.Box(new Vector3(0.03f, 1.36f, -0.151f), new Vector3(0.11f, 0.15f, 0.053f), _trim);
+                mesh.Box(new Vector3(0.03f, 1.28f, -0.183f), new Vector3(0.106f, 0.046f, 0.027f), _binding);
                 mesh.Box(new Vector3(-0.172f, 1.31f, -0.151f), new Vector3(0.071f, 0.119f, 0.046f), _gear);
                 mesh.Box(new Vector3(-0.172f, 1.41f, -0.154f), new Vector3(0.014f, 0.108f, 0.016f), _trim);
                 mesh.Box(new Vector3(0.116f, 1.366f, -0.185f), new Vector3(0.062f, 0.018f, 0.014f), _binding);

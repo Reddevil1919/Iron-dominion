@@ -108,10 +108,11 @@ public partial class UnitView : StaticBody3D
         {
             Name = "SelectionRing",
             Position = Vector3.Up * 0.12f,
-            Mesh = new TorusMesh { InnerRadius = 4.05f, OuterRadius = 4.3f, Rings = 32, RingSegments = 6 },
+            Mesh = SelectionMarker.Mesh(tank || aircraft ? 3.45f : unit.Kind.UsesCover() ? 3.95f : 2.70f),
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoColor = new Color("dcff67"),
+                AlbedoColor = new Color("b4c4a4"),
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
             },
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -127,16 +128,16 @@ public partial class UnitView : StaticBody3D
             view._tank = new TankMotion(view._model, art.Tank, unit.HitPoints);
         else if (unit.Kind == UnitKind.MobileAirDefense)
         {
-            view._airDefense = new MeshInstance3D { Name = "AirDefenseCarrier", Mesh = art.AirDefense };
+            view._airDefense = new MeshInstance3D { Name = "AirDefenseCarrier", Mesh = art.AirDefense, MaterialOverride = art.SupportFinish };
             view._model.AddChild(view._airDefense);
         }
         else if (unit.Kind is UnitKind.SupplyTruck or UnitKind.ConstructionBulldozer)
         {
-            view._airDefense = new MeshInstance3D { Name = "UtilityVehicle", Mesh = art.UtilityModel(unit.Kind == UnitKind.ConstructionBulldozer) };
+            view._airDefense = new MeshInstance3D { Name = "UtilityVehicle", Mesh = art.UtilityModel(unit.Kind == UnitKind.ConstructionBulldozer), MaterialOverride = art.SupportFinish };
             view._model.AddChild(view._airDefense);
         }
         else if (aircraft)
-            view._helicopter = new HelicopterMotion(view._model, art.Identification);
+            view._helicopter = new HelicopterMotion(view._model, art.Identification, art.Desert);
         else
             view.AddInfantry(art);
 

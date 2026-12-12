@@ -27,7 +27,7 @@ internal sealed class TankArt
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/armor_finish.gdshader") };
         BindAtlas(material);
         material.SetShaderParameter("paint_tint", paint);
-        material.SetShaderParameter("team_tint", team);
+        material.SetShaderParameter("team_tint", team.Lerp(new Color("898a70"), 0.31f));
         material.SetShaderParameter("damage_stage", stage);
         return material;
     }
