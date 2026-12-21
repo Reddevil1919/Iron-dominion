@@ -1,5 +1,16 @@
 # Implementation status
 
+## UE0 — isolated Desert Supply experiment, HOLD
+
+The C# exporter reproduced a 201-frame, 20 Hz allied replay byte for
+byte. All 308 xUnit cases passed twice via portable Roslyn and the
+xUnit executor. Five Python checks, JSON Schema, the standalone C++
+coordinate test and PowerShell syntax passed. The pinned SDK, Godot
+4.6.3 .NET, Unreal and Windows GPU checks remain blocked on this host.
+The UE module, images and performance require local validation.
+[Results](docs/ue0/RESULTS.md) · [Windows](docs/ue0/README.md) ·
+[Decision](docs/ue0/DECISION.md)
+
 ## V2 Sprint 7.3 — visual transformation
 
 Started from merged main at `1ae38af`. Desert Supply has a continuous
