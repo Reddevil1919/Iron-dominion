@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "version",
+    "scenario",
+    "hz",
+    "perspective",
+    "units",
+    "axes",
+    "frames"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "scenario": {
+      "const": "desert_supply"
+    },
+    "hz": {
+      "const": 20
+    },
+    "perspective": {
+      "const": 1
+    },
+    "units": {
+      "const": "m"
+    },
+    "axes": {
+      "const": "x-east,z-south,y-up"
+    },
+    "frames": {
+      "type": "array",
+      "minItems": 201,
+      "maxItems": 201,
+      "items": {
+        "type": "object",
+        "required": [
+          "tick",
+          "actors",
+          "events"
+        ],
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "actors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "team",
+                "visible",
+                "moving",
+                "x",
+                "z",
+                "y",
+                "yaw",
+                "width",
+                "depth"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "kind": {
+                  "enum": [
+                    "Airport",
+                    "Barracks",
+                    "ConstructionBulldozer",
+                    "Headquarters",
+                    "InfantrySquad",
+                    "MobileAirDefense",
+                    "PowerPlant",
+                    "ReconHelicopter",
+                    "ResearchCenter",
+                    "SupplyCenter",
+                    "SupplyTruck",
+                    "Tank",
+                    "TankFactory"
+                  ]
+                },
+                "team": {
+                  "const": 1
+                },
+                "visible": {
+                  "const": true
+                },
+                "moving": {
+                  "type": "boolean"
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": -128,
+                  "maximum": 128
+                },
+                "z": {
+                  "type": "number",
+                  "minimum": -128,
+                  "maximum": 128
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 20
+                },
+                "yaw": {
+                  "type": "number",
+                  "minimum": -360,
+                  "maximum": 360
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 32
+                },
+                "depth": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 32
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "const": "move-accepted"
+            },
+            "maxItems": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,10 @@
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Local/
+/.vs/
+*.sln
+*.uasset
+*.umap
+__pycache__/
