@@ -1,5 +1,24 @@
 # Implementation status
 
+## V2 Sprint 7.4A — vehicle workshop
+
+From main 429d20c. [Reproduction and review](docs/v2/27-VEHICLE-WORKSHOP.md)
+and [eight Abrams candidates](docs/v2/28-ABRAMS-REVIEW.md). Six repository
+skills and a temporary articulated desert GLB extend the original tank pipeline.
+No change to runtime assets, simulation, navigation, saves or scenario data.
+
+Verified Linux Release build (zero warnings/errors), 308 xUnit tests and all
+33 scenarios in scripts/validate-godot.sh. Fresh duel ended in defeat at
+tick 8219. Four ObjectDB exit warnings remain. The review script also passed
+headless pivot, finish and scale checks and rendered three repeatable 1280×720
+views via Mesa llvmpipe. Blender 4.3.2 and Godot 4.6.3 .NET both counted
+20,344 triangles. No hardware GPU or Windows measurements.
+
+Third-party files require authenticated acquisition and provenance review.
+Texture dimensions and in-engine compatibility of the candidates remain
+unverified. The untextured review variant is separate from gameplay.
+Human model selection, visual acceptance and G1 remain open.
+
 ## V2 Sprint 7.3 — visual transformation
 
 Started from merged main at `1ae38af`. Desert Supply has a continuous
