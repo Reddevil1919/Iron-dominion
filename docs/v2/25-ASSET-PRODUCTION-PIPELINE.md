@@ -62,3 +62,5 @@ Use the actual gameplay scenarios for construction, weapons, fog, save
 restore and cleanup. Check the [performance report](../09-PERFORMANCE.md)
 for rendered metrics and [graphics audit](23-GRAPHICS-AUDIT.md) for
 reproducible sample cameras.
+
+For the isolated articulated GLB preview, source inventory and visual screening procedure see the [vehicle workshop](27-VEHICLE-WORKSHOP.md).

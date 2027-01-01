@@ -320,6 +320,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--blend", type=Path)
     parser.add_argument("--glb", type=Path)
+    parser.add_argument("--desert-review", action="store_true", help="Stage the GLB review rig only")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     args.output.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -360,6 +361,10 @@ def main():
         bpy.ops.object.select_all(action="DESELECT")
         materials[0].diffuse_color = (0.26, 0.31, 0.22, 1)
         materials[5].diffuse_color = (0.04, 0.38, 0.78, 1)
+        if args.desert_review:
+            import runpy
+            variant = Path(__file__).with_name("vehicle-review") / "desert.py"
+            runpy.run_path(str(variant))["configure"](box, disc, point, materials, parts)
         for screen in bpy.data.screens:
             for area in screen.areas:
                 if area.type == "VIEW_3D":
