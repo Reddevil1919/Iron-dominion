@@ -1,5 +1,27 @@
 # Implementation status
 
+## V2 Sprint 7.4B — optional M1 Abrams trial
+
+From main 429d20c. [Install and review](docs/v2/29-ABRAMS.md).
+The supplied GLB was reconstructed from two CRC-checked ZIPs and its
+declared length and attribution verified. The local Blender converter
+extracts six maps and splits the vehicle into hull, turret, gun and belts.
+Use --abrams after local installation. The default model stays available.
+Generated assets are outside Git. No simulation or save changes.
+
+Linux Release build clean, 308 xUnit tests and 33 standard Godot 4.6.3
+.NET scenarios passed. The first suite invocation selected the system
+4.7.2 editor and stopped at the version check. Reran with GODOT_BIN set.
+Ten ObjectDB exit warnings in the standard suite. The fresh duel ended
+at tick 8219. Two additional --abrams movement and combat scenarios passed
+(including LOD, recoil and aim), with an ObjectDB warning on movement exit.
+Reviewed matched depot close, tactical, movement and firing captures in
+software Compatibility. The firing camera follows the muzzle flash.
+
+No Windows build or physical GPU test in this trial. Rigid wheels, simulated
+tread shading and third-party provenance limitations remain. Human visual
+acceptance and G1 are pending.
+
 ## V2 Sprint 7.4A — vehicle workshop
 
 From main 429d20c. [Reproduction and review](docs/v2/27-VEHICLE-WORKSHOP.md)

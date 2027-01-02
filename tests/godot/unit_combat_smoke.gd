@@ -27,7 +27,10 @@ func _run() -> void:
 	assert(orange.get_node("HealthBar") is Sprite3D, "The target has a health bar")
 	assert(_armor_stage(blue) == 0.0 and not current_scene.has_node("DamagedTankSmoke"),
 		"A fresh tank has clean armor and no engine smoke")
-	_verify_reference_model(blue, orange_tank)
+	if "--abrams" in OS.get_cmdline_user_args():
+		_verify_abrams(blue, orange_tank)
+	else:
+		_verify_reference_model(blue, orange_tank)
 	var hull := blue.get_node("Model") as Node3D
 	var turret := hull.get_node("Suspension/Turret") as Node3D
 	var gun := turret.get_node("Gun") as Node3D
@@ -99,6 +102,38 @@ func _run() -> void:
 	assert(await _verify_casualties(blue, worn_armor, engine_smoke), "The damage and casualty effects complete their full timeline")
 	print("Unit combat smoke checks passed.")
 	quit()
+
+func _verify_abrams(blue: Node3D, orange: Node3D) -> void:
+	var camera := root.get_camera_3d()
+	var original := camera.size
+	var previous := 50000
+	for zoom in [18, 72, 170]:
+		camera.size = zoom
+		current_scene.call("RefreshGraphicsFixture")
+		var triangles := 0
+		for path in ["TrackBelts", "Suspension/ArmoredHull", "Suspension/Turret", "Suspension/Turret/Gun"]:
+			var local := blue.get_node("Model/" + path) as MeshInstance3D
+			var rival := orange.get_node("Model/" + path) as MeshInstance3D
+			assert(local.mesh == rival.mesh and local.mesh.resource_path.begins_with("res://Assets/Abrams/"))
+			var tracks: bool = path == "TrackBelts"
+			var paint := (local.material_override if tracks else local.get_surface_override_material(0)) as ShaderMaterial
+			for channel in ["armor_albedo", "armor_normal", "armor_orm"]:
+				var texture := paint.get_shader_parameter(channel) as Texture2D
+				assert(texture.get_width() == (1024 if tracks else 4096))
+			if path == "Suspension/Turret":
+				var enemy := rival.get_surface_override_material(0) as ShaderMaterial
+				assert(paint.get_shader_parameter("team_tint") != enemy.get_shader_parameter("team_tint"))
+			triangles += local.mesh.get_faces().size() / 3
+		assert(triangles > 0 and triangles < previous)
+		if zoom == 18:
+			assert(triangles == 40167)
+			var gun := blue.get_node("Model/Suspension/Turret/Gun") as MeshInstance3D
+			assert(absf(gun.get_aabb().position.z + 3.20) < 0.02)
+		print("Abrams triangles at ", zoom, " m = ", triangles)
+		previous = triangles
+	camera.size = original
+	current_scene.call("RefreshGraphicsFixture")
+
 
 func _verify_reference_model(blue: Node3D, orange: Node3D) -> void:
 	var mount := "Model/Suspension/"

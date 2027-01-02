@@ -11,6 +11,7 @@ internal sealed class TankMotion : IDisposable
     private readonly MeshInstance3D _turret;
     private readonly MeshInstance3D _gun;
     private readonly ShaderMaterial _trackMaterial;
+    private readonly MeshInstance3D _belts;
     private readonly TankArt _art;
     private readonly int _startingHitPoints;
 
@@ -25,12 +26,12 @@ internal sealed class TankMotion : IDisposable
     {
         _art = art;
         _startingHitPoints = startingHitPoints;
-        _trackMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/tank_tracks.gdshader") };
-        TankArt.BindAtlas(_trackMaterial);
-        model.AddChild(new MeshInstance3D
+        _trackMaterial = TankArt.CreateBeltMaterial();
+        _belts = new MeshInstance3D
         {
-            Name = "TrackBelts", Mesh = art.Tracks, MaterialOverride = _trackMaterial
-        });
+            Name = "TrackBelts", Mesh = art.Tracks(0), MaterialOverride = _trackMaterial
+        };
+        model.AddChild(_belts);
         _chassis = new Node3D { Name = "Suspension", Position = Vector3.Up * 0.80f };
         Hull = new MeshInstance3D
         {
@@ -42,7 +43,7 @@ internal sealed class TankMotion : IDisposable
         {
             Name = "Turret", Mesh = art.Part(0, 1), Position = Vector3.Up * 0.63f
         };
-        _turret.SetSurfaceOverrideMaterial(0, art.Intact);
+        _turret.SetSurfaceOverrideMaterial(0, art.TurretFinish);
         _gun = new MeshInstance3D { Name = "Gun", Mesh = art.Part(0, 2), Position = new Vector3(0f, 0.38f, RestGunZ) };
         _gun.SetSurfaceOverrideMaterial(0, art.Intact);
         _turret.AddChild(_gun);
@@ -50,11 +51,12 @@ internal sealed class TankMotion : IDisposable
         model.AddChild(_chassis);
     }
 
-    public Vector3 Muzzle => _gun.ToGlobal(new Vector3(0f, 0f, -2.70f));
+    public Vector3 Muzzle => _gun.ToGlobal(new Vector3(0f, 0f, -_art.BarrelLength));
     public Vector3 SecondaryMuzzle => _turret.ToGlobal(new Vector3(-0.54f, 1.11f, -1.09f));
 
     public void SetLod(int level)
     {
+        _belts.Mesh = _art.Tracks(level);
         ApplyLod(Hull, 0);
         ApplyLod(_turret, 1);
         ApplyLod(_gun, 2);
@@ -62,7 +64,7 @@ internal sealed class TankMotion : IDisposable
         void ApplyLod(MeshInstance3D view, int part)
         {
             view.Mesh = _art.Part(level, part);
-            view.SetSurfaceOverrideMaterial(0, _art.Intact);
+            view.SetSurfaceOverrideMaterial(0, part == 1 ? _art.TurretFinish : _art.Intact);
         }
     }
 

@@ -9,8 +9,11 @@ internal sealed class TankArt
     private static TankVisualAssets Assets => VisualAssetRegistry.Tank;
     public Mesh Part(int tier, int part) => Assets.Part(tier, part);
 
-    public Mesh Tracks { get; } = BuildTracks();
+    private readonly Mesh? _standardTracks = Assets.Belts is null ? BuildTracks() : null;
+    public Mesh Tracks(int level) => Assets.Belts?[level] ?? _standardTracks!;
+    public float BarrelLength => Assets.Belts is null ? 2.70f : 3.20f;
     public ShaderMaterial Intact { get; }
+    public ShaderMaterial TurretFinish { get; }
     public ShaderMaterial Scuffed { get; }
     public ShaderMaterial Scorched { get; }
 
@@ -18,21 +21,43 @@ internal sealed class TankArt
     {
         var paint = new Color(local ? "63716a" : "867257");
         Intact = Finish(paint, identification, 0f);
+        TurretFinish = Intact;
+        if (Assets.Belts is not null)
+        {
+            TurretFinish = (ShaderMaterial)Intact.Duplicate();
+            TurretFinish.SetShaderParameter("turret", true);
+        }
         Scuffed = Finish(paint, identification, 1f);
         Scorched = Finish(paint, identification, 2f);
     }
 
     private static ShaderMaterial Finish(Color paint, Color team, float stage)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/armor_finish.gdshader") };
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>(Assets.Belts is null ? "res://Shaders/armor_finish.gdshader" : "res://Shaders/abrams.gdshader") };
         BindAtlas(material);
-        material.SetShaderParameter("paint_tint", paint);
+        if (Assets.Belts is null) material.SetShaderParameter("paint_tint", paint);
         material.SetShaderParameter("team_tint", team.Lerp(new Color("898a70"), 0.31f));
         material.SetShaderParameter("damage_stage", stage);
         return material;
     }
 
-    public static void BindAtlas(ShaderMaterial material)
+    public static ShaderMaterial CreateBeltMaterial()
+    {
+        if (Assets.BeltMaps is { } maps)
+        {
+            var tracks = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/abrams.gdshader") };
+            tracks.SetShaderParameter("belt", true);
+            tracks.SetShaderParameter("armor_albedo", maps[0]);
+            tracks.SetShaderParameter("armor_normal", maps[1]);
+            tracks.SetShaderParameter("armor_orm", maps[2]);
+            return tracks;
+        }
+        var standard = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/tank_tracks.gdshader") };
+        BindAtlas(standard);
+        return standard;
+    }
+
+    private static void BindAtlas(ShaderMaterial material)
     {
         material.SetShaderParameter("armor_albedo", Assets.Albedo);
         material.SetShaderParameter("armor_normal", Assets.Normal);
