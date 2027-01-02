@@ -5,6 +5,9 @@ namespace IronDominion.Game;
 internal sealed record TankVisualAssets(Mesh?[][] Parts, Mesh FallbackHull, Mesh FallbackTurret, Mesh FallbackGun,
     Texture2D Albedo, Texture2D Normal, Texture2D Orm)
 {
+    public Mesh[]? Belts { get; init; }
+    public Texture2D[]? BeltMaps { get; init; }
+
     public Mesh Part(int level, int index)
     {
         var selected = Parts[level][index] ?? Parts[0][index];
@@ -21,7 +24,33 @@ internal static class VisualAssetRegistry
     };
     private static TankVisualAssets? _tank;
 
-    public static TankVisualAssets Tank => _tank ??= LoadTank(Roots["tank"]);
+    public static TankVisualAssets Tank => _tank ??= LoadSelectedTank();
+
+    private static TankVisualAssets LoadSelectedTank()
+    {
+        var standard = LoadTank(Roots["tank"]);
+        if (!OS.GetCmdlineUserArgs().Contains("--abrams"))
+            return standard;
+
+        const string root = "res://Assets/Abrams/";
+        var maps = new[] { "body.jpg", "normal.jpg", "orm.png", "track.png", "track_normal.png", "track_orm.png" }
+            .Select(name => Optional<Texture2D>(root + name)).OfType<Texture2D>().ToArray();
+        var pieces = Enumerable.Range(0, 3).Select(level =>
+            new[] { "hull", "turret", "gun", "tracks" }.Select(name =>
+                Optional<Mesh>($"{root}{name}{level}.obj")).OfType<Mesh>().ToArray()).ToArray();
+        if (maps.Length != 6 || pieces.Any(row => row.Length != 4 || row.Any(mesh => mesh.GetSurfaceCount() != 1)))
+        {
+            GD.PushWarning("Incomplete Abrams kit. Using reference tank.");
+            return standard;
+        }
+
+        return standard with
+        {
+            Parts = pieces.Select(row => row[..3]).ToArray(),
+            Belts = pieces.Select(row => row[3]).ToArray(),
+            Albedo = maps[0], Normal = maps[1], Orm = maps[2], BeltMaps = maps[3..]
+        };
+    }
 
     internal static TankVisualAssets LoadTank(string root)
     {

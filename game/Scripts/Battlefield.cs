@@ -325,7 +325,9 @@ public partial class Battlefield : Node3D
             view.SetVisualLod(_graphicsLevel);
         view.ResetPhysicsInterpolation();
         _views.Add(view);
-        _healthBars.Add(unit.Id, new HealthBar(view, unit.HitPoints, unit.Kind.IsAirborne() ? 3.8f : 3.35f, 0.085f));
+        var abrams = unit.Kind == UnitKind.Tank && VisualAssetRegistry.Tank.Belts is not null;
+        var height = abrams ? 4.55f : unit.Kind.IsAirborne() ? 3.8f : 3.35f;
+        _healthBars.Add(unit.Id, new HealthBar(view, unit.HitPoints, height, abrams ? 0.066f : 0.085f));
     }
 
     public override void _PhysicsProcess(double delta)

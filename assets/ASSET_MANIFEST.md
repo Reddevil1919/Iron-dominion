@@ -41,3 +41,18 @@ the infantry keeps the original game mesh and animation with an updated
 equipment finish. The Kenney vehicle-kit page returned HTTP 403 from
 the build host. No model from those character or vehicle candidates
 was imported.
+
+## Optional M1 Abrams study (7.4B)
+
+[M1 Abrams](https://sketchfab.com/3d-models/m1-abrams-2577a4eccbc74b2da6dba5bfd09b7511)
+by [Artem Goyko](https://sketchfab.com/Artem.Goyko), licensed under
+[Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+User-supplied GLB received 2027-01-02 UTC. The embedded attribution matches
+the listing. Source SHA-256
+`b6d0b9c75dcaa4ff0aa2f85cc207a0def4d6d4b0ce47378979288cccfe835c3b`.
+Iron Dominion modifications include rescaling, reorientation, separation
+of rigid parts, pivot adjustment, distance meshes, team stripes, track
+shading and damage rendering. Retain this credit, source, license and
+change notice in any build containing the model. No endorsement implied.
+The source and generated kit are excluded from Git. Independent chain of
+title for the embedded textures has not been established.
