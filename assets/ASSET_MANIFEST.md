@@ -41,3 +41,12 @@ the infantry keeps the original game mesh and animation with an updated
 equipment finish. The Kenney vehicle-kit page returned HTTP 403 from
 the build host. No model from those character or vehicle candidates
 was imported.
+
+## Sprint 7.4A · review only
+
+Iron Dominion contributors extended the original tank in
+`scripts/vehicle-review/desert.py` for a temporary Blender and GLB
+inspection fixture. Existing project terms apply. No runtime asset changed.
+The [Abrams comparison](../docs/v2/28-ABRAMS-REVIEW.md) links unmodified
+Sketchfab thumbnails with author, source and declared model license.
+No external mesh or texture was imported, committed or approved.
